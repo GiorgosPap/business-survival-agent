@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from contracts import ScoreOpeningsResult
+from contracts import ResolveLocationResult, ScoreOpeningsResult
 
 CAFE_SITE = "8f2664c1a4d1a1a"
 UI_MARKER = "UI-ONLY Kopi Café, 1200 N Milwaukee Ave"
@@ -45,3 +45,15 @@ def score_openings_result(*openings: dict[str, Any], ui: dict | None = None) -> 
 
 def tool_error(code: str, message: str = "stub error", hint: str | None = None) -> dict[str, Any]:
     return {"code": code, "message": message, "hint": hint}
+
+
+def resolve_location_result(location: str = CAFE_SITE, ui: dict | None = None) -> dict[str, Any]:
+    body = {
+        "location": location,
+        "matched_address": "1200 N MILWAUKEE AVE",
+        "tract_2010": "17031241300",
+        "community_area": {"id": 24, "name": "WEST TOWN"},
+    }
+    ResolveLocationResult.model_validate(body)
+    body["ui"] = ui if ui is not None else {"lat": 41.9, "lng": -87.67, "name": UI_MARKER}
+    return body

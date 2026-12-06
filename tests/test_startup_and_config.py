@@ -6,11 +6,31 @@ import pytest
 
 from agent import prompts
 from contracts import TOOLS
-from fakes import CAFE_SITE, ScriptedChatModel, StubServer, narrative, reply, score_openings_result, serve, tool_call
+from fakes import (
+    CAFE_SITE,
+    ScriptedChatModel,
+    StubServer,
+    narrative,
+    reply,
+    resolve_location_result,
+    score_openings_result,
+    serve,
+    tool_call,
+)
 from harness import Config, ContractMismatch, Harness
 
 SCORE_CAFE = {"openings": [{"location": CAFE_SITE, "category": "cafes"}]}
-ONE_RUN = (tool_call("score_openings", SCORE_CAFE), reply(), narrative())
+ONE_RUN = (
+    tool_call("resolve_location", {"address": "1200 N Milwaukee Ave"}, "c0"),
+    tool_call("score_openings", SCORE_CAFE),
+    reply(),
+    narrative(refs=[{"tool_result": "tr_02", "path": "/openings/0/p"}]),
+)
+
+
+@pytest.fixture(autouse=True)
+def cafe_address(chicago_data_mcp):
+    chicago_data_mcp.reply("resolve_location", resolve_location_result())
 
 
 def sha8(text: str) -> str:

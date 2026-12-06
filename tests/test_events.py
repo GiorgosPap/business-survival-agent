@@ -1,16 +1,41 @@
 from datetime import date
 
+import pytest
 from pydantic import TypeAdapter
 
 from contracts import Event
-from fakes import UI_MARKER, ScriptedChatModel, narrative, reply, score_openings_result, tool_call, tool_error
+from fakes import (
+    CAFE_SITE,
+    UI_MARKER,
+    ScriptedChatModel,
+    narrative,
+    reply,
+    resolve_location_result,
+    score_openings_result,
+    tool_call,
+    tool_error,
+)
 
 AS_OF = date(2025, 6, 30)
-SCORE_CAFE = {"openings": [{"location": "8f2664c1a4d1a1a", "category": "cafes"}]}
+SCORE_CAFE = {"openings": [{"location": CAFE_SITE, "category": "cafes"}]}
+RESOLVE_CAFE = tool_call("resolve_location", {"address": "1200 N Milwaukee Ave"}, "c0")
+REF = {"tool_result": "tr_02", "path": "/openings/0/p"}
+
+
+@pytest.fixture(autouse=True)
+def cafe_address(chicago_data_mcp):
+    chicago_data_mcp.reply("resolve_location", resolve_location_result())
 
 
 def prediction_script(*final) -> ScriptedChatModel:
-    return ScriptedChatModel.of(tool_call("score_openings", SCORE_CAFE), reply(), *(final or (narrative(),)))
+    return ScriptedChatModel.of(
+        RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), *(final or (narrative(refs=[REF]),))
+    )
+
+
+def score_result(events):
+    [result] = [e for e in events if e.type == "tool_result" and e.id == "tr_02"]
+    return result
 
 
 async def run_collecting(harness, question="Would a café survive here?", **kwargs):
@@ -29,6 +54,8 @@ async def test_a_prediction_run_reports_its_steps_in_order(make_harness, models_
         ("phase", "planning"),
         ("tool_call", None),
         ("tool_result", None),
+        ("tool_call", None),
+        ("tool_result", None),
         ("phase", "writing"),
         ("phase", "checking"),
         ("answer", None),
@@ -40,8 +67,8 @@ async def test_a_prediction_run_reports_its_steps_in_order(make_harness, models_
         "Would a café survive here?",
         AS_OF,
     )
-    call = events[2]
-    assert (call.id, call.server, call.tool, call.args) == ("tr_01", "models-mcp", "score_openings", SCORE_CAFE)
+    call = events[4]
+    assert (call.id, call.server, call.tool, call.args) == ("tr_02", "models-mcp", "score_openings", SCORE_CAFE)
     assert events[-1].answer == result.answer.model_dump(mode="json")
 
 
@@ -51,8 +78,8 @@ async def test_tool_result_carries_the_ui_part_the_model_never_saw(make_harness,
 
     _, events = await run_collecting(make_harness(model))
 
-    [result] = [e for e in events if e.type == "tool_result"]
-    assert result.id == "tr_01" and result.ms >= 0 and result.error is None
+    result = score_result(events)
+    assert result.ms >= 0 and result.error is None
     assert result.ok.ui["sites"][0]["name"] == UI_MARKER
     assert result.ok.result["openings"][0]["p"] == 0.612
     assert "ui" not in result.ok.result
@@ -62,12 +89,12 @@ async def test_tool_result_carries_the_ui_part_the_model_never_saw(make_harness,
 async def test_a_tool_error_reaches_the_stream_with_its_code(make_harness, models_mcp):
     models_mcp.reply("score_openings", tool_error("UNSUPPORTED_CATEGORY", hint="try cafes"))
     model = ScriptedChatModel.of(
-        tool_call("score_openings", SCORE_CAFE), reply(), narrative(kind="refusal", refs=[])
+        RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), narrative(kind="refusal", refs=[])
     )
 
     _, events = await run_collecting(make_harness(model))
 
-    [result] = [e for e in events if e.type == "tool_result"]
+    result = score_result(events)
     assert result.ok is None
     assert (result.error.code, result.error.hint) == ("UNSUPPORTED_CATEGORY", "try cafes")
 

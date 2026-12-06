@@ -10,6 +10,7 @@ from fakes import (
     ScriptedChatModel,
     narrative,
     reply,
+    resolve_location_result,
     score_openings_result,
     scored_opening,
     tool_call,
@@ -17,11 +18,21 @@ from fakes import (
 
 AS_OF = date(2025, 6, 30)
 SCORE_CAFE = {"openings": [{"location": CAFE_SITE, "category": "cafes"}]}
-REF = {"tool_result": "tr_01", "path": "/openings/0/p"}
+REF = {"tool_result": "tr_02", "path": "/openings/0/p"}
+
+
+@pytest.fixture(autouse=True)
+def cafe_address(chicago_data_mcp):
+    chicago_data_mcp.reply("resolve_location", resolve_location_result())
 
 
 def prediction_script(*final) -> ScriptedChatModel:
-    return ScriptedChatModel.of(tool_call("score_openings", SCORE_CAFE), reply(), *(final or (narrative(),)))
+    return ScriptedChatModel.of(
+        tool_call("resolve_location", {"address": "1200 N Milwaukee Ave"}, "c0"),
+        tool_call("score_openings", SCORE_CAFE),
+        reply(),
+        *(final or (narrative(refs=[REF]),)),
+    )
 
 
 async def test_a_prediction_question_returns_an_answer_and_a_ledger(make_harness, models_mcp):
@@ -32,8 +43,8 @@ async def test_a_prediction_question_returns_an_answer_and_a_ledger(make_harness
     assert result.failure is None
     assert result.answer.kind == "prediction"
     assert result.run_id and result.thread_id
-    [entry] = result.ledger
-    assert (entry.id, entry.server, entry.tool, entry.args) == ("tr_01", "models-mcp", "score_openings", SCORE_CAFE)
+    _, entry = result.ledger
+    assert (entry.id, entry.server, entry.tool, entry.args) == ("tr_02", "models-mcp", "score_openings", SCORE_CAFE)
     assert entry.ok and entry.error_code is None and entry.ms >= 0
 
 
@@ -96,7 +107,7 @@ async def test_a_narrative_that_breaks_the_schema_ends_the_run_as_invalid_answer
     assert result.answer is None
     assert result.failure.reason == "invalid_answer"
     assert any(problem in d for d in result.failure.detail)
-    assert len(result.ledger) == 1
+    assert len(result.ledger) == 2
 
 
 async def test_the_card_copies_p_and_interval_from_the_tool_even_when_the_narrative_states_others(

@@ -5,12 +5,29 @@ import httpx
 import ollama
 import pytest
 
-from fakes import ScriptedChatModel, StubServer, narrative, reply, score_openings_result, serve, tool_call, tool_error
+from fakes import (
+    CAFE_SITE,
+    ScriptedChatModel,
+    StubServer,
+    narrative,
+    reply,
+    resolve_location_result,
+    score_openings_result,
+    serve,
+    tool_call,
+    tool_error,
+)
 from harness import Config, Harness
 
 AS_OF = date(2025, 6, 30)
-SCORE_CAFE = {"openings": [{"location": "8f2664c1a4d1a1a", "category": "cafes"}]}
+SCORE_CAFE = {"openings": [{"location": CAFE_SITE, "category": "cafes"}]}
+RESOLVE_CAFE = tool_call("resolve_location", {"address": "1200 N Milwaukee Ave"}, "c0")
 QUESTION = "Would a café survive here?"
+
+
+@pytest.fixture(autouse=True)
+def cafe_address(chicago_data_mcp):
+    chicago_data_mcp.reply("resolve_location", resolve_location_result())
 
 
 def cites(result_id: str):
@@ -44,50 +61,50 @@ def waits(monkeypatch) -> list[float]:
 
 async def test_an_internal_error_is_retried_once_and_the_retry_gives_a_normal_answer(make_harness, models_mcp):
     models_mcp.reply("score_openings", tool_error("INTERNAL"), score_openings_result())
-    model = ScriptedChatModel.of(tool_call("score_openings", SCORE_CAFE), reply(), cites("tr_02"))
+    model = ScriptedChatModel.of(RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), cites("tr_03"))
 
     result = await make_harness(model).run(QUESTION, as_of=AS_OF)
 
     assert result.failure is None
     assert result.answer.prediction.p == 0.612
     assert len(models_mcp.calls_to("score_openings")) == 2
-    failed, retry = result.ledger
-    assert (failed.id, failed.ok, failed.error_code, failed.retried) == ("tr_01", False, "INTERNAL", True)
-    assert (retry.id, retry.ok, retry.retried) == ("tr_02", True, False)
+    _, failed, retry = result.ledger
+    assert (failed.id, failed.ok, failed.error_code, failed.retried) == ("tr_02", False, "INTERNAL", True)
+    assert (retry.id, retry.ok, retry.retried) == ("tr_03", True, False)
     assert retry.args == failed.args == SCORE_CAFE
     assert "INTERNAL" not in model.seen_text
 
 
 async def test_an_internal_error_twice_ends_the_run_as_tool_unavailable(make_harness, models_mcp):
     models_mcp.reply("score_openings", tool_error("INTERNAL"))
-    model = ScriptedChatModel.of(tool_call("score_openings", SCORE_CAFE))
+    model = ScriptedChatModel.of(RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE))
 
     result = await make_harness(model).run(QUESTION, as_of=AS_OF)
 
     assert result.answer is None
     assert result.failure.reason == "tool_unavailable"
     assert len(models_mcp.calls_to("score_openings")) == 2
-    assert [(e.id, e.ok, e.error_code) for e in result.ledger] == [
-        ("tr_01", False, "INTERNAL"),
+    assert [(e.id, e.ok, e.error_code) for e in result.ledger[1:]] == [
         ("tr_02", False, "INTERNAL"),
+        ("tr_03", False, "INTERNAL"),
     ]
-    assert len(model.calls) == 1
+    assert len(model.calls) == 2
 
 
 async def test_a_domain_error_is_passed_to_the_model_and_not_retried(make_harness, models_mcp):
     models_mcp.reply("score_openings", tool_error("OUTSIDE_CHICAGO"))
-    model = ScriptedChatModel.of(tool_call("score_openings", SCORE_CAFE), reply(), narrative(kind="refusal"))
+    model = ScriptedChatModel.of(RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), narrative(kind="refusal"))
 
     result = await make_harness(model).run(QUESTION, as_of=AS_OF)
 
     assert len(models_mcp.calls_to("score_openings")) == 1
-    [entry] = result.ledger
+    _, entry = result.ledger
     assert (entry.error_code, entry.retried) == ("OUTSIDE_CHICAGO", False)
     assert "OUTSIDE_CHICAGO" in model.seen_text
 
 
 async def test_an_unreachable_server_is_retried_once_then_ends_the_run_as_tool_unavailable(chicago_data_mcp):
-    model = ScriptedChatModel.of(tool_call("score_openings", SCORE_CAFE))
+    model = ScriptedChatModel.of(RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE))
     harness = await started_then_models_mcp_down(chicago_data_mcp, model)
 
     result = await harness.run(QUESTION, as_of=AS_OF)
@@ -95,8 +112,9 @@ async def test_an_unreachable_server_is_retried_once_then_ends_the_run_as_tool_u
     assert result.answer is None
     assert result.failure.reason == "tool_unavailable"
     assert [(e.id, e.server, e.ok, e.retried) for e in result.ledger] == [
-        ("tr_01", "models-mcp", False, True),
-        ("tr_02", "models-mcp", False, False),
+        ("tr_01", "chicago-data-mcp", True, False),
+        ("tr_02", "models-mcp", False, True),
+        ("tr_03", "models-mcp", False, False),
     ]
 
 
@@ -107,7 +125,7 @@ async def test_a_model_glitch_is_retried_after_2_s_and_the_retry_gives_a_normal_
     make_harness, models_mcp, waits, glitch
 ):
     models_mcp.reply("score_openings", score_openings_result())
-    model = ScriptedChatModel.of(glitch, tool_call("score_openings", SCORE_CAFE), reply(), narrative())
+    model = ScriptedChatModel.of(glitch, RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), cites("tr_02"))
 
     result = await make_harness(model).run(QUESTION, as_of=AS_OF)
 
@@ -120,7 +138,7 @@ async def test_a_model_glitch_is_retried_after_2_s_and_the_retry_gives_a_normal_
     "script",
     [
         (ollama.ResponseError("boom", 502), ollama.ResponseError("boom", 502)),
-        (tool_call("score_openings", SCORE_CAFE), reply(), httpx.ReadTimeout("t"), httpx.ReadTimeout("t")),
+        (RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), httpx.ReadTimeout("t"), httpx.ReadTimeout("t")),
     ],
     ids=["tool_caller-5xx", "final_answer-timeout"],
 )
@@ -136,7 +154,7 @@ async def test_a_model_glitch_twice_ends_the_run_as_model_error(make_harness, mo
 
 async def test_a_retry_shows_as_a_failed_tool_result_then_a_new_tool_call(make_harness, models_mcp):
     models_mcp.reply("score_openings", tool_error("INTERNAL"), score_openings_result())
-    model = ScriptedChatModel.of(tool_call("score_openings", SCORE_CAFE), reply(), cites("tr_02"))
+    model = ScriptedChatModel.of(RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), cites("tr_03"))
     events = []
 
     await make_harness(model).run(QUESTION, as_of=AS_OF, on_event=events.append)
@@ -147,13 +165,15 @@ async def test_a_retry_shows_as_a_failed_tool_result_then_a_new_tool_call(make_h
         ("tool_result", "tr_01"),
         ("tool_call", "tr_02"),
         ("tool_result", "tr_02"),
+        ("tool_call", "tr_03"),
+        ("tool_result", "tr_03"),
     ]
-    first, second = [e for e in events if e.type == "tool_result"]
+    _, first, second = [e for e in events if e.type == "tool_result"]
     assert first.error.code == "INTERNAL" and second.ok is not None
 
 
 async def test_an_unreachable_server_twice_emits_failed_tool_results_then_run_failed(chicago_data_mcp):
-    model = ScriptedChatModel.of(tool_call("score_openings", SCORE_CAFE))
+    model = ScriptedChatModel.of(RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE))
     harness = await started_then_models_mcp_down(chicago_data_mcp, model)
     events = []
 
@@ -165,9 +185,11 @@ async def test_an_unreachable_server_twice_emits_failed_tool_results_then_run_fa
         "tool_result",
         "tool_call",
         "tool_result",
+        "tool_call",
+        "tool_result",
         "run_failed",
     ]
-    assert all(e.error.code == "INTERNAL" for e in events if e.type == "tool_result")
+    assert all(e.error.code == "INTERNAL" for e in events if e.type == "tool_result" and e.id != "tr_01")
     assert events[-1].reason == "tool_unavailable"
 
 

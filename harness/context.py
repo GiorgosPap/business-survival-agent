@@ -26,6 +26,7 @@ class State(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], add_messages]
     results: dict[str, dict[str, Any]]
     ledger: list[dict[str, Any]]
+    seen_h3: set[str]
     narrative: dict[str, Any] | None
     narrative_error: str | None
     answer: dict[str, Any] | None

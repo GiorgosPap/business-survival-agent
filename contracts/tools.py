@@ -5,7 +5,24 @@ from pydantic import BaseModel, Field
 
 CONTRACT_VERSION = "1.0.0"
 
-H3 = Annotated[str, Field(pattern=r"^[0-9a-f]{15}$")]
+H3_PATTERN = r"^[0-9a-f]{15}$"
+H3 = Annotated[str, Field(pattern=H3_PATTERN)]
+
+
+class ResolveLocationArgs(BaseModel):
+    address: str
+
+
+class CommunityArea(BaseModel):
+    id: int
+    name: str
+
+
+class ResolveLocationResult(BaseModel):
+    location: H3
+    matched_address: str
+    tract_2010: str
+    community_area: CommunityArea
 
 
 class Opening(BaseModel):
@@ -88,6 +105,12 @@ class ToolSpec:
 TOOLS: dict[str, ToolSpec] = {
     spec.name: spec
     for spec in (
+        ToolSpec(
+            name="resolve_location",
+            description="Turn a Chicago street address into its H3 location, census tract and Community Area.",
+            args=ResolveLocationArgs,
+            result=ResolveLocationResult,
+        ),
         ToolSpec(
             name="score_openings",
             description=(
