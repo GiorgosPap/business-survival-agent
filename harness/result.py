@@ -17,6 +17,7 @@ class LedgerEntry(BaseModel):
     ok: bool
     error_code: ErrorCode | None = None
     ms: int
+    retried: bool = False
 
 
 class Failure(BaseModel):
