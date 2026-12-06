@@ -11,6 +11,6 @@ B2+N is calibrated on all 2022 **Openings** with one inductive Venn-Abers calibr
 
 ## Consequences
 
-- At common scores the interval collapses to about 1 point (sample data: 63–63% where a bootstrap gives 56–68%). Whether that is the right range to show on the card needs a deeper look later.
+- At common scores the interval collapses to about 1 point (sample data: 63–63% where a bootstrap gives 56–68%). Whether that is the right range to show on the card is deferred to v2; v1 shows `[p0, p1]` as decided here.
 - The 2022 → 2023 → 2027 time shift breaks i.i.d., so the guarantee is nominal; calibration is checked on 2023 (reliability plot + ECE) and reported.
 - Comparing two addresses can't rely on interval overlap, so it uses a fixed 5-point gap.

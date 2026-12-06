@@ -20,6 +20,8 @@
 | One agent: **Business Survival Agent** | Multi-agent graph (Planner, Scout, Skeptic, …) |
 | Lookalike search (structured kNN) | Store-level visit data (Advan via Dewey) and an "early warning" product (is a recently opened business trending towards closure?) |
 | | pgvector and free-text **Lookalikes** (descriptions, reviews, embeddings): v2 |
+| | B3 SmartGrid-inspired baseline (k-means zones + DBSCAN neighbourhoods): v2 |
+| | A deeper look at the Venn-Abers range on the card (it narrows to about 1 point at common scores): v2; v1 shows `[p0, p1]` per ADR 0002 |
 | React UI: Ask (with map and area search), Compare, Evals, About | Labelling UI (v1 uses a notebook or CLI); custom trace viewer (v1 uses Langfuse) |
 | Local run plus a GitHub Pages **replay demo** | Live public backend (Fly.io / Render / HF Spaces with a budget cap) |
 | | Eval gate in CI (replayed `dev-50` on every PR) and the deterministic replay cache / run store behind it; v1 CI runs pytest only |
@@ -58,7 +60,7 @@ Mapped from `business_activity` (and the Tavern licence type) in a versioned YAM
 
 A Business with several activities takes the first category in this order. "General merchandise and non-perishable food" sets Convenience only when no other walk-in activity applies. There is no Bars category: licences cannot tell a bar from a restaurant with an incidental-liquor licence.
 
-One pooled model is trained on all of them. Results are reported per category only where the 2023 test set has at least about 150 openings; the rest are reported together as "other walk-in". A category is a **Supported Category** in the app only if its own evaluation passes.
+One pooled model is trained on all of them. Results are reported per category only where the 2023 test set has at least about 150 openings; the rest are reported together as "other walk-in". The app answers for all 10 categories; a weak category model gets "Confidence: low" (Trigger 2, §4) rather than being switched off.
 
 ### 3.3 Label
 
@@ -84,7 +86,7 @@ One pooled model is trained on all of them. Results are reported per category on
 - **The model and evals see no names:** H3 cell, category, opening month and features only. The H3 cell stands in for the address; neither it nor the coordinates are model features, so location identity cannot soak up the **Neighbour Lift**.
 - **The agent sees IDs and structured fields only:** business names and free text (e.g. inspection comments) never enter its prompt. The UI resolves IDs to names for display.
 - **Memorisation probe:** on a sample, ask the LLM directly about named businesses; report how often it "knows" the outcome.
-- **Pre-registered Forecast:** freeze model, prompts and code (hash committed), then predict each 2027 opening monthly with timestamped, hashed commits; score from 2029.
+- **Pre-registered Forecast:** the production model is exactly the tested one (B2+N trained 2020–21, calibrated 2022). Freeze it once at M6: git tag `forecast-v1` + `forecasts/MANIFEST` with SHA-256 of model, calibrator, feature code and config (no prompts: the LLM plays no part). Early each month, a script run by hand scores last month's new walk-in **Openings** as of their own As-of Date and commits `forecasts/2027-MM.csv` (id, category, p, p0, p1, as-of) to the public repo; the push is the timestamp. Score each from its first expiry + 30 days (2029): AUC + reliability plot.
 
 ## 4. Hypotheses, models and metrics
 
@@ -96,7 +98,6 @@ One pooled model is trained on all of them. Results are reported per category on
 | B1 | Logistic regression, category + controls | Simple baseline |
 | B2 | LightGBM + SHAP, category + controls | Bar for H1 |
 | **B2+N** | LightGBM + SHAP + neighbour features | **Production model; H1** |
-| B3 | SmartGrid-inspired: neighbours found by clustering (k-means zones, then DBSCAN) instead of fixed rings; predicts the cluster's past survival rate, adjusted by logistic regression for category | Dynamic vs fixed neighbourhoods; continuity with my 2020 work |
 | L1 | LLM as forecaster (features only) | Ablation: does an LLM add predictive value? (expected: no) |
 
 - **Calibration and interval:** B2+N (trained on 2020–21) is calibrated on all 2022 **Openings** with one Venn-Abers calibrator (IVAP, MAPIE `VennAbersCalibrator(cv="prefit")`). It gives the **Survival Probability** `p = p1/(1−p0+p1)` and its interval `[p0, p1]`, worded as "openings like this one". The **Category Average** is the **Survival** share of that category's 2022 **Openings**, with a 95% binomial range. Calibration is checked on 2023 with the reliability plot + ECE and reported, with no gate ([ADR 0002](docs/adr/0002-venn-abers-survival-interval.md)).
@@ -166,7 +167,7 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 
 - The **Survival Probability** comes only from `models-mcp`; the agent never changes it, and its wording follows the interval. `models-mcp` also returns the **Category Average** and its range, the **Low Confidence** flag with its reasons, the too-close-to-call pairs (use case 2), the highlighted cells (use case 3) and the **Lookalikes** with their **Lookalike Vote**; the agent only words them. The vote is context for the probability, never a second estimate of it.
 - It says what the data shows (counts, dates, outcomes) and never invents causes.
-- It answers only about Chicago and **Supported Categories**. Revenue, rent and profit are out of scope.
+- It answers only about Chicago and the 10 **Walk-in Categories**. Revenue, rent and profit are out of scope.
 - It explains that it judges the site as of today and cannot foresee how the area will change.
 
 ### 5.4 Lookalike search
@@ -187,7 +188,7 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 ## 7. Eval harness
 
 - **Versioned eval sets:** `dev-50`, `val-500`, `test-2023`.
-- **Run matrix in YAML:** {model} × {B0–B3, B2+N, L1}. Lookalikes are always part of `score_openings`, so there is no lookalikes on/off axis.
+- **Run matrix in YAML:** {model} × {B0–B2, B2+N, L1}. Lookalikes are always part of `score_openings`, so there is no lookalikes on/off axis.
 - **CI (GitHub Actions):** pytest only. Evals run locally; GitHub CI cannot run Ollama or hold the data.
 - **Sensitivity runs:** with 2018–19 cohorts; without **Lapses**.
 - **Reports:** Markdown + HTML per run, linked from the README.
@@ -201,7 +202,7 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 | 3 | "Where in Logan Square should I open a café?" | Scores every H3 cell in the area. Highlights only cells whose `p0` is above the top of the **Category Average**'s 95% range and that have no **Low Confidence** trigger; otherwise says "no clearly better spots here" (or, for a weak category model, says so for the whole area) |
 | 4 | "What if I open a bakery here instead of a café?" | Re-runs with the new category and shows the difference |
 | 5 | "Why did so many restaurants close on this street?" | Counts and dates; states that the data shows *that*, not *why* |
-| 6 | "Cannabis dispensary?" | Not supported; lists the **Supported Categories** |
+| 6 | "Cannabis dispensary?" | Not supported; lists the **Walk-in Categories** |
 | 7 | "What about Evanston?" | Outside Chicago, no data |
 | 8 | "Should I open now or wait a year?" | Judges the site as of today; shows past outcomes by opening month; cannot predict how the area will change |
 | 9 | "Should I open next to Joe's Phones?" | Name → ID + location lookup, then as in 1 |
@@ -241,7 +242,7 @@ Traces: deep-links to Langfuse. Lo-fi mockups and architecture: [canvas](https:/
 ```
 business-survival-agent/
   data/        ingest → labels → features (as_of-safe), category mapping YAML
-  baselines/   logreg, lightgbm, smartgrid_inspired
+  baselines/   logreg, lightgbm
   contracts/   Pydantic tool schemas, error codes, QueryContext (→ JSON Schema → TS types)
   harness/     registry, budgets, repair, tracing, Evidentrace contract + comparators
   agent/       graph, prompts, schemas
@@ -260,7 +261,7 @@ business-survival-agent/
 | M | Deliverable | Exit criteria | ~Weeks |
 |---|---|---|---|
 | M0 | Data spike | Label rules hand-checked on 100 businesses; COVID extensions understood; category YAML; counts per category | 1 |
-| M1 | Features + baselines | Point-in-time features incl. busyness; B0–B3, B2+N; **H1 answered** with CI | 2 |
+| M1 | Features + baselines | Point-in-time features incl. busyness; B0–B2, B2+N; **H1 answered** with CI | 2 |
 | M2 | Harness + MCP | 3 MCP servers, harness with budgets, repair, tracing, Evidentrace number-check rules; one end-to-end run on Ollama | 2 |
 | M3 | Agent + lookalikes | Use cases 1–12 pass; structured output valid ≥ 99%; lookalike retrieval evaluated | 2 |
 | M4 | Judge + evals | Judge κ reported; full test run; sensitivity runs | 2 |

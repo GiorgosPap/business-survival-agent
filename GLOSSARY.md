@@ -41,12 +41,8 @@ _Avoid_: Move, change of location
 ### Categories
 
 **Walk-in Category**:
-A group of business activities whose customers come to the premises, so the surroundings plausibly matter. Only these are predicted.
-_Avoid_: Business type, sector, vertical
-
-**Supported Category**:
-A **Walk-in Category** for which the app answers questions, because its own evaluation passed.
-_Avoid_: Enabled category
+A group of business activities whose customers come to the premises, so the surroundings plausibly matter. Only these are predicted, and the app answers for all of them.
+_Avoid_: Business type, sector, vertical, supported category
 
 ### Places and neighbours
 
