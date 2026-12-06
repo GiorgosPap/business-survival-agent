@@ -18,7 +18,8 @@
 | Backtest: train 2020–21 openings, validate 2022, test 2023 | Offices, trades, vehicle sales, towing and parking, tobacco; anything without fixed premises (food trucks, shared kitchens, pop-ups, peddlers, events, home-based) |
 | **Pre-registered Forecast** of 2027 openings (scored from 2029) | Planning-document RAG (CTA extensions, TIF, INVEST South/West, filtered by publish date) |
 | One agent: **Business Survival Agent** | Multi-agent graph (Planner, Scout, Skeptic, …) |
-| Lookalike RAG | Store-level visit data (Advan via Dewey) and an "early warning" product (is a recently opened business trending towards closure?) |
+| Lookalike search (structured kNN) | Store-level visit data (Advan via Dewey) and an "early warning" product (is a recently opened business trending towards closure?) |
+| | pgvector and free-text **Lookalikes** (descriptions, reviews, embeddings): v2 |
 | React UI: Ask (with map and area search), Compare, Evals, About | Labelling UI (v1 uses a notebook or CLI); custom trace viewer (v1 uses Langfuse) |
 | Local run plus a GitHub Pages **replay demo** | Live public backend (Fly.io / Render / HF Spaces with a budget cap) |
 | | Eval gate in CI (replayed `dev-50` on every PR) and the deterministic replay cache / run store behind it; v1 CI runs pytest only |
@@ -108,7 +109,7 @@ One pooled model is trained on all of them. Results are reported per category on
 - **Agent metrics:**
   - **number check:** every number the agent states must match a SQL ground truth (hard gate);
   - judge scores (§6);
-  - **Lookalike** retrieval quality (do the lookalikes' outcomes predict the real outcome?);
+  - **Lookalike** retrieval quality: AUC on `test-2023` (bootstrap 95% CI) of the **Lookalike** vote, the share of the 5 that reached **Survival**; reported only;
   - tool-call and structured-output failure rate;
   - tokens, latency and $ per answer.
 
@@ -123,11 +124,11 @@ React + Vite UI ──HTTP/SSE──► API (FastAPI)
                      └───────────┬────────────┘  number checker · tracing
         ┌───────────────┬────────┴──────┬──────────────────┐
   chicago-data-mcp   places-mcp      models-mcp        lookalike search
-  (Py) licences,     (TS) Busyness:  (Py) Survival     (pgvector, structured
-  neighbours, area   SQL fn          Probability +     fields + time filter)
+  (Py) licences,     (TS) Busyness:  (Py) Survival     (Py) kNN on model    
+  neighbours, area   SQL fn          Probability +     features + filters  
   controls, geocode  busyness_as_of  SHAP, area scan
         └───────────────┴───────┬───────┴──────────────────┘
-                   Postgres + PostGIS + pgvector · parquet features · Langfuse
+                   Postgres + PostGIS · parquet features · Langfuse
 
 Offline: ingest → labels → point-in-time features → train + backtest → eval harness → models-mcp
 ```
@@ -167,12 +168,13 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 - It answers only about Chicago and **Supported Categories**. Revenue, rent and profit are out of scope.
 - It explains that it judges the site as of today and cannot foresee how the area will change.
 
-### 5.4 Lookalike RAG
+### 5.4 Lookalike search
 
-- **Index:** past **Openings** with category, **Neighbourhood** features, **Busyness** and outcome.
-- **Search:** hybrid structured + embedding search in pgvector, with a time filter (outcome known by the opening date asked about).
+- **Filters:** same **Walk-in Category**, outcome known by the **As-of Date** (ADR 0001). City-wide, no distance cap; each result shows its distance.
+- **Vector:** every model feature, z-scored and equally weighted, plus opening month as sin/cos.
+- **Search:** plain kNN in Python (NumPy / scikit-learn) over the ~1,000 filtered rows per category. No pgvector in v1 ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/15)).
 - **Answer:** the 5 most similar **Lookalikes** and how they ended, cited by ID.
-- **Free text:** none in v1.
+- **Free text:** none in v1; pgvector comes with it in v2.
 
 ## 6. LLM-as-judge
 
@@ -232,7 +234,7 @@ Traces: deep-links to Langfuse. Lo-fi mockups and architecture: [canvas](https:/
 
 - **Python 3.12, uv:** LangGraph, LangChain (`init_chat_model`, `langchain[mcp]` for MCP clients, not the unmaintained `langchain-mcp-adapters`), FastAPI, Pydantic, MCP Python SDK, LightGBM, scikit-learn, SHAP, h3, GeoPandas, DuckDB.
 - **TypeScript:** React + Vite, MapLibre/deck.gl, MCP TS SDK (`places-mcp`, a thin wrapper over the SQL function `busyness_as_of`), Recharts/Observable Plot.
-- **Storage:** Postgres + PostGIS + pgvector; parquet features.
+- **Storage:** Postgres + PostGIS; parquet features.
 - **Ops:** Langfuse (self-hosted), Ollama, docker compose, GitHub Actions, pre-commit, pytest, Playwright smoke test.
 
 ```
