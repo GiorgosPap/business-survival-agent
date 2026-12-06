@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 AnswerKind = Literal["prediction", "comparison", "area_search", "history", "refusal"]
+RefusalReason = Literal["unsupported_category", "outside_chicago", "out_of_scope"]
 
 
 class Ref(BaseModel):
@@ -26,4 +27,4 @@ class Narrative(BaseModel):
     headline: Claim
     claims: list[Claim] = []
     follow_ups: list[str] = []
-    refusal_reason: Literal["unsupported_category", "outside_chicago", "out_of_scope"] | None = None
+    refusal_reason: RefusalReason | None = None

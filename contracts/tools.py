@@ -77,6 +77,47 @@ class ScoreOpeningsResult(BaseModel):
     calibration_year: int
 
 
+class ScanAreaArgs(BaseModel):
+    community_area_id: int = Field(ge=1, le=77)
+    category: str
+
+
+class HighlightedCell(BaseModel):
+    cell: H3
+    p: float
+    interval: tuple[float, float]
+
+
+class ScanAreaResult(BaseModel):
+    category_average: CategoryAverage
+    scored: int
+    skipped: int
+    area_low_confidence: bool
+    highlighted_total: int
+    highlighted: list[HighlightedCell] = Field(description="at most 10, best p0 first")
+
+
+class StreetHistoryArgs(BaseModel):
+    street: str
+    from_number: int
+    to_number: int
+    category: str | None = None
+    years: int = Field(5, ge=1, le=10)
+
+
+class YearCounts(BaseModel):
+    year: int
+    openings: int
+    exits: int
+    lapses: int
+
+
+class StreetHistoryResult(BaseModel):
+    by_year: list[YearCounts]
+    active_on_as_of: int
+    recent_exits: list[dict] = Field(description="at most 20")
+
+
 @dataclass(frozen=True)
 class ToolSpec:
     name: str
@@ -96,6 +137,24 @@ TOOLS: dict[str, ToolSpec] = {
             ),
             args=ScoreOpeningsArgs,
             result=ScoreOpeningsResult,
+        ),
+        ToolSpec(
+            name="scan_area",
+            description=(
+                "Score every cell of one Community Area for a Walk-in Category. "
+                "Returns counts, the Category Average and up to 10 highlighted cells, best first."
+            ),
+            args=ScanAreaArgs,
+            result=ScanAreaResult,
+        ),
+        ToolSpec(
+            name="street_history",
+            description=(
+                "Count Openings, Exits and lapses per year on one street between two house numbers, "
+                "optionally for one Walk-in Category, plus the businesses active on the as-of date."
+            ),
+            args=StreetHistoryArgs,
+            result=StreetHistoryResult,
         ),
     )
 }

@@ -57,6 +57,7 @@ def narrative(
     claims: Iterable[dict] | None = None,
     follow_ups: Iterable[str] = (),
     refs: Iterable[dict] = ({"tool_result": "tr_01", "path": "/openings/0/p"},),
+    refusal_reason: str | None = None,
 ) -> AIMessage:
     """The final_answer model's reply: a narrative as JSON text."""
     if claims is None:
@@ -66,5 +67,6 @@ def narrative(
         "headline": {"text": headline, "refs": list(refs)},
         "claims": list(claims),
         "follow_ups": list(follow_ups),
+        "refusal_reason": refusal_reason,
     }
     return AIMessage(content=json.dumps(body), usage_metadata=USAGE)
