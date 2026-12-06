@@ -23,7 +23,7 @@
 | | Backtest mode (use case 11: "would you have predicted my shop?"): v2; the As-of gate already supports it
 | | B3 SmartGrid-inspired baseline (k-means zones + DBSCAN neighbourhoods): v2 |
 | | A deeper look at the Venn-Abers range on the card (it narrows to about 1 point at common scores): v2; v1 shows `[p0, p1]` per ADR 0002 |
-| React UI: Ask (with map, area search and comparison), Evals, About ([spec](https://github.com/GiorgosPap/business-survival-agent/issues/29)) | Labelling UI (v1 uses a notebook or CLI); custom trace viewer (v1 uses Langfuse) |
+| React UI: Ask (with map, area search and comparison), Evals, About ([spec](https://github.com/GiorgosPap/business-survival-agent/issues/29)) | Labelling UI (v1 uses a small CLI); custom trace viewer (v1 uses Langfuse) |
 | Local run plus a GitHub Pages **replay demo** | Live public backend (Fly.io / Render / HF Spaces with a budget cap) |
 | | Eval gate in CI (replayed `dev-50` on every PR) and the deterministic replay cache / run store behind it; v1 CI runs pytest only |
 | | **Agent isolation and prompt-injection hardening (v2 TODO)**, designed against Simon Willison's "lethal trifecta" ([post](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)): read-only DB role with timeouts; parameterised tools, no raw SQL; LLM key only in the agent container; spend, rate and loop caps; safe Markdown rendering (no remote images, link allow-list); each MCP server in its own non-root, read-only container with resource limits; no outbound network except the LLM API; dev agents run under Claude Code `/sandbox` or a devcontainer. If an LLM-written SQL/pandas tool is ever added, run it in an ephemeral, network-less sandbox (E2B, Modal, Docker Sandboxes or gVisor). |
@@ -82,11 +82,11 @@ One pooled model is trained on all of them. Results are reported per category on
   - **Other sources** are dated by publication: ACS by its real release date; busyness, crime and 311 by period end plus a per-source delay in config.
   - **One gate:** a licence table with `recorded_on`, `*_as_of(date, …)` SQL functions, and one feature function shared by training and serving. Tools never read raw tables.
   - **The harness binds the As-of Date** once per question and injects it into every tool call; the LLM never sees or sets it.
-  - **Backtest mode** (use case 11) moves to v2 ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/21)). The As-of gate and `exclude_business_ids` already support it, so v2 needs no contract change.
+  - **Backtest mode** (use case 11) moves to v2 ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/21)). The As-of gate and `exclude_business_ids` already support it, so v2 needs no contract change. Eval Runs already use this path internally: the eval script sets the As-of Date to the Opening's date and excludes its ID, with no user-facing mode ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/24)).
 - **Disclosed limitations** (About page): the as-of view is rebuilt from today's portal data, so later city corrections (addresses, coordinates, activities, statuses) leak forward; training outcomes for 2020–21 openings resolve during 2022–24, overlapping the 2023 test period (B2 and B2+N share this, so the **Neighbour Lift** comparison stays fair).
 - **The model and evals see no names:** H3 cell, category, opening month and features only. The H3 cell stands in for the address; neither it nor the coordinates are model features, so location identity cannot soak up the **Neighbour Lift**.
 - **The agent sees IDs and structured fields only:** business names and free text (e.g. inspection comments) never enter its prompt. The UI resolves IDs to names for display.
-- **Memorisation probe:** on a sample, ask the LLM directly about named businesses; report how often it "knows" the outcome.
+- **Memorisation probe:** 100 named **Openings** from `val-500` (fixed seed) go to the agent model (thinking off, temperature 0) with one fixed prompt: name, address, opening year, "still in business two years later?" → JSON `open` / `closed` / `don't know`. Report % answered and accuracy on the answered ones (95% CI) against the base rate; disclose on About if the CI sits above it ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/24)).
 - **Pre-registered Forecast:** the production model is exactly the tested one (B2+N trained 2020–21, calibrated 2022). Freeze it once at M6: git tag `forecast-v1` + `forecasts/MANIFEST` with SHA-256 of model, calibrator, feature code and config (no prompts: the LLM plays no part). Early each month, a script run by hand scores last month's new walk-in **Openings** as of their own As-of Date and commits `forecasts/2027-MM.csv` (id, category, p, p0, p1, as-of) to the public repo; the push is the timestamp. Score each from its first expiry + 30 days (2029): AUC + reliability plot.
 
 ## 4. Hypotheses, models and metrics
@@ -99,7 +99,7 @@ One pooled model is trained on all of them. Results are reported per category on
 | B1 | Logistic regression, category + controls | Simple baseline |
 | B2 | LightGBM + SHAP, category + controls | Bar for H1 |
 | **B2+N** | LightGBM + SHAP + neighbour features | **Production model; H1** |
-| L1 | LLM as forecaster (features only) | Ablation: does an LLM add predictive value? (expected: no) |
+| L1 | LLM as forecaster (features only) | Ablation: does an LLM add predictive value? (expected: no). The same 500 **Openings** as `val-500`; the agent model (thinking on, temperature 0) gets every B2+N feature (name + value), the category and the **Category Average**, and returns `p` in JSON (a parse failure counts and is reported). AUC and Brier against B2+N, with a paired bootstrap 95% CI of the difference |
 
 - **Calibration and interval:** B2+N (trained on 2020–21) is calibrated on all 2022 **Openings** with one Venn-Abers calibrator (IVAP, MAPIE `VennAbersCalibrator(cv="prefit")`). It gives the **Survival Probability** `p = p1/(1−p0+p1)` and its interval `[p0, p1]`, worded as "openings like this one". The **Category Average** is the **Survival** share of that category's 2022 **Openings**, with a 95% binomial range. Calibration is checked on 2023 with the reliability plot + ECE and reported, with no gate ([ADR 0002](docs/adr/0002-venn-abers-survival-interval.md)).
 - **Low Confidence** (computed by `models-mcp`; any one trigger is enough, and the answer names which fired; thresholds live in config and are revisited after M1):
@@ -110,9 +110,9 @@ One pooled model is trained on all of them. Results are reported per category on
 - **Prediction metrics:** ROC-AUC, PR-AUC, Brier, ECE + reliability plot, per-category breakdown, 95% bootstrap CIs.
 - **Agent metrics:**
   - **number check:** every number the agent states must match a SQL ground truth (hard gate);
-  - judge scores (§6);
+  - judge pass rates (§6);
   - **Lookalike** retrieval quality: AUC on `test-2023` (bootstrap 95% CI) of the **Lookalike** vote, the share of the 5 that reached **Survival**; reported only;
-  - tool-call and structured-output failure rate;
+  - tool-call, invalid-answer and couldn't-finish rates;
   - tokens, latency and $ per answer.
 
 ## 5. Architecture
@@ -151,12 +151,12 @@ Offline: ingest → labels → point-in-time features → train + backtest → e
 - OpenTelemetry tracing to Langfuse (self-hosted) for debugging; the same runs also go to Evidentrace, which judges whether the agent performs well (number checks first).
 - **Memory (multi-turn):** `thread_id` = the **Conversation**, `run_id` = one **Run**. Only earlier answers (narrative + card) carry over, never raw tool results; seen H3 IDs carry over; budgets stay per Run; claims cite only the current Run's results. Checkpointer: `MemorySaver` in v1 (lost on restart), `AsyncPostgresSaver` in v2. No crash-resume. Evals stay single-turn.
 - Structured output via `json_schema`, kept separate from tool calls.
-- **Answer schema:** the LLM writes only the `narrative` (a headline, ≤8 claims, ≤3 follow-ups); each claim cites ≥1 tool-result ID + JSON pointer and carries a coverage `topic`. The harness copies every number, flag, driver, Lookalike and cell from tool results. Answer kinds: prediction, comparison, area search, history and refusal (templated). Couldn't-finish is not an answer: it reaches the UI as a `run_failed` event ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/25)). Caveats are codes; the UI owns the wording ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/11)).
+- **Answer schema:** the LLM writes only the `narrative` (a headline, ≤8 claims, ≤3 follow-ups); each claim cites ≥1 tool-result ID + JSON pointer. Claims carry no `topic` ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/24)). The harness copies every number, flag, driver, Lookalike and cell from tool results. Answer kinds: prediction, comparison, area search, history and refusal (templated). Couldn't-finish is not an answer: it reaches the UI as a `run_failed` event ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/25)). Caveats are codes; the UI owns the wording ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/11)).
 - **No approval step in v1:** dropped in the UI spec; the replay demo cannot use it ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/25)).
 
 ### 5.2 Models (easy to switch)
 
-LangChain `init_chat_model("provider:model")` behind one config file with a model per role, overridable by environment variable for the eval matrix:
+LangChain `init_chat_model("provider:model")` behind one config file with a model per role, overridable by environment variable (how an eval is re-run on another model):
 
 ```yaml
 models:
@@ -165,7 +165,7 @@ models:
   judge:        { model: "ollama:gemma4:12b", reasoning: false, num_ctx: 16384, temperature: 0 }  # always a different family from the agent
 ```
 
-The defaults fit the 16 GB M1 Pro dev machine. Both agent roles share one model, so Ollama never swaps models mid-run, and the judge runs as a separate batch. Larger models (27B+, hosted) are optional rows in the eval matrix only. Retry on HTTP 5xx (a truncated tool call can return 500). **Check at M4:** the first eval report gives the tool-call failure rate; if it is above about 5%, `tool_caller` falls back to `ollama:qwen3:14b` with `OLLAMA_GO_TEMPLATE=false`.
+The defaults fit the 16 GB M1 Pro dev machine. Both agent roles share one model, so Ollama never swaps models mid-run, and the judge runs as a separate batch. Larger models (27B+, hosted) are tried only by overriding the role by environment variable and re-running an eval script. Retry on HTTP 5xx (a truncated tool call can return 500). **Check at M4:** the first eval report gives the tool-call failure rate; if it is above about 5%, `tool_caller` falls back to `ollama:qwen3:14b` with `OLLAMA_GO_TEMPLATE=false`.
 
 Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, …) is a one-line change.
 
@@ -187,18 +187,24 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 
 ## 6. LLM-as-judge
 
-- **Scores** (1–5 + reason): groundedness (claims backed by tool results), coverage (competition, busyness, category risk, lookalikes), consistency (wording matches the probability and interval).
-- **Design:** different model family from the agent; rubric prompts; structured output.
-- **Calibration:** I hand-label about 150 runs in a notebook/CLI. Report Cohen's κ and Spearman against my labels.
+Spec: [Judge & evals](https://github.com/GiorgosPap/business-survival-agent/issues/24).
+
+- **Two questions, pass/fail + one-line reason each:** *grounded* (every claim says what its cited tool result says) and *consistent* (the wording fits the probability and interval: "likely to survive" at p = 0.41 fails). No coverage score and no 1–5 scale.
+- **Design:** `gemma4:12b` (a different family from the agent), one call per answer with both questions, structured JSON output, run as a separate batch after the agent Runs.
+- **Calibration:** I label 150 random `val-500` Runs blind (before the judge runs, never seeing its verdict) in a small CLI (`judge/label.py` → `judge/labels.csv`), answering the same two questions. Report Cohen's κ and % agreement per question, and the count of fails; with fewer than 10 fails, κ is marked unreliable.
 - **Rule:** the judge is advisory. The headline is always the real outcome (AUC/Brier), and the Evidentrace number check is the hard check, reported per run and per eval set (it never changes an answer).
 
 ## 7. Eval harness
 
-- **Versioned eval sets:** `dev-50`, `val-500`, `test-2023`.
-- **Run matrix in YAML:** {model} × {B0–B2, B2+N, L1}. Lookalikes are always part of `score_openings`, so there is no lookalikes on/off axis.
+- **Eval item:** one real past **Opening**, asked as a templated prediction ("Will a café at `<cell>` opening `<month>` survive?"). The eval script calls the harness with the As-of Date set to the opening date and the Opening's ID in `exclude_business_ids`; the real outcome is the ground truth. No synthetic data ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/24)).
+- **Eval sets** (IDs committed as CSV in `evals/datasets/`; random, stratified by **Walk-in Category** in proportion, fixed seed; no overlap):
+  - `dev-50`: 50 **Openings** from 2022, for building and debugging;
+  - `val-500`: 500 **Openings** from 2023, the agent eval (~17 h overnight on the M1);
+  - `test-2023`: every 2023 **Opening**, model metrics only (no agent Runs).
+- **Two scripts, no run matrix:** `python -m evals.models` (B0, B1, B2, B2+N and H1 on `test-2023`) and `python -m evals.agent` (`val-500` Runs, then judge, L1 and the memorisation probe). One model per role from config; another model means overriding it by environment variable and re-running. The agent always uses B2+N behind `score_openings`.
 - **CI (GitHub Actions):** pytest only. Evals run locally; GitHub CI cannot run Ollama or hold the data.
-- **Sensitivity runs:** with 2018–19 cohorts; without **Lapses**.
-- **Reports:** Markdown + HTML per run, linked from the README.
+- **Sensitivity runs:** with 2018–19 cohorts; without **Lapses**. A flag on `evals.models` only.
+- **Reports:** one Markdown file (`reports/models.md`, `reports/agent.md`) and one JSON file per script; the JSON feeds the Evals page. Linked from the README.
 
 ## 8. Use cases (acceptance scenarios)
 
@@ -254,8 +260,8 @@ business-survival-agent/
   agent/       graph, prompts, schemas
   mcp/         chicago-data/ (py)  places/ (ts)  models/ (py)
   lookalikes/  index, search, retrieval eval
-  judge/       rubrics, runner, calibration notebook
-  evals/       datasets, run matrix, reports
+  judge/       prompt, runner, labelling CLI
+  evals/       datasets, models + agent scripts, reports
   api/         FastAPI (runs, SSE, evals)
   ui/          React + Vite app (+ replay demo build)
   forecasts/   pre-registered 2027 predictions (hashed)
@@ -270,7 +276,7 @@ business-survival-agent/
 | M1 | Features + baselines | Point-in-time features incl. busyness; B0–B2, B2+N; **H1 answered** with CI | 2 |
 | M2 | Harness + MCP | 3 MCP servers, harness with budgets, validation, tracing, Evidentrace number-check rules. **Done when** one real café question on local Ollama returns a correct card. `README.md` explains the high-level architecture (agent vs harness vs MCP servers) in ASD-STE100, after the [explainer](https://claude.ai/artifact/3B635d5adw4VdoSSvSMsTK) | 2 |
 | M3 | Agent + lookalikes | Use cases 1–10 and 12 pass (one throwaway pytest file on local Ollama, 3 runs each, all pass); Lookalike retrieval AUC reported ([spec](https://github.com/GiorgosPap/business-survival-agent/issues/30)) | 2 |
-| M4 | Judge + evals | Judge κ reported; full test run; sensitivity runs | 2 |
+| M4 | Judge + evals | 150 Runs labelled, judge κ reported; `evals.models` and `evals.agent` reports, incl. L1 and the memorisation probe; sensitivity runs | 2 |
 | M5 | UI | Ask, Evals, About; comparison and area search on Ask | 2–3 |
 | M6 | Publish | README results, replay demo on GitHub Pages, GIF, blog post, Pre-registered Forecast started | 1 |
 
