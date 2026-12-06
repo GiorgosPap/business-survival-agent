@@ -2,15 +2,21 @@ from fakes.chat import ScriptedChatModel, narrative, reply, tool_call
 from fakes.mcp_stub import StubCall, StubServer, serve
 from fakes.results import (
     CAFE_SITE,
+    CELL_A,
+    CELL_B,
     UI_MARKER,
     resolve_location_result,
+    scan_area_result,
     score_openings_result,
     scored_opening,
+    street_history_result,
     tool_error,
 )
 
 __all__ = [
     "CAFE_SITE",
+    "CELL_A",
+    "CELL_B",
     "UI_MARKER",
     "ScriptedChatModel",
     "StubCall",
@@ -18,9 +24,11 @@ __all__ = [
     "narrative",
     "reply",
     "resolve_location_result",
+    "scan_area_result",
     "score_openings_result",
     "scored_opening",
     "serve",
+    "street_history_result",
     "tool_call",
     "tool_error",
 ]

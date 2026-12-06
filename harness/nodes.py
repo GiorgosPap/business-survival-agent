@@ -2,6 +2,7 @@
 
 import json
 import time
+from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langgraph.runtime import Runtime
@@ -101,7 +102,64 @@ async def validate(state: State, runtime: Runtime[RunCtx]) -> State:
     if len(narrative.follow_ups) > prompts.MAX_FOLLOW_UPS:
         problems.append(f"{len(narrative.follow_ups)} follow-ups, at most {prompts.MAX_FOLLOW_UPS} allowed")
     problems += [f"claim {i} has no ref" for i, claim in enumerate(narrative.claims) if not claim.refs]
+    problems += _ref_problems(narrative, state["results"])
+    if narrative.kind == "refusal":
+        if narrative.refusal_reason is None:
+            problems.append("kind refusal needs a refusal_reason")
+    elif _source(narrative.kind, state["results"]) is None:
+        problems.append(f"kind {narrative.kind} does not fit: {_NEEDS[narrative.kind]}")
     return _invalid(problems) if problems else {}
+
+
+_NEEDS = {
+    "prediction": "needs a successful score_openings with 1 opening",
+    "comparison": "needs a successful score_openings with 2-4 openings",
+    "area_search": "needs a successful scan_area",
+    "history": "needs a successful street_history",
+}
+
+
+def _source(kind: str, results: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+    """The LLM part of the last successful tool result that the answer kind is built from."""
+    fits = {
+        "prediction": lambda r: r["tool"] == "score_openings" and len(r["result"]["openings"]) == 1,
+        "comparison": lambda r: r["tool"] == "score_openings" and 2 <= len(r["result"]["openings"]) <= 4,
+        "area_search": lambda r: r["tool"] == "scan_area",
+        "history": lambda r: r["tool"] == "street_history",
+    }[kind]
+    matches = [r["result"] for r in results.values() if fits(r)]
+    return matches[-1] if matches else None
+
+
+_MISSING = object()
+
+
+def _resolve(doc: Any, pointer: str) -> Any:
+    """RFC 6901 JSON pointer lookup; `_MISSING` when it does not resolve."""
+    if pointer == "":
+        return doc
+    if not pointer.startswith("/"):
+        return _MISSING
+    for token in pointer[1:].split("/"):
+        token = token.replace("~1", "/").replace("~0", "~")
+        if isinstance(doc, dict) and token in doc:
+            doc = doc[token]
+        elif isinstance(doc, list) and token.isdigit() and int(token) < len(doc):
+            doc = doc[int(token)]
+        else:
+            return _MISSING
+    return doc
+
+
+def _ref_problems(narrative: Narrative, results: dict[str, dict[str, Any]]) -> list[str]:
+    problems = []
+    for where, claim in [("headline", narrative.headline), *((f"claim {i}", c) for i, c in enumerate(narrative.claims))]:
+        for ref in claim.refs:
+            if ref.tool_result not in results:
+                problems.append(f"{where} cites {ref.tool_result}, not a tool result of this Run")
+            elif _resolve(results[ref.tool_result]["result"], ref.path) is _MISSING:
+                problems.append(f"{where} cites {ref.tool_result} at {ref.path!r}, which does not resolve")
+    return problems
 
 
 def _invalid(problems: list[str]) -> State:
@@ -118,7 +176,40 @@ async def assemble(state: State, runtime: Runtime[RunCtx]) -> State:
         "as_of": ctx.query.as_of,
         "narrative": narrative.model_dump(),
     }
+    source = _source(narrative.kind, state["results"]) if narrative.kind != "refusal" else None
     if narrative.kind == "prediction":
-        scored = [r["result"] for r in state["results"].values() if r["tool"] == "score_openings"]
-        answer["prediction"] = scored[-1]["openings"][0]
+        answer["prediction"] = source["openings"][0]
+    elif narrative.kind == "comparison":
+        openings = source["openings"]
+        answer["comparison"] = {
+            "openings": openings,
+            "ranking": sorted(range(len(openings)), key=lambda i: -openings[i]["p"]),
+            "too_close_to_call": source["too_close_to_call"],
+        }
+    elif narrative.kind == "area_search":
+        answer["area_search"] = source
+    elif narrative.kind == "history":
+        answer["history"] = {"by_year": source["by_year"], "active_on_as_of": source["active_on_as_of"]}
+    else:
+        answer["refusal"] = {"reason": narrative.refusal_reason}
+    answer["caveats"] = _caveats(narrative.kind, source)
     return {"answer": answer}
+
+
+def _caveats(kind: str, source: dict[str, Any] | None) -> list[str]:
+    """Caveat codes only; the UI owns the wording (#11)."""
+    if kind == "area_search":
+        return ["as_of_today", "interval_is_calibration"]
+    if kind not in ("prediction", "comparison"):
+        return []
+    openings = source["openings"]
+    caveats = ["as_of_today", "that_not_why", "interval_is_calibration"]
+    if any(o["seen_in_training"] for o in openings):
+        caveats.append("seen_in_training")
+    if any(_mostly_pre_2020(o["lookalikes"]["results"]) for o in openings):
+        caveats.append("pool_mostly_pre_2020")
+    return caveats
+
+
+def _mostly_pre_2020(lookalikes: list[dict[str, Any]]) -> bool:
+    return sum(lk["opening_month"] < "2020" for lk in lookalikes) * 2 > len(lookalikes)
