@@ -32,7 +32,7 @@ async def final_answer(state: State, runtime: Runtime[RunCtx]) -> State:
     runtime.context.events.phase("writing")
     model = runtime.context.models["final_answer"].with_structured_output(Narrative, method="json_schema")
     try:
-        narrative = await model.ainvoke([*state["messages"], HumanMessage(prompts.FINAL_ANSWER)])
+        narrative = await model.ainvoke([*state["messages"], HumanMessage(prompts.final_answer())])
     except ValidationError as e:
         return {"narrative_error": str(e)}
     return {"narrative": narrative.model_dump()}

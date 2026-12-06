@@ -11,7 +11,7 @@ import uvicorn
 from mcp.server.mcpserver import Context, MCPServer
 from mcp_types import CallToolResult, TextContent
 
-from contracts import CONTRACT_VERSION, TOOLS
+from contracts import CONTRACT_VERSION, LATEST_DATA_DATE_URI, TOOLS
 
 
 @dataclass
@@ -31,7 +31,9 @@ class StubServer:
     name: str
     tools: tuple[str, ...]
     contract_version: str = CONTRACT_VERSION
+    latest_data_date: str | None = None
     calls: list[StubCall] = field(default_factory=list)
+    data_date_reads: int = 0
     url: str = ""
     _replies: dict[str, list[dict]] = field(default_factory=dict)
 
@@ -51,7 +53,13 @@ class StubServer:
         server = MCPServer(self.name, version=self.contract_version)
         for tool in self.tools:
             server.add_tool(self._handler(tool), name=tool, description=TOOLS[tool].description)
+        if self.latest_data_date is not None:
+            server.resource(LATEST_DATA_DATE_URI)(self._read_data_date)
         return server.streamable_http_app()
+
+    def _read_data_date(self) -> str:
+        self.data_date_reads += 1
+        return self.latest_data_date
 
     def _handler(self, tool: str):
         # Loose `Any` parameters named after the contract fields, so the stub never rejects
