@@ -21,6 +21,7 @@
 | Lookalike search (structured kNN) | Store-level visit data (Advan via Dewey) and an "early warning" product (is a recently opened business trending towards closure?) |
 | | pgvector and free-text **Lookalikes** (descriptions, reviews, embeddings): v2 |
 | | Backtest mode (use case 11: "would you have predicted my shop?"): v2; the As-of gate already supports it
+| | Crime, 311, vacant-building and building-permit controls: v2 ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/17)) |
 | | B3 SmartGrid-inspired baseline (k-means zones + DBSCAN neighbourhoods): v2 |
 | | A deeper look at the Venn-Abers range on the card (it narrows to about 1 point at common scores): v2; v1 shows `[p0, p1]` per ADR 0002 |
 | React UI: Ask (with map, area search and comparison), Evals, About ([spec](https://github.com/GiorgosPap/business-survival-agent/issues/29)) | Labelling UI (v1 uses a small CLI); custom trace viewer (v1 uses Langfuse) |
@@ -38,11 +39,10 @@
 | Rideshare (TNP) trips `m6dm-c72p` (2018–22), `n26f-ihde` (2023–24), `6dvr-xwnh` (2025–) | **Busyness**: drop-offs and pick-ups per tract |
 | CTA 'L' station entries, daily `5neh-572f` | **Busyness** |
 | Divvy trips (portal `fg6s-gzvg` to 2019, then Divvy's public monthly files from 2020) | **Busyness**: station-ended arrivals near a site (dockless e-bike ends are too coarse) |
-| Crime, 311, vacant buildings, building permits | Area controls |
-| US Census ACS 5-yr (tract) | Area controls: income, population |
+| US Census ACS 5-yr (tract) | Area controls: income, population (the only controls besides **Busyness** in v1; crime, 311, vacant buildings and permits are v2) |
 | US Census Geocoder (free, no key) | `resolve_location`: address → lat/lng, 2010 **Tract**, in-Chicago check (Incorporated Place); community area from a Tract table |
 
-Busyness is normalised against the city-wide trend, because COVID cut rideshare by about 70%. Rideshare tracts that Chicago masks are treated as missing, not zero, and fall back to the community-area figure (up to a third of drop-off tracts are blank, more in quiet areas). Sources are bulk-exported to parquet; the Socrata API is too slow for aggregation. Busyness is computed only in one SQL function, `busyness_as_of(lat, lng, as_of)` (and its batch form) over pre-aggregated monthly tables; training features and `places-mcp` both call it, so they cannot drift.
+Busyness is normalised against the city-wide trend, because COVID cut rideshare by about 70%. Rideshare tracts that Chicago masks are treated as missing, not zero, and fall back to the community-area figure (up to a third of drop-off tracts are blank, more in quiet areas). Sources are bulk-exported to dated parquet snapshots, then cleaned in DuckDB and loaded into Postgres + PostGIS ([spec](https://github.com/GiorgosPap/business-survival-agent/issues/32)); the Socrata API is too slow for aggregation. Busyness is computed only in one SQL function, `busyness_as_of(lat, lng, as_of)` (and its batch form) over pre-aggregated monthly tables; training features and `places-mcp` both call it, so they cannot drift.
 
 ### 3.2 Walk-in categories
 
@@ -79,7 +79,7 @@ One pooled model is trained on all of them. Results are reported per category on
   - **Recorded** means `date_issued` for issues and renewals, and `license_status_change_date` for cancellations and revocations, never the term dates (renewals are often backdated).
   - **Past outcomes:** an **Opening** can be a **Lookalike**, or count towards the past-survival feature, only 12 months after its first licence ends, whatever its outcome. Its outcome is then read from records made before the **As-of Date**.
   - **Area features** (density, competition, churn, **Neighbour** age) use the licence state visible on the **As-of Date**, not final outcomes.
-  - **Other sources** are dated by publication: ACS by its real release date; busyness, crime and 311 by period end plus a per-source delay in config.
+  - **Other sources** are dated by publication: ACS by its real release date; busyness by period end plus a delay in config.
   - **One gate:** a licence table with `recorded_on`, `*_as_of(date, …)` SQL functions, and one feature function shared by training and serving. Tools never read raw tables.
   - **The harness binds the As-of Date** once per question and injects it into every tool call; the LLM never sees or sets it.
   - **Backtest mode** (use case 11) moves to v2 ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/21)). The As-of gate and `exclude_business_ids` already support it, so v2 needs no contract change. Eval Runs already use this path internally: the eval script sets the As-of Date to the Opening's date and excludes its ID, with no user-facing mode ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/24)).
