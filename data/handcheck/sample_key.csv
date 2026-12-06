@@ -1,0 +1,101 @@
+biz,case,bucket,rule_label,n_opening_licences,mixed_licences,buckets,term_days,category,opening,account,dba,address,year,stratum
+411841-2,C001,renewed_before_stored_expiry,Closure?,1,False,renewed_before_stored_expiry,266.0,personal_care,2020-10-22,411841,LASHED DOLL SUITE,2643 W DIVISION ST 1ST,2020,renewed before stored expiry
+432621-2,C002,lapse,Closure (Lapse),1,False,lapse,818.0,clothing_jewellery,2019-04-19,432621,CASANOVA SALON,1708 W CHICAGO AVE 1ST,2019,lapse
+485613-2,C003,never_renewed,Closure,1,False,never_renewed,753.0,clothing_jewellery,2022-06-23,485613,"RESALE EXCHANGE, LLC","4100 S ASHLAND AVE  232,33 &34",2022,never renewed
+500855-1,C004,unbroken,Survival,1,False,unbroken,741.0,general_merchandise,2023-09-05,500855,N/q,6212 N LINCOLN AVE GROUND FLOOR,2023,unbroken renewal
+472046-1,C005,late,Survival,1,False,late,736.0,personal_care,2020-12-09,472046,SWEENEY TAUD,2255 S MICHIGAN AVE,2020,late renewal
+393299-16,C006,relocation,Excluded,1,False,relocation,596.0,phones_electronics,2021-02-26,393299,AUTHORIZED DEALER FOR METRO BY T-MOBILE,3212 W LAWRENCE AVE 1,2021,relocation
+463088-1,C007,unbroken,Survival,1,False,unbroken,751.0,neighbourhood_services,2019-09-25,463088,MAGIC TECH AUTO SERVICE,1633-1639 N CICERO AVE,2019,unbroken renewal
+476626-1,C008,never_renewed,Closure,1,False,never_renewed,718.0,restaurants,2021-09-27,476626,INA'S RESTAURANT,1738 W 47TH ST 1ST,2021,never renewed
+381785-17,C009,unbroken,Survival,1,False,unbroken,480.0,restaurants,2018-03-22,381785,JENI'S SPLENDID ICE CREAM,3657 N CLARK ST,2018,unbroken renewal
+478575-1,C010,revoked,Closure,1,False,revoked,748.0,restaurants,2021-09-27,478575,Vera Latin Cuisine,3235 N CENTRAL AVE,2021,revoked
+362819-4,C011,relocation,Excluded,1,False,relocation,829.0,neighbourhood_services,2019-04-08,362819,ENVIOS LATINOS CORP,2748 W 59TH ST,2019,relocation
+86553-10,C012,renewed_before_stored_expiry,Closure?,1,False,renewed_before_stored_expiry,287.0,restaurants,2020-10-01,86553,SIDETRACK,3345-3355 N HALSTED ST 1ST & 2ND,2020,renewed before stored expiry
+501165-1,C013,late,Survival,1,False,late,733.0,clothing_jewellery,2023-09-13,501165,LB'S SILVER JEWELRY INC.,3115 W 26TH ST 1 119-123,2023,late renewal
+424222-1,C014,relocation,Excluded,1,False,relocation,737.0,personal_care,2018-01-08,424222,FOUR SEASONS NAILS-CHICAGO LLC,11213 S MICHIGAN AVE,2018,relocation
+469579-1,C015,unbroken,Survival,1,False,unbroken,750.0,general_merchandise,2020-08-26,469579,STAR BEAUTY SUPPLY 8,1514 N CICERO AVE,2020,unbroken renewal
+421854-1,C016,renewed_before_stored_expiry,Closure?,1,False,renewed_before_stored_expiry,904.0,restaurants,2019-01-23,421854,TACOTLAN,4312 W FULLERTON AVE 1ST,2019,renewed before stored expiry
+454667-3,C017,unbroken,Survival,1,False,unbroken,143.0,personal_care,2022-07-25,454667,THE WAX AND SKIN LOUNGE,1021 W LAKE ST GROUND,2022,short first term (<300 days)
+483019-1,C018,never_renewed,Closure,1,False,never_renewed,742.0,personal_care,2022-02-03,483019,R & B PLATINUM HAIR SALON,3683 W GRAND AVE,2022,never renewed
+459122-1,C019,revoked,Closure,1,False,revoked,764.0,restaurants,2019-06-12,459122,J&J FOOD,901 E 79TH ST 1ST,2019,revoked
+428905-1,C020,relocation,Excluded,1,False,relocation,732.0,restaurants,2018-09-14,428905,CHICAGO WINGZ AROUND THE WORLD 71ST CORP.,7100 S WESTERN AVE 1ST,2018,relocation
+463458-9,C021,late,Survival,1,False,late,225.0,phones_electronics,2021-03-04,463458,Boost Mobile,343 E 79TH ST,2021,late renewal
+465795-1,C022,renewed_before_stored_expiry,Closure?,2,True,renewed_before_stored_expiry|revoked,668.0,convenience_grocery,2020-06-16,465795,CHALLENGE WHOLESALE,7128-7130 S VINCENNES AVE,2020,"multi-licence, mixed outcomes"
+486057-1,C023,relocation,Excluded,1,False,relocation,762.0,restaurants,2023-05-15,486057,TAQUERIA EL BOSQUE,3046 W CERMAK RD,2023,relocation
+497327-1,C024,unbroken,Survival,1,False,unbroken,750.0,neighbourhood_services,2023-10-27,497327,RM POWER WASH,7053-7055 W BELMONT AVE,2023,unbroken renewal
+500250-1,C025,unbroken,Survival,2,True,never_renewed|unbroken,731.0,neighbourhood_services,2023-08-15,500250,COMMUNITY LAUNDROMAT,3701 W LAWRENCE AVE,2023,"multi-licence, mixed outcomes"
+502800-1,C026,unbroken,Survival,1,False,unbroken,733.0,furniture_home,2023-11-13,502800,ALEX BAZAR Y MAS,3950 W 26TH ST,2023,unbroken renewal
+338125-2,C027,late,Survival,1,False,late,189.0,personal_care,2022-05-10,338125,THE L BEAUTY SPOT AND DRY BAR,932 W DIVERSEY PKWY 1ST,2022,late renewal
+281301-14,C028,lapse,Closure (Lapse),1,False,lapse,-280.0,restaurants,2023-09-21,281301,Washburne Culinary Institute Student Training Kitchens,740 W 63RD ST,2023,lapse
+430538-1,C029,never_renewed,Closure,1,False,never_renewed,735.0,convenience_grocery,2018-10-11,430538,ROSELAND ONE STOP SHOP,11227 S MICHIGAN AVE GROUND,2018,never renewed
+478357-1,C030,unbroken,Survival,1,False,unbroken,751.0,convenience_grocery,2022-01-25,478357,BLACK DOLLARS MARKET,509 E 47TH ST,2022,unbroken renewal
+478047-1,C031,never_renewed,Closure,1,False,never_renewed,757.0,fitness,2021-08-19,478047,URBAN GRIND,215 W OHIO ST  1E,2021,never renewed
+458704-1,C032,late,Survival,1,False,late,748.0,fitness,2019-07-29,458704,ORANGETHEORY FITNESS,5012-5014 N CLARK ST 1ST,2019,late renewal
+427571-1,C033,lapse,Closure (Lapse),1,False,lapse,186.0,general_merchandise,2020-08-13,427571,GLORY AFRICAN BEAUTY,2332 W 111TH ST 1ST,2020,lapse
+503817-2,C034,late,Survival,1,False,late,749.0,phones_electronics,2023-12-28,503817,MK COMM LLC,5634 W FULLERTON AVE,2023,late renewal
+421966-3,C035,lapse,Closure (Lapse),1,False,lapse,316.0,general_merchandise,2020-12-03,421966,BEST COLLECTION,2424 W DEVON AVE,2020,lapse
+373924-3,C036,renewed_before_stored_expiry,Closure?,1,False,renewed_before_stored_expiry,493.0,general_merchandise,2020-03-09,373924,EL LUGAR DE LUCKY BAMBOO,3614 W LAWRENCE AVE GROUNDLEVEL,2020,renewed before stored expiry
+456976-1,C037,renewed_before_stored_expiry,Closure?,1,False,renewed_before_stored_expiry,861.0,neighbourhood_services,2019-03-07,456976,EASY BREEZY LAUNDRY LINCOLN SQUARE,2807-2811 W LAWRENCE AVE,2019,renewed before stored expiry
+466747-1,C038,revoked,Closure,1,False,revoked,755.0,convenience_grocery,2020-02-19,466747,AMEENA MART INC.,5536 S ASHLAND AVE 1ST,2020,revoked
+374228-5,C039,lapse,Closure (Lapse),1,False,lapse,-30.0,general_merchandise,2019-06-14,374228,Warby Parker,135 S LA SALLE ST,2019,lapse
+471870-1,C040,never_renewed,Closure,1,False,never_renewed,750.0,convenience_grocery,2020-11-25,471870,GARFIELDMOON,209 E GARFIELD BLVD,2020,never renewed
+428006-1,C041,never_renewed,Closure,1,False,never_renewed,754.0,restaurants,2018-07-23,428006,CAFE ISTANBUL,3037 N CLARK ST 1,2018,never renewed
+430636-3,C042,unbroken,Survival,1,False,unbroken,406.0,clothing_jewellery,2019-08-06,430636,Famous Footwear,2947 W ADDISON ST,2019,unbroken renewal
+485660-2,C043,never_renewed,Closure,1,False,never_renewed,565.0,general_merchandise,2023-05-30,485660,JARE'S GALLERIA,6144 W NORTH AVE 1ST,2023,never renewed
+345167-4,C044,late,Survival,1,False,late,190.0,fitness,2018-07-09,345167,NUTRI MAGIC DANCE,3566 N MILWAUKEE AVE,2018,late renewal
+423641-1,C045,renewed_before_stored_expiry,Closure?,2,False,renewed_before_stored_expiry,801.0,fitness,2018-08-06,423641,HAMPTON INN / HILTON GARDEN INN / HOME 2 SUITES,123 E CERMAK RD 1-22,2018,renewed before stored expiry
+250900-2,C046,unbroken,Survival,1,False,unbroken,217.0,fitness,2021-11-10,250900,DAIYUZENJI RINZAI ZEN TEMPLE,3717 N RAVENSWOOD AVE  112,2021,short first term (<300 days)
+472208-1,C047,never_renewed,Closure,1,False,never_renewed,760.0,general_merchandise,2020-12-16,472208,LIFESTYLE FRAGRANCES & ACCESSORIES,6970 W NORTH AVE,2020,never renewed
+473363-1,C048,unbroken,Survival,1,False,unbroken,751.0,personal_care,2021-02-22,473363,NAVAJA BARBER CLUB,5210 W BELMONT AVE 1ST FLOOR,2021,unbroken renewal
+458842-2,C049,lapse,Closure (Lapse),1,False,lapse,-192.0,general_merchandise,2021-11-23,458842,Karla's Nails Supply,4545 W DIVISION ST  XX10,2021,lapse
+424649-2,C050,unbroken,Survival,1,False,unbroken,698.0,personal_care,2018-03-19,424649,"TAISHA BEAUTY WORLD, LLC",7105 S HALSTED ST 1ST,2018,unbroken renewal
+67779-6,C051,lapse,Closure (Lapse),1,False,lapse,-112.0,general_merchandise,2022-06-07,67779,Banfield Pet Hospital #4050,225 W DIVISION ST,2022,lapse
+426447-1,C052,lapse,Closure (Lapse),1,False,lapse,1197.0,neighbourhood_services,2018-04-05,426447,AB MARATHON,1528 W HOLLYWOOD AVE,2018,lapse
+489905-1,C053,relocation,Excluded,1,False,relocation,743.0,convenience_grocery,2022-10-03,489905,K'S POPPIN GOURMET POPCORN LLC,1329 W 99TH ST,2022,relocation
+459558-1,C054,unbroken,Survival,1,False,unbroken,751.0,restaurants,2019-06-25,459558,MOLLY'S CUPCAKES,179 N MORGAN ST GROUND 179,2019,unbroken renewal
+68120-105,C055,unbroken,Survival,2,True,renewed_before_stored_expiry|unbroken,832.0,restaurants,2019-04-05,68120,CATALINA CLUB,1060 W ADDISON ST,2019,"multi-licence, mixed outcomes"
+481976-1,C056,unbroken,Survival,1,False,unbroken,734.0,restaurants,2022-01-11,481976,ZYMI BAKERY INC,5806-5808 N MILWAUKEE AVE,2022,unbroken renewal
+478722-1,C057,never_renewed,Closure,1,False,never_renewed,737.0,cafes_bakeries_delis,2021-10-08,478722,CARNICERIA AGUASCALIENTES,3132 W 26TH ST,2021,never renewed
+461131-1,C058,unbroken,Survival,1,False,unbroken,734.0,restaurants,2019-08-12,461131,MANGO MANGO,2161 S CHINA PL,2019,unbroken renewal
+65465-131,C059,late,Survival,2,True,late|never_renewed,512.0,restaurants,2021-04-21,65465,7-Eleven #33705K,216 W JACKSON BLVD 1,2021,"multi-licence, mixed outcomes"
+432620-1,C060,renewed_before_stored_expiry,Closure?,1,False,renewed_before_stored_expiry,954.0,restaurants,2018-12-04,432620,J & J FRUIT MARKET,2732 W CERMAK RD 1ST,2018,renewed before stored expiry
+487325-1,C061,unbroken,Survival,1,False,unbroken,758.0,neighbourhood_services,2022-07-19,487325,290 TIRES,4942-4944 W NORTH AVE,2022,unbroken renewal
+207283-14,C062,relocation,Excluded,1,False,relocation,269.0,restaurants,2020-10-19,207283,Panera Bread #9200,251 E HURON ST 2ND 310,2020,short first term (<300 days)
+378433-2,C063,renewed_before_stored_expiry,Closure?,1,False,renewed_before_stored_expiry,262.0,phones_electronics,2020-10-26,378433,MAHDI COMMUNICATION INC,9 S CICERO AVE,2020,renewed before stored expiry
+483863-1,C064,late,Survival,3,True,lapse|late,750.0,convenience_grocery,2022-04-26,483863,NELSON FOOD & LIQUOR,3201 W 63RD PL,2022,"multi-licence, mixed outcomes"
+430377-1,C065,renewed_before_stored_expiry,Closure?,1,False,renewed_before_stored_expiry,1024.0,restaurants,2018-09-25,430377,LEFT COAST FOOD + JUICE,151 N FRANKLIN ST 1ST B,2018,renewed before stored expiry
+63414-217,C066,unbroken,Survival,1,False,unbroken,514.0,cafes_bakeries_delis,2021-11-17,63414,STARBUCKS COFFEE #216,401 E ONTARIO ST,2021,unbroken renewal
+218697-22,C067,lapse,Closure (Lapse),1,False,lapse,-113.0,convenience_grocery,2021-11-05,218697,Rush Physical Therapy,1420 W 18TH ST,2021,lapse
+470881-1,C068,never_renewed,Closure,1,False,never_renewed,756.0,clothing_jewellery,2020-10-20,470881,Victor Arenas Baby Wear,4100 S ASHLAND AVE,2020,never renewed
+472098-1,C069,late,Survival,1,False,late,731.0,personal_care,2020-12-14,472098,Evie's Touch,2777 N MILWAUKEE AVE 1,2020,late renewal
+425176-2,C070,late,Survival,1,False,late,695.0,restaurants,2018-04-20,425176,PIZZA HUT #034139,5320 N BROADWAY   1,2018,late renewal
+496805-1,C071,never_renewed,Closure,1,False,never_renewed,748.0,clothing_jewellery,2023-04-28,496805,LEFT ON THREAD BOUTIQUE LLC,2056 N HALSTED ST 1ST,2023,never renewed
+492807-2,C072,revoked,Closure,1,False,revoked,748.0,convenience_grocery,2023-08-29,492807,SAVEWAY FOOD MART,2434 W 59TH ST 1,2023,revoked
+465729-3,C073,late,Survival,1,False,late,759.0,general_merchandise,2021-09-16,465729,Belmont Funeral Home,7120 W BELMONT AVE 1ST,2021,late renewal
+463432-1,C074,never_renewed,Closure,1,False,never_renewed,738.0,furniture_home,2019-10-08,463432,7 STAR MATTRESS,3947 N AUSTIN AVE 1ST,2019,never renewed
+455367-2,C075,never_renewed,Closure,1,False,never_renewed,812.0,clothing_jewellery,2019-04-25,455367,LUPY'S GARAGE,3038 W 63RD ST 1,2019,never renewed
+470712-1,C076,unbroken,Survival,1,False,unbroken,731.0,clothing_jewellery,2020-10-14,470712,Raul,"4100 S ASHLAND AVE  133,134",2020,unbroken renewal
+464489-1,C077,late,Survival,2,False,late,753.0,restaurants,2019-12-24,464489,"THE CLARE, TERRACES AT THE CLARE",55 E PEARSON ST,2019,late renewal
+428594-1,C078,revoked,Closure,1,False,revoked,1093.0,neighbourhood_services,2018-07-18,428594,"TRUTH AUTO SPA, INC.",4724-4728 W HARRISON ST 1ST,2018,revoked
+428095-1,C079,unbroken,Survival,2,True,renewed_before_stored_expiry|unbroken,932.0,convenience_grocery,2018-12-26,428095,SPIRITS BEVERAGE DEPOT,6601 S HALSTED ST 1,2018,"multi-licence, mixed outcomes"
+471875-1,C080,late,Survival,1,False,late,745.0,restaurants,2020-12-31,471875,HAZ BODEGA,414 N CLARK ST 1 1,2020,late renewal
+422604-1,C081,never_renewed,Closure,1,False,never_renewed,753.0,restaurants,2019-01-24,422604,Pokeworks Chicago 2,1017 W LAKE ST,2019,never renewed
+413688-1,C082,unbroken,Survival,2,True,never_renewed|unbroken,345.0,restaurants,2018-12-05,413688,WEREWOLF COFFEE BAR,1765 N ELSTON AVE 1 109,2018,"multi-licence, mixed outcomes"
+426603-1,C083,renewed_before_stored_expiry,Closure?,1,False,renewed_before_stored_expiry,919.0,neighbourhood_services,2018-04-10,426603,GROSSINGER CITY TOYOTA,1561 N FREMONT ST 1-4,2018,renewed before stored expiry
+401082-3,C084,unbroken,Survival,1,False,unbroken,298.0,phones_electronics,2018-11-21,401082,Authorized Dealer for Metro by T-Mobile,5159 W DIVERSEY AVE 1ST,2018,short first term (<300 days)
+313956-2,C085,late,Survival,1,False,late,757.0,clothing_jewellery,2019-08-20,313956,KAREN'S FASHION WEAR,4545 W DIVISION ST 1ST A5-6,2019,late renewal
+430356-1,C086,unbroken,Survival,1,False,unbroken,757.0,convenience_grocery,2018-08-20,430356,"LONDON WALDER INTERIOR DESIGN, LLC",1818 W GRAND AVE 1,2018,unbroken renewal
+456603-1,C087,renewed_before_stored_expiry,Closure?,1,False,renewed_before_stored_expiry,829.0,restaurants,2019-04-08,456603,EL TATA,2942 W 63RD ST 1ST,2019,renewed before stored expiry
+272848-3,C088,never_renewed,Closure,1,False,never_renewed,277.0,general_merchandise,2019-02-11,272848,AUSTIN BARBER & BEAUTY SUPPLY STORE,5925 W CHICAGO AVE 1ST,2019,short first term (<300 days)
+458428-1,C089,renewed_before_stored_expiry,Closure?,1,False,renewed_before_stored_expiry,813.0,personal_care,2019-04-24,458428,TEGO NAIL SPA,1731 N WESTERN AVE 1,2019,renewed before stored expiry
+461207-2,C090,never_renewed,Closure,1,False,never_renewed,293.0,clothing_jewellery,2022-10-26,461207,KRISTA K MUHAMMAD,4100 S ASHLAND AVE,2022,never renewed
+472186-1,C091,unbroken,Survival,1,False,unbroken,752.0,clothing_jewellery,2020-12-24,472186,"ROBERTO'S JEWELERS, CORP.",7005 W HIGGINS AVE,2020,unbroken renewal
+469468-1,C092,relocation,Excluded,1,False,relocation,745.0,general_merchandise,2020-08-31,469468,SUNNYSIDE PLANTS,5340 W LAWRENCE AVE STORE,2020,relocation
+483282-1,C093,late,Survival,1,False,late,755.0,convenience_grocery,2022-03-22,483282,HELEN'S GROCERY & LIQUOR,2300 W 21ST ST,2022,late renewal
+420904-1,C094,unbroken,Survival,1,False,unbroken,740.0,restaurants,2018-02-05,420904,IT'S GREEK TO YOU,5449 N CLARK ST 1ST,2018,unbroken renewal
+488982-1,C095,revoked,Closure,1,False,revoked,749.0,convenience_grocery,2022-09-27,488982,GREEN PALACE FOODS,336-338 N LARAMIE AVE 1ST,2022,revoked
+472737-1,C096,unbroken,Survival,1,False,unbroken,731.0,general_merchandise,2021-01-14,472737,BILAL FASHION,2417 W DEVON AVE,2021,unbroken renewal
+499186-1,C097,never_renewed,Closure,1,False,never_renewed,734.0,personal_care,2023-07-12,499186,j. avienda salon,1101 W RANDOLPH ST 3 LOFT 15,2023,never renewed
+426067-2,C098,lapse,Closure (Lapse),1,False,lapse,1199.0,general_merchandise,2018-04-03,426067,"TITUS B HVACR, LLC",4122 S UNION AVE  B12,2018,lapse
+312640-6,C099,never_renewed,Closure,1,False,never_renewed,155.0,fitness,2018-07-13,312640,TOTAL LIFE,1546 N KARLOV AVE 1ST,2018,never renewed
+420878-3,C100,late,Survival,1,False,late,549.0,personal_care,2018-03-15,420878,SALON LOFTS,1640 W DIVISION ST 2ND,2018,late renewal
