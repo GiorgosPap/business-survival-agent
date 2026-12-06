@@ -12,13 +12,13 @@ LATEST_DATA_DATE = "2025-03-31"
 
 @pytest.fixture
 async def models_mcp():
-    async with serve(StubServer("models-mcp", ("score_openings",))) as stub:
+    async with serve(StubServer("models-mcp", ("score_openings", "scan_area"))) as stub:
         yield stub
 
 
 @pytest.fixture
 async def chicago_data_mcp():
-    async with serve(StubServer("chicago-data-mcp", ("resolve_location",), latest_data_date=LATEST_DATA_DATE)) as stub:
+    async with serve(StubServer("chicago-data-mcp", ("resolve_location", "street_history"), latest_data_date=LATEST_DATA_DATE)) as stub:
         yield stub
 
 

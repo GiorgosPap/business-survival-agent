@@ -19,7 +19,9 @@ from fakes import (
 AS_OF = date(2025, 6, 30)
 QUESTION = "Would a café survive at 1200 N Milwaukee Ave?"
 SCORE_CAFE = {"openings": [{"location": CAFE_SITE, "category": "cafes"}]}
-REFUSAL = narrative(kind="refusal", headline="I could not score that site")
+REFUSAL = narrative(
+    kind="refusal", headline="I could not score that site", refs=[], claims=[], refusal_reason="out_of_scope"
+)
 
 
 def tool_messages(model: ScriptedChatModel) -> list[dict]:

@@ -15,7 +15,14 @@ from langchain_core.language_models import BaseChatModel
 
 ROLES = ("tool_caller", "final_answer")
 
-ROUTING: Mapping[str, str] = MappingProxyType({"resolve_location": "chicago-data-mcp", "score_openings": "models-mcp"})
+ROUTING: Mapping[str, str] = MappingProxyType(
+    {
+        "resolve_location": "chicago-data-mcp",
+        "score_openings": "models-mcp",
+        "scan_area": "models-mcp",
+        "street_history": "chicago-data-mcp",
+    }
+)
 
 SERVER_URLS: Mapping[str, str] = MappingProxyType(
     {

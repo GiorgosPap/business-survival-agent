@@ -102,6 +102,7 @@ async def test_a_follow_up_claim_citing_an_earlier_runs_result_is_an_invalid_ans
 
     assert second.answer is None
     assert second.failure.reason == "invalid_answer"
+    assert any("tr_02" in d for d in second.failure.detail)
 
 
 async def test_a_run_without_a_thread_id_starts_a_new_conversation(make_harness, chicago_data_mcp, models_mcp):
