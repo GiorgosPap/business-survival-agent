@@ -2,17 +2,15 @@ window=0 days; YAML activities not seen in 2020-23: []
 
 year                    2020  2021  2022  2023  2020-23
 cat                                                    
-bars                      10    15     7    15       47
-restaurants              646   740   818   858     3062
-cafes_bakeries_delis      21    51    43    31      146
-convenience_grocery      391   463   418   455     1727
-phones_electronics       118    98    84    91      391
-clothing_jewellery       267   349   276   262     1154
-personal_care            312   362   374   332     1380
-fitness                   66    75    93    71      305
-furniture_home            40    33    33    31      137
-neighbourhood_services   135   163   179   189      666
-general_merchandise      401   314   293   302     1310
+cafes_bakeries_delis      80   176   144   136      536
+restaurants              597   630   724   768     2719
+convenience_grocery      278   330   318   343     1269
+phones_electronics       128   112    88    93      421
+clothing_jewellery       281   368   295   274     1218
+personal_care            346   400   404   359     1509
+fitness                   77    89   102    89      357
+furniture_home            41    39    36    33      149
+neighbourhood_services   144   171   193   212      720
+general_merchandise      435   348   314   330     1427
 EXCLUDED_hard           1227  1630  1874  2061     6792
 EXCLUDED_other          1027  1151  1302  1171     4651
-2020-23                 4661  5444  5794  5869    21768

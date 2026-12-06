@@ -2,7 +2,7 @@
 # "How do licence activities map to the Walk-in Categories?" (GiorgosPap/business-survival-agent#4).
 # Built from the real distinct `business_activity` values of Chicago Openings 2020–2023
 # (Business Licenses r5kz-chrr, pulled 2026-12-06). Not the production file.
-version: 0.1-draft
+version: 0.2-draft   # after the five decisions in the ticket's resolution comment
 
 # A Business is (account_number, site_number). Its Opening is its earliest ISSUE licence.
 # Activities are read from every licence of the Business that starts within this many
@@ -29,11 +29,15 @@ hard_exclude:
     - Flea Market
     - Mobile Merchant
 
+# Decision (Q3): these activities set a category only when no other walk-in activity does
+# (salons, gyms, laundromats tick them to sell drinks and snacks at the counter).
+weak_activities:
+  - Retail Sales of General Merchandise and Non-Perishable Food
+
 # A Business with several walk-in activities takes the first category in this order.
 precedence:
-  - bars
+  - cafes_bakeries_delis   # Decision (Q2): coffee/bakery activity outranks cooked food
   - restaurants
-  - cafes_bakeries_delis
   - convenience_grocery
   - phones_electronics
   - clothing_jewellery
@@ -44,17 +48,15 @@ precedence:
   - general_merchandise
 
 categories:
-  bars:
-    name: Bars
+  # Decision (Q1): no Bars category. Licences cannot tell a bar from a restaurant with
+  # an incidental-liquor licence, so Tavern holders fold into Restaurants.
+  restaurants:
+    name: Restaurants & food to go
     licence_types:
       - Tavern
     activities:
       - Tavern - Consumption of Liquor on Premises
       - Sale of Liquor Until 4am, Monday - Saturday and 5am on Sunday
-
-  restaurants:
-    name: Restaurants & food to go
-    activities:
       - Sale of Food Prepared Onsite With Dining Area
       - Preparation of Food and Dining on Premises With Seating
       - Sale of Food Prepared Onsite Without Dining Area
@@ -128,6 +130,7 @@ categories:
       - Training in The Arts of Combat and Self-Defense, Music, Art, Gymnastics, or Dance for Adults
       - Training in the Arts of Combat and Self-Defense for Both Adults and Children (Less Than 40% Children)
 
+  # Decision (Q4): kept on its own although ~33 test Openings a year make it unlikely to be supported.
   furniture_home:
     name: Furniture & home
     activities:
@@ -136,6 +139,7 @@ categories:
       - Retail Sales of Carpet and/or Flooring
       - Rental of Furniture
 
+  # Decision (Q5): auto services stay in. PLAN §2's "vehicles" means sales, towing and parking.
   neighbourhood_services:
     name: Neighbourhood services (laundromat, tax prep, auto repair)
     activities:

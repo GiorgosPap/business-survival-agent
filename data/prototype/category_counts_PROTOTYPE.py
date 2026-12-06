@@ -37,7 +37,9 @@ def classify(g):
     lts = set(g.license_description)
     if lts & set(hx["licence_types"]) or any(p.lower() in a.lower() for a in acts for p in hx["activity_patterns"]):
         return pd.Series({"cat": "EXCLUDED_hard", "n_cats": 0, "acts": " | ".join(sorted(acts))})
-    cats = {act_to_cat[a] for a in acts if a in act_to_cat} | {lic_to_cat[l] for l in lts if l in lic_to_cat}
+    weak = set(cfg.get("weak_activities", []))
+    cats = {act_to_cat[a] for a in acts if a in act_to_cat and a not in weak} | {lic_to_cat[l] for l in lts if l in lic_to_cat}
+    cats = cats or {act_to_cat[a] for a in acts & weak}
     if not cats:
         return pd.Series({"cat": "EXCLUDED_other", "n_cats": 0, "acts": " | ".join(sorted(acts))})
     return pd.Series({"cat": min(cats, key=rank.get), "n_cats": len(cats), "acts": " | ".join(sorted(acts))})

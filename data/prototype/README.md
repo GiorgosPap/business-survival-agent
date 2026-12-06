@@ -19,26 +19,25 @@ python data/prototype/category_counts_PROTOTYPE.py <dir> 0
 ## Definitions used
 
 - **Business** = `account_number` + `site_number`; **Opening** = its earliest ISSUE licence (`license_start_date`), Chicago only.
-- Activities are read from every licence that starts on the opening date (window 0). A 90-day window moves fewer than 40 Openings, so it is not worth the as-of risk.
+- Activities are read from every licence that starts on the opening date (window 0). A 90-day window moved fewer than 40 Openings in v0.1, so it is not worth the as-of risk.
 - Multi-activity accounts (2,386) take the first category in the YAML's precedence order.
 
-## Openings per category (window 0, pulled 2026-12-06)
+## Openings per category (v0.2, after the five decisions; window 0, pulled 2026-12-06)
 
 | Category | 2020–23 | 2023 (test) | ≥150 in 2023? |
 |---|---:|---:|---|
-| Restaurants & food to go | 3,062 | 858 | yes |
-| Convenience & grocery | 1,727 | 455 | yes |
-| Personal care | 1,380 | 332 | yes |
-| General merchandise | 1,302 | 297 | yes |
-| Clothing & jewellery | 1,154 | 262 | yes |
-| Neighbourhood services | 666 | 189 | yes |
-| Phones & electronics | 391 | 91 | no |
-| Fitness | 305 | 71 | no |
-| Cafés, bakeries, delis | 146 | 31 | no (136 if cafés outrank restaurants) |
-| Furniture & home | 137 | 31 | no |
-| Bars | 47 | 15 | no |
-| **Walk-in total** | **10,317** | **2,632** | |
-| Excluded: no fixed premises (pop-ups, peddlers, events, shared kitchens, food trucks, home-based) | 6,792 | 2,061 | |
-| Excluded: other (offices, tobacco-only, vehicles, childcare, …) | 4,659 | 1,176 | |
+| Restaurants & food to go (incl. Tavern holders) | 2,719 | 768 | yes |
+| Personal care | 1,509 | 359 | yes |
+| Convenience & grocery | 1,269 | 343 | yes |
+| General merchandise | 1,427 | 330 | yes |
+| Clothing & jewellery | 1,218 | 274 | yes |
+| Neighbourhood services (incl. auto) | 720 | 212 | yes |
+| Cafés, bakeries, delis | 536 | 136 | no |
+| Phones & electronics | 421 | 93 | no |
+| Fitness | 357 | 89 | no |
+| Furniture & home | 149 | 33 | no |
+| **Walk-in total** | **10,325** | **2,637** | |
+| Excluded: no fixed premises | 6,792 | 2,061 | |
+| Excluded: other | 4,651 | 1,171 | |
 
-Full year-by-year tables: `out_window0/counts.csv`, `out_window90/counts.csv`.
+Full year-by-year tables: `out_window0/counts.csv`.
