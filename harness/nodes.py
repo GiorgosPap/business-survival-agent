@@ -3,7 +3,8 @@
 import json
 import time
 
-from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, SystemMessage, ToolMessage
+from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from langgraph.runtime import Runtime
 
 from agent import prompts
@@ -17,8 +18,17 @@ HARNESS = "harness"
 
 
 async def bind_context(state: State, runtime: Runtime[RunCtx]) -> State:
+    """Starts a Run: the earlier answers of the Conversation stay, their raw tool results go."""
+    earlier = []
+    for answer in state.get("history", []):
+        earlier += [HumanMessage(answer["question"]), AIMessage(json.dumps(answer, default=str, ensure_ascii=False))]
     return {
-        "messages": [SystemMessage(prompts.tool_caller()), HumanMessage(state["question"])],
+        "messages": [
+            RemoveMessage(id=REMOVE_ALL_MESSAGES),
+            SystemMessage(prompts.tool_caller()),
+            *earlier,
+            HumanMessage(state["question"]),
+        ],
         "results": {},
         "ledger": [],
         "narrative": None,
@@ -121,4 +131,4 @@ async def assemble(state: State, runtime: Runtime[RunCtx]) -> State:
     if narrative.kind == "prediction":
         scored = [r["result"] for r in state["results"].values() if r["tool"] == "score_openings"]
         answer["prediction"] = scored[-1]["openings"][0]
-    return {"answer": answer}
+    return {"answer": answer, "history": [answer]}
