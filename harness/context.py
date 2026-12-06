@@ -1,3 +1,4 @@
+import operator
 from dataclasses import dataclass
 from typing import Annotated, Any, TypedDict
 
@@ -27,6 +28,7 @@ class RunCtx:
 
 class State(TypedDict, total=False):
     question: str
+    earlier_answers: Annotated[list[dict[str, Any]], operator.add]
     messages: Annotated[list[AnyMessage], add_messages]
     results: dict[str, dict[str, Any]]
     ledger: list[dict[str, Any]]
