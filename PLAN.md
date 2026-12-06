@@ -21,6 +21,7 @@
 | Lookalike RAG | Store-level visit data (Advan via Dewey) and an "early warning" product (is a recently opened business trending towards closure?) |
 | React UI: Ask (with map and area search), Compare, Evals, About | Labelling UI (v1 uses a notebook or CLI); custom trace viewer (v1 uses Langfuse) |
 | Local run plus a GitHub Pages **replay demo** | Live public backend (Fly.io / Render / HF Spaces with a budget cap) |
+| | Eval gate in CI (replayed `dev-50` on every PR) and the deterministic replay cache / run store behind it; v1 CI runs pytest only |
 | | **Agent isolation and prompt-injection hardening (v2 TODO)**, designed against Simon Willison's "lethal trifecta" ([post](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)): read-only DB role with timeouts; parameterised tools, no raw SQL; LLM key only in the agent container; spend, rate and loop caps; safe Markdown rendering (no remote images, link allow-list); each MCP server in its own non-root, read-only container with resource limits; no outbound network except the LLM API; dev agents run under Claude Code `/sandbox` or a devcontainer. If an LLM-written SQL/pandas tool is ever added, run it in an ephemeral, network-less sandbox (E2B, Modal, Docker Sandboxes or gVisor). |
 
 ## 3. Data
@@ -100,7 +101,7 @@ One pooled model is trained on all of them. Results are reported per category on
 - **Neighbour features** at 150/400/800 m, as of the opening date: density of all **Neighbours**, same-category competition, complementary categories, local churn (recent closures and lapses), **Survival** of past nearby openings, age of **Neighbours**, and a same-building flag (malls).
 - **Prediction metrics:** ROC-AUC, PR-AUC, Brier, ECE + reliability plot, per-category breakdown, 95% bootstrap CIs.
 - **Agent metrics:**
-  - **number check:** every number the agent states must match a SQL ground truth (CI gate);
+  - **number check:** every number the agent states must match a SQL ground truth (hard gate);
   - judge scores (§6);
   - **Lookalike** retrieval quality (do the lookalikes' outcomes predict the real outcome?);
   - tool-call and structured-output failure rate;
@@ -113,7 +114,7 @@ React + Vite UI ──HTTP/SSE──► API (FastAPI)
                                  │
                      ┌───────────▼────────────┐
                      │ Business Survival Agent │  LangGraph + own harness:
-                     │                         │  budgets · retries · repair · replay cache
+                     │                         │  budgets · retries · repair
                      └───────────┬────────────┘  number checker · tracing
         ┌───────────────┬────────┴──────┬──────────────────┐
   chicago-data-mcp   places-mcp      models-mcp        lookalike search
@@ -129,10 +130,9 @@ Offline: ingest → labels → point-in-time features → train + backtest → e
 ### 5.1 Harness (own layer on LangGraph)
 
 - Typed tool registry (Pydantic) and versioned prompts.
-- Budgets per run: steps, tokens, $ and wall-time.
+- **Budgets per question** (in config, tuned after the first M2 runs): 12 tool calls, 5 min wall-time, 100K tokens, $0.50 (hosted models only; local Ollama is $0). When one is hit, the run stops and says it couldn't finish, naming the limit; it never returns a half-made probability. In an eval it counts as a logged failure.
 - Retries, tool-error recovery, and structured-output validation with repair. This matters with local models.
 - **Number checker:** every figure in the answer is traced to a tool result.
-- Deterministic replay cache keyed by input hash, for reproducible evals and cheap CI.
 - OpenTelemetry tracing to Langfuse (self-hosted).
 - Checkpoint/resume (`AsyncPostgresSaver`).
 - Structured output via `json_schema`, kept separate from tool calls.
@@ -151,7 +151,7 @@ models:
 
 The defaults fit the 16 GB M1 Pro dev machine. Both agent roles share one model, so Ollama never swaps models mid-run, and the judge runs as a separate batch. Larger models (27B+, hosted) are optional rows in the eval matrix only. Retry on HTTP 5xx (a truncated tool call can return 500). **Check in M2:** the first end-to-end run records the tool-call failure rate on `dev-50`; if it is above about 5%, `tool_caller` falls back to `ollama:qwen3:14b` with `OLLAMA_GO_TEMPLATE=false`.
 
-Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, …) is a one-line change. GitHub CI cannot run Ollama, so CI replays cached responses.
+Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, …) is a one-line change.
 
 ### 5.3 Agent rules
 
@@ -178,7 +178,7 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 
 - **Versioned eval sets:** `dev-50`, `val-500`, `test-2023`.
 - **Run matrix in YAML:** {model} × {B0–B3, B2+N, L1} × {lookalikes on/off}.
-- **CI (GitHub Actions):** `dev-50` on every PR from the replay cache. Fail on regression in AUC/Brier, number-check accuracy or judge scores.
+- **CI (GitHub Actions):** pytest only. Evals run locally; GitHub CI cannot run Ollama or hold the data.
 - **Sensitivity runs:** with 2018–19 cohorts; without **Lapses**.
 - **Reports:** Markdown + HTML per run, linked from the README.
 
@@ -232,12 +232,12 @@ Traces: deep-links to Langfuse. Lo-fi mockups and architecture: [canvas](https:/
 business-survival-agent/
   data/        ingest → labels → features (as_of-safe), category mapping YAML
   baselines/   logreg, lightgbm, smartgrid_inspired
-  harness/     registry, budgets, repair, number checker, replay, tracing
+  harness/     registry, budgets, repair, number checker, tracing
   agent/       graph, prompts, schemas
   mcp/         chicago-data/ (py)  places/ (ts)  models/ (py)
   lookalikes/  index, search, retrieval eval
   judge/       rubrics, runner, calibration notebook
-  evals/       datasets, run matrix, CI gates, reports
+  evals/       datasets, run matrix, reports
   api/         FastAPI (runs, SSE, evals)
   ui/          React + Vite app (+ replay demo build)
   forecasts/   pre-registered 2027 predictions (hashed)
@@ -250,9 +250,9 @@ business-survival-agent/
 |---|---|---|---|
 | M0 | Data spike | Label rules hand-checked on 100 businesses; COVID extensions understood; category YAML; counts per category | 1 |
 | M1 | Features + baselines | Point-in-time features incl. footfall; B0–B3, B2+N; **H1 answered** with CI | 2 |
-| M2 | Harness + MCP | 3 MCP servers, harness with budgets, repair, number checker, replay, tracing; one end-to-end run on Ollama | 2 |
+| M2 | Harness + MCP | 3 MCP servers, harness with budgets, repair, number checker, tracing; one end-to-end run on Ollama | 2 |
 | M3 | Agent + lookalikes | Use cases 1–12 pass; structured output valid ≥ 99%; lookalike retrieval evaluated | 2 |
-| M4 | Judge + evals + CI | Judge κ reported; CI gate live; full test run; sensitivity runs | 2 |
+| M4 | Judge + evals | Judge κ reported; full test run; sensitivity runs | 2 |
 | M5 | UI | Ask, Compare, Evals, About; area search; backtest mode | 2–3 |
 | M6 | Publish | README results, replay demo on GitHub Pages, GIF, blog post, Pre-registered Forecast started | 1 |
 
