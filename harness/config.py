@@ -4,7 +4,7 @@ from types import MappingProxyType
 
 from langchain_core.language_models import BaseChatModel
 
-ROUTING: Mapping[str, str] = MappingProxyType({"score_openings": "models-mcp"})
+ROUTING: Mapping[str, str] = MappingProxyType({"resolve_location": "chicago-data-mcp", "score_openings": "models-mcp"})
 
 ROLE_MODELS: Mapping[str, tuple[str, dict]] = MappingProxyType(
     {

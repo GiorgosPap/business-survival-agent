@@ -40,6 +40,10 @@ def _after_tool_caller(state: State) -> str:
     return "tools" if state["messages"][-1].tool_calls else "final_answer"
 
 
+def _after_tools(state: State) -> str:
+    return END if state.get("failure") else "tool_caller"
+
+
 def _after_validate(state: State) -> str:
     return END if state.get("failure") else "assemble"
 
@@ -55,7 +59,7 @@ def build_graph() -> CompiledStateGraph:
     g.add_edge(START, "bind_context")
     g.add_edge("bind_context", "tool_caller")
     g.add_conditional_edges("tool_caller", _after_tool_caller, ["tools", "final_answer"])
-    g.add_edge("tools", "tool_caller")
+    g.add_conditional_edges("tools", _after_tools, ["tool_caller", END])
     g.add_edge("final_answer", "validate")
     g.add_conditional_edges("validate", _after_validate, ["assemble", END])
     g.add_edge("assemble", END)
