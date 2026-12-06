@@ -23,6 +23,7 @@
 | | Backtest mode (use case 11: "would you have predicted my shop?"): v2; the As-of gate already supports it
 | | Crime, 311, vacant-building and building-permit controls: v2 ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/17)) |
 | | B3 SmartGrid-inspired baseline (k-means zones + DBSCAN neighbourhoods): v2 |
+| | Complementary-category and same-building neighbour features; the 2018–19 and no-Lapse sensitivity runs: v2 ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/18)) |
 | | A deeper look at the Venn-Abers range on the card (it narrows to about 1 point at common scores): v2; v1 shows `[p0, p1]` per ADR 0002 |
 | React UI: Ask (with map, area search and comparison), Evals, About ([spec](https://github.com/GiorgosPap/business-survival-agent/issues/29)) | Labelling UI (v1 uses a small CLI); custom trace viewer (v1 uses Langfuse) |
 | Local run plus a GitHub Pages **replay demo** | Live public backend (Fly.io / Render / HF Spaces with a budget cap) |
@@ -70,7 +71,7 @@ One pooled model is trained on all of them. Results are reported per category on
 - **Closure (0):** no renewal, revoked, or a **Lapse** (renewed only after more than a year; flagged).
 - **Excluded:** **Relocations** (`C_LOC`), and pop-ups, special events, peddlers, home-based and mobile businesses.
 - **Horizon:** 24 months (one licence term) only.
-- **Cohorts:** the main results use 2020–2023 openings. In 2018–19 COVID extensions distorted expiry dates (26–37% of first terms are longer than 800 days). That cohort is used only in a sensitivity run where "renewed before the stored expiry" counts as **Survival**.
+- **Cohorts:** the main results use 2020–2023 openings. In 2018–19 COVID extensions distorted expiry dates (26–37% of first terms are longer than 800 days). That cohort is not used in v1; a sensitivity run where "renewed before the stored expiry" counts as **Survival** is v2 ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/18)).
 - **Hand check (done, 2026-12-06):** 100 stratified Openings checked by the agent ([ticket](https://github.com/GiorgosPap/business-survival-agent/issues/3)). Label noise is ≈ 1.7% in 2020–23 and ≈ 7.6% across 2018–23. The rules above stay as written for v1; the breaks found (COVID-extended expiries, expiry-before-start rows, multi-licence outcome, `C_LOC` linking, `C_EXPA` history before the first ISSUE) are deferred to v2.
 
 ### 3.4 Leakage and memorisation controls
@@ -106,7 +107,7 @@ One pooled model is trained on all of them. Results are reported per category on
   1. **near the Category Average:** `[p0, p1]` overlaps the average's 95% range;
   2. **weak category model:** the lower bound of the 95% bootstrap CI of the category's within-category AUC on 2023 is < 0.55;
   3. **little 2022 evidence:** `p1 − p0` > 10 points, or fewer than 30 2022 **Openings** scored within ±0.05.
-- **Neighbour features** at 150/400/800 m from the exact point (the cell centre in area search), as of the opening date: density of all **Neighbours**, same-category competition, complementary categories, local churn (recent **Exits** and lapses), **Survival** of past nearby openings, age of **Neighbours**, and a same-building flag (malls).
+- **Neighbour features** at 150/400/800 m from the exact point (the cell centre in area search), as of the opening date: density of all **Neighbours** (walk-in and other fixed premises), same-category competition, local churn (walk-in **Exits** and **Lapses** in the last 12 months), **Survival** of past nearby walk-in openings (blank under 5), and the median age of **Neighbours**: 15 features. Busyness (4 city-relative ratios + metres to the nearest CTA station) and ACS income and population density are the controls. Opening month, H3 cell and lat/lng are not features. Complementary categories and a same-building flag are v2 ([spec](https://github.com/GiorgosPap/business-survival-agent/issues/33)).
 - **Prediction metrics:** ROC-AUC, PR-AUC, Brier, ECE + reliability plot, per-category breakdown, 95% bootstrap CIs.
 - **Agent metrics:**
   - **number check:** every number the agent states must match a SQL ground truth (hard gate);
@@ -203,7 +204,7 @@ Spec: [Judge & evals](https://github.com/GiorgosPap/business-survival-agent/issu
   - `test-2023`: every 2023 **Opening**, model metrics only (no agent Runs).
 - **Two scripts, no run matrix:** `python -m evals.models` (B0, B1, B2, B2+N and H1 on `test-2023`) and `python -m evals.agent` (`val-500` Runs, then judge, L1 and the memorisation probe). One model per role from config; another model means overriding it by environment variable and re-running. The agent always uses B2+N behind `score_openings`.
 - **CI (GitHub Actions):** pytest only. Evals run locally; GitHub CI cannot run Ollama or hold the data.
-- **Sensitivity runs:** with 2018–19 cohorts; without **Lapses**. A flag on `evals.models` only.
+- **Sensitivity runs** (2018–19 cohorts; without **Lapses**): v2. `evals.models` is built in M1 by the Features & baselines [spec](https://github.com/GiorgosPap/business-survival-agent/issues/33).
 - **Reports:** one Markdown file (`reports/models.md`, `reports/agent.md`) and one JSON file per script; the JSON feeds the Evals page. Linked from the README.
 
 ## 8. Use cases (acceptance scenarios)
@@ -276,7 +277,7 @@ business-survival-agent/
 | M1 | Features + baselines | Point-in-time features incl. busyness; B0–B2, B2+N; **H1 answered** with CI | 2 |
 | M2 | Harness + MCP | 3 MCP servers, harness with budgets, validation, tracing, Evidentrace number-check rules. **Done when** one real café question on local Ollama returns a correct card. `README.md` explains the high-level architecture (agent vs harness vs MCP servers) in ASD-STE100, after the [explainer](https://claude.ai/artifact/3B635d5adw4VdoSSvSMsTK) | 2 |
 | M3 | Agent + lookalikes | Use cases 1–10 and 12 pass (one throwaway pytest file on local Ollama, 3 runs each, all pass); Lookalike retrieval AUC reported ([spec](https://github.com/GiorgosPap/business-survival-agent/issues/30)) | 2 |
-| M4 | Judge + evals | 150 Runs labelled, judge κ reported; `evals.models` and `evals.agent` reports, incl. L1 and the memorisation probe; sensitivity runs | 2 |
+| M4 | Judge + evals | 150 Runs labelled, judge κ reported; `evals.models` and `evals.agent` reports, incl. L1 and the memorisation probe | 2 |
 | M5 | UI | Ask, Evals, About; comparison and area search on Ask | 2–3 |
 | M6 | Publish | README results, replay demo on GitHub Pages, GIF, blog post, Pre-registered Forecast started | 1 |
 
@@ -288,7 +289,7 @@ business-survival-agent/
 |---|---|
 | **Weak neighbour signal** (spike: +0.01 AUC) | Proper point-in-time features in M1; decision gate; publish the honest result |
 | Licence renewal ≠ trading | M0 hand check; report label-noise estimate |
-| COVID distorts 2018–19 labels | Main results on 2020+; sensitivity run |
+| COVID distorts 2018–19 labels | Main results on 2020+; sensitivity run in v2 |
 | Noisy area rankings (use case 3) | Highlight only cells clearly above average; otherwise say so |
 | LLM remembers outcomes | No names in model/evals/prompts; memorisation probe; Pre-registered Forecast |
 | Local model unreliability (Qwen tool calls) | Validation (no repair in v1); failure rates reported; easy model switch |
