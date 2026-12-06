@@ -121,7 +121,7 @@ React + Vite UI ──HTTP/SSE──► API (FastAPI)
                      ┌───────────▼────────────┐
                      │ Business Survival Agent │  LangGraph + own harness:
                      │                         │  budgets · retries · repair
-                     └───────────┬────────────┘  number checker · tracing
+                     └───────────┬────────────┘  tracing (Langfuse + Evidentrace)
         ┌────────────────────────┴────────────────┐
   chicago-data-mcp    places-mcp       models-mcp
   (Py) licences,      (TS) Busyness:   (Py) Survival Probability
@@ -140,8 +140,8 @@ Offline: ingest → labels → point-in-time features → train + backtest → e
 - **MCP runtime:** streamable HTTP, one container per server, a read-only Postgres role, `contract_version` checked at start-up, one contract test per tool in CI.
 - **Budgets per question** (in config, tuned after the first M2 runs): 12 tool calls, 5 min wall-time, 100K tokens, $0.50 (hosted models only; local Ollama is $0). When one is hit, the run stops and says it couldn't finish, naming the limit; it never returns a half-made probability. In an eval it counts as a logged failure.
 - Retries, tool-error recovery, and structured-output validation with repair. This matters with local models.
-- **Number checker:** every figure in the answer is traced to a tool result.
-- OpenTelemetry tracing to Langfuse (self-hosted).
+- **Number checker:** every figure in a claim is matched against the values at that claim's refs. It runs in **Evidentrace**: the harness attaches an `output_contract` + `verification_rules` to each trace, and custom comparators (`evidentrace_sdk.register_comparator`) hold the matching rules (what counts as a figure, units such as 61% vs `0.612`, rounding, derived figures). The agent never acts on the result: no repair, no dropped claims, no failed run. It only ships the trace; Evidentrace returns PASS/FAIL + evidence per rule ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/13), ADR 0004).
+- OpenTelemetry tracing to Langfuse (self-hosted) for debugging; the same runs also go to Evidentrace, which judges whether the agent performs well (number checks first).
 - Checkpoint/resume (`AsyncPostgresSaver`).
 - Structured output via `json_schema`, kept separate from tool calls.
 - **Answer schema:** the LLM writes only the `narrative` (a headline, ≤8 claims, ≤3 follow-ups); each claim cites ≥1 tool-result ID + JSON pointer and carries a coverage `topic`. The harness copies every number, flag, driver, Lookalike and cell from tool results. Answer kinds: prediction, comparison, area search, history, refusal (templated) and couldn't-finish (harness-only). Caveats are codes; the UI owns the wording ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/11)).
@@ -182,7 +182,7 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 - **Scores** (1–5 + reason): groundedness (claims backed by tool results), coverage (competition, busyness, category risk, lookalikes), consistency (wording matches the probability and interval).
 - **Design:** different model family from the agent; rubric prompts; structured output.
 - **Calibration:** I hand-label about 150 runs in a notebook/CLI. Report Cohen's κ and Spearman against my labels.
-- **Rule:** the judge is advisory. The headline is always the real outcome (AUC/Brier), and the number checker is the hard gate.
+- **Rule:** the judge is advisory. The headline is always the real outcome (AUC/Brier), and the Evidentrace number check is the hard check, reported per run and per eval set (it never changes an answer).
 
 ## 7. Eval harness
 
@@ -243,7 +243,7 @@ business-survival-agent/
   data/        ingest → labels → features (as_of-safe), category mapping YAML
   baselines/   logreg, lightgbm, smartgrid_inspired
   contracts/   Pydantic tool schemas, error codes, QueryContext (→ JSON Schema → TS types)
-  harness/     registry, budgets, repair, number checker, tracing
+  harness/     registry, budgets, repair, tracing, Evidentrace contract + comparators
   agent/       graph, prompts, schemas
   mcp/         chicago-data/ (py)  places/ (ts)  models/ (py)
   lookalikes/  index, search, retrieval eval
@@ -261,7 +261,7 @@ business-survival-agent/
 |---|---|---|---|
 | M0 | Data spike | Label rules hand-checked on 100 businesses; COVID extensions understood; category YAML; counts per category | 1 |
 | M1 | Features + baselines | Point-in-time features incl. busyness; B0–B3, B2+N; **H1 answered** with CI | 2 |
-| M2 | Harness + MCP | 3 MCP servers, harness with budgets, repair, number checker, tracing; one end-to-end run on Ollama | 2 |
+| M2 | Harness + MCP | 3 MCP servers, harness with budgets, repair, tracing, Evidentrace number-check rules; one end-to-end run on Ollama | 2 |
 | M3 | Agent + lookalikes | Use cases 1–12 pass; structured output valid ≥ 99%; lookalike retrieval evaluated | 2 |
 | M4 | Judge + evals | Judge κ reported; full test run; sensitivity runs | 2 |
 | M5 | UI | Ask, Compare, Evals, About; area search; backtest mode | 2–3 |
