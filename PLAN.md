@@ -122,12 +122,12 @@ React + Vite UI ──HTTP/SSE──► API (FastAPI)
                      │ Business Survival Agent │  LangGraph + own harness:
                      │                         │  budgets · retries · repair
                      └───────────┬────────────┘  number checker · tracing
-        ┌───────────────┬────────┴──────┬──────────────────┐
-  chicago-data-mcp   places-mcp      models-mcp        lookalike search
-  (Py) licences,     (TS) Busyness:  (Py) Survival     (Py) kNN on model    
-  neighbours, area   SQL fn          Probability +     features + filters  
-  controls, geocode  busyness_as_of  SHAP, area scan
-        └───────────────┴───────┬───────┴──────────────────┘
+        ┌────────────────────────┴────────────────┐
+  chicago-data-mcp    places-mcp       models-mcp
+  (Py) licences,      (TS) Busyness:   (Py) Survival Probability
+  neighbours, area    SQL fn           + SHAP, Lookalikes (kNN),
+  controls, geocode   busyness_as_of   area scan
+        └────────────────────────┬────────────────┘
                    Postgres + PostGIS · parquet features · Langfuse
 
 Offline: ingest → labels → point-in-time features → train + backtest → eval harness → models-mcp
@@ -163,7 +163,7 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 
 ### 5.3 Agent rules
 
-- The **Survival Probability** comes only from `models-mcp`; the agent never changes it, and its wording follows the interval. `models-mcp` also returns the **Category Average** and its range, the **Low Confidence** flag with its reasons, the too-close-to-call pairs (use case 2) and the highlighted cells (use case 3); the agent only words them.
+- The **Survival Probability** comes only from `models-mcp`; the agent never changes it, and its wording follows the interval. `models-mcp` also returns the **Category Average** and its range, the **Low Confidence** flag with its reasons, the too-close-to-call pairs (use case 2), the highlighted cells (use case 3) and the **Lookalikes** with their **Lookalike Vote**; the agent only words them. The vote is context for the probability, never a second estimate of it.
 - It says what the data shows (counts, dates, outcomes) and never invents causes.
 - It answers only about Chicago and **Supported Categories**. Revenue, rent and profit are out of scope.
 - It explains that it judges the site as of today and cannot foresee how the area will change.
@@ -173,7 +173,7 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 - **Filters:** same **Walk-in Category**, outcome known by the **As-of Date** (ADR 0001). City-wide, no distance cap; each result shows its distance.
 - **Vector:** every model feature, z-scored and equally weighted, plus opening month as sin/cos.
 - **Search:** plain kNN in Python (NumPy / scikit-learn) over the ~1,000 filtered rows per category. No pgvector in v1 ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/15)).
-- **Answer:** the 5 most similar **Lookalikes** and how they ended, cited by ID.
+- **Answer:** no separate tool: `score_openings` returns, per opening, the 5 most similar **Lookalikes** and how they ended, cited by ID, plus the **Lookalike Vote** ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/23)). Always on; no on/off switch.
 - **Free text:** none in v1; pgvector comes with it in v2.
 
 ## 6. LLM-as-judge
@@ -186,7 +186,7 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 ## 7. Eval harness
 
 - **Versioned eval sets:** `dev-50`, `val-500`, `test-2023`.
-- **Run matrix in YAML:** {model} × {B0–B3, B2+N, L1} × {lookalikes on/off}.
+- **Run matrix in YAML:** {model} × {B0–B3, B2+N, L1}. Lookalikes are always part of `score_openings`, so there is no lookalikes on/off axis.
 - **CI (GitHub Actions):** pytest only. Evals run locally; GitHub CI cannot run Ollama or hold the data.
 - **Sensitivity runs:** with 2018–19 cohorts; without **Lapses**.
 - **Reports:** Markdown + HTML per run, linked from the README.

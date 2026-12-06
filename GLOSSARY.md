@@ -70,6 +70,10 @@ _Avoid_: Block, block group, zone, community area (a larger official city area)
 A past **Opening** similar to a **Prospective Opening**, whose outcome was already known on its **As-of Date**.
 _Avoid_: Precedent, similar case, example, analogue, comparable
 
+**Lookalike Vote**:
+The share of a **Prospective Opening**'s **Lookalikes** that reached **Survival**, for example 3 of 5. Context for the **Survival Probability**, never a second estimate of it.
+_Avoid_: Lookalike probability, precedent score, lookalike survival rate
+
 **As-of Date**:
 The day a question is judged from: only what had been recorded before that day counts. It is the opening date, or the latest data date when the opening is still in the future.
 _Avoid_: Cutoff, snapshot date, today
