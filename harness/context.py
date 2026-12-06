@@ -1,0 +1,30 @@
+from dataclasses import dataclass
+from typing import Annotated, Any, TypedDict
+
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AnyMessage
+from langgraph.graph.message import add_messages
+
+from contracts import QueryContext
+from harness.mcp import McpServers
+
+
+@dataclass(frozen=True)
+class RunCtx:
+    """LangGraph runtime context: fixed for the Run, never in graph state, never shown to the LLM."""
+
+    query: QueryContext
+    servers: McpServers
+    routing: dict[str, str]
+    models: dict[str, BaseChatModel]
+
+
+class State(TypedDict, total=False):
+    question: str
+    messages: Annotated[list[AnyMessage], add_messages]
+    results: dict[str, dict[str, Any]]
+    ledger: list[dict[str, Any]]
+    narrative: dict[str, Any] | None
+    narrative_error: str | None
+    answer: dict[str, Any] | None
+    failure: dict[str, Any] | None
