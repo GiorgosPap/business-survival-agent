@@ -96,6 +96,14 @@ _Avoid_: Neighbour effect, uplift
 Predictions for real future **Openings**, frozen and published before their outcomes exist, then scored when they do.
 _Avoid_: Live forecast, future test
 
+**Run**:
+One question answered from start to end: the tool calls, the answer, and its trace. Budgets, number checks and evals count per Run.
+_Avoid_: Turn, session, request
+
+**Conversation**:
+A chain of **Runs** where each later Run sees the earlier answers, but not their raw tool results.
+_Avoid_: Thread, chat, session
+
 **Business Survival Agent**:
 The single assistant that answers user questions about **Prospective Openings**, using the model's **Survival Probability**, **Neighbours**, **Busyness** and **Lookalikes** as evidence.
 _Avoid_: Site analyst, business predictor, surveyor

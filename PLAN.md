@@ -121,7 +121,7 @@ React + Vite UI ──HTTP/SSE──► API (FastAPI)
                                  │
                      ┌───────────▼────────────┐
                      │ Business Survival Agent │  LangGraph + own harness:
-                     │                         │  budgets · retries · repair
+                     │                         │  budgets · retries · checks
                      └───────────┬────────────┘  tracing (Langfuse + Evidentrace)
         ┌────────────────────────┴────────────────┐
   chicago-data-mcp    places-mcp       models-mcp
@@ -140,13 +140,18 @@ Offline: ingest → labels → point-in-time features → train + backtest → e
 - **QueryContext:** the harness injects `as_of`, `exclude_business_ids` and `run_id` into every MCP call; servers reject calls without it. Locations pass between tools as H3 cell IDs (res 15 point, res 9 area cell), and an ID no earlier tool returned is rejected. A tool result's `ui` field is stripped from the LLM's view and forwarded to the UI stream.
 - **MCP runtime:** streamable HTTP, one container per server, a read-only Postgres role, `contract_version` checked at start-up, one contract test per tool in CI.
 - **Budgets per question** (in config, tuned after the first M2 runs): 12 tool calls, 5 min wall-time, 100K tokens, $0.50 (hosted models only; local Ollama is $0). When one is hit, the run stops and says it couldn't finish, naming the limit; it never returns a half-made probability. In an eval it counts as a logged failure.
-- Retries, tool-error recovery, and structured-output validation with repair. This matters with local models.
+- **Graph:** `bind_context → tool_caller ⇄ tools → final_answer → validate → assemble → END`; a budget hit at any node goes to couldn't-finish ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/20)).
+- **Validation, no repair in v1:** `validate` checks the schema, that every ref resolves, and that the kind fits. Any failure ends the run as couldn't-finish (`invalid_answer`). Repair comes back only if M3 misses "valid ≥ 99%".
+- **Tool-error recovery:** one error shape for all. A bad LLM call (unknown tool, args that fail the contract, an unseen H3 ID) gets an `INVALID_ARGUMENT` tool error from the harness with one repair. Ollama 5xx/timeout: one retry (`.with_retry()`), then `model_error`. Unreachable MCP server: one retry, then `tool_unavailable`.
+- **Couldn't-finish reasons:** a budget limit, `invalid_answer`, `model_error`, `tool_unavailable`, `declined`.
+- **Prompts:** Python constants in `agent/prompts.py`, rendered with `str.format`. Each prompt, and the tool descriptions as one set, has an 8-hex SHA-256 content hash, recorded on every trace and eval report row.
+- **Budget counting:** a LangChain callback counts tokens and tool calls into graph state.
 - **Number checker:** every figure in a claim is matched against the values at that claim's refs. It runs in **Evidentrace**: the harness attaches an `output_contract` + `verification_rules` to each trace, and custom comparators (`evidentrace_sdk.register_comparator`) hold the matching rules (what counts as a figure, units such as 61% vs `0.612`, rounding, derived figures). The agent never acts on the result: no repair, no dropped claims, no failed run. It only ships the trace; Evidentrace returns PASS/FAIL + evidence per rule ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/13), ADR 0004).
 - OpenTelemetry tracing to Langfuse (self-hosted) for debugging; the same runs also go to Evidentrace, which judges whether the agent performs well (number checks first).
-- Checkpoint/resume (`AsyncPostgresSaver`).
+- **Memory (multi-turn):** `thread_id` = the **Conversation**, `run_id` = one **Run**. Only earlier answers (narrative + card) carry over, never raw tool results; seen H3 IDs carry over; budgets stay per Run; claims cite only the current Run's results. Checkpointer: `MemorySaver` in v1 (lost on restart), `AsyncPostgresSaver` in v2. No crash-resume. Evals stay single-turn.
 - Structured output via `json_schema`, kept separate from tool calls.
 - **Answer schema:** the LLM writes only the `narrative` (a headline, ≤8 claims, ≤3 follow-ups); each claim cites ≥1 tool-result ID + JSON pointer and carries a coverage `topic`. The harness copies every number, flag, driver, Lookalike and cell from tool results. Answer kinds: prediction, comparison, area search, history, refusal (templated) and couldn't-finish (harness-only). Caveats are codes; the UI owns the wording ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/11)).
-- Optional human approval step, used in demo mode only.
+- **Approval (demo mode only):** `interrupt()` in the `tools` node before the run's first `models-mcp` call, to confirm the resolved sites and category. Wall-clock budget paused while waiting. Cancel → couldn't-finish (`declined`).
 
 ### 5.2 Models (easy to switch)
 
@@ -159,7 +164,7 @@ models:
   judge:        { model: "ollama:gemma4:12b", reasoning: false, num_ctx: 16384, temperature: 0 }  # always a different family from the agent
 ```
 
-The defaults fit the 16 GB M1 Pro dev machine. Both agent roles share one model, so Ollama never swaps models mid-run, and the judge runs as a separate batch. Larger models (27B+, hosted) are optional rows in the eval matrix only. Retry on HTTP 5xx (a truncated tool call can return 500). **Check in M2:** the first end-to-end run records the tool-call failure rate on `dev-50`; if it is above about 5%, `tool_caller` falls back to `ollama:qwen3:14b` with `OLLAMA_GO_TEMPLATE=false`.
+The defaults fit the 16 GB M1 Pro dev machine. Both agent roles share one model, so Ollama never swaps models mid-run, and the judge runs as a separate batch. Larger models (27B+, hosted) are optional rows in the eval matrix only. Retry on HTTP 5xx (a truncated tool call can return 500). **Check in M3:** the first `dev-50` run records the tool-call failure rate on `dev-50`; if it is above about 5%, `tool_caller` falls back to `ollama:qwen3:14b` with `OLLAMA_GO_TEMPLATE=false`.
 
 Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, …) is a one-line change.
 
@@ -244,7 +249,7 @@ business-survival-agent/
   data/        ingest → labels → features (as_of-safe), category mapping YAML
   baselines/   logreg, lightgbm
   contracts/   Pydantic tool schemas, error codes, QueryContext (→ JSON Schema → TS types)
-  harness/     registry, budgets, repair, tracing, Evidentrace contract + comparators
+  harness/     registry, budgets, validation, tracing, Evidentrace contract + comparators
   agent/       graph, prompts, schemas
   mcp/         chicago-data/ (py)  places/ (ts)  models/ (py)
   lookalikes/  index, search, retrieval eval
@@ -262,8 +267,8 @@ business-survival-agent/
 |---|---|---|---|
 | M0 | Data spike | Label rules hand-checked on 100 businesses; COVID extensions understood; category YAML; counts per category | 1 |
 | M1 | Features + baselines | Point-in-time features incl. busyness; B0–B2, B2+N; **H1 answered** with CI | 2 |
-| M2 | Harness + MCP | 3 MCP servers, harness with budgets, repair, tracing, Evidentrace number-check rules; one end-to-end run on Ollama | 2 |
-| M3 | Agent + lookalikes | Use cases 1–12 pass; structured output valid ≥ 99%; lookalike retrieval evaluated | 2 |
+| M2 | Harness + MCP | 3 MCP servers, harness with budgets, validation, tracing, Evidentrace number-check rules. **Done when** one real café question on local Ollama returns a correct card. `README.md` explains the high-level architecture (agent vs harness vs MCP servers) in ASD-STE100, after the [explainer](https://claude.ai/artifact/3B635d5adw4VdoSSvSMsTK) | 2 |
+| M3 | Agent + lookalikes | Use cases 1–12 pass; structured output valid ≥ 99%; `dev-50` tool-call failure rate recorded (fallback above ~5%); lookalike retrieval evaluated | 2 |
 | M4 | Judge + evals | Judge κ reported; full test run; sensitivity runs | 2 |
 | M5 | UI | Ask, Compare, Evals, About; area search; backtest mode | 2–3 |
 | M6 | Publish | README results, replay demo on GitHub Pages, GIF, blog post, Pre-registered Forecast started | 1 |
@@ -279,7 +284,7 @@ business-survival-agent/
 | COVID distorts 2018–19 labels | Main results on 2020+; sensitivity run |
 | Noisy area rankings (use case 3) | Highlight only cells clearly above average; otherwise say so |
 | LLM remembers outcomes | No names in model/evals/prompts; memorisation probe; Pre-registered Forecast |
-| Local model unreliability (Qwen tool calls) | Validation + repair; failure rate reported; easy model switch |
+| Local model unreliability (Qwen tool calls) | Validation (no repair in v1); failure rates reported; easy model switch |
 | IP / licensing | Check before M2; own time and hardware; no third-party code or prompts |
 | Socrata rate limits / schema drift | Snapshot raw data to parquet with dates; app token |
 
