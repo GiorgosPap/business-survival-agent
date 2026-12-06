@@ -125,3 +125,50 @@ async def test_a_model_glitch_twice_ends_the_run_as_model_error(make_harness, mo
     assert result.answer is None
     assert result.failure.reason == "model_error"
     assert waits == [2]
+
+
+async def test_a_retry_shows_as_a_failed_tool_result_then_a_new_tool_call(make_harness, models_mcp):
+    models_mcp.reply("score_openings", tool_error("INTERNAL"), score_openings_result())
+    model = ScriptedChatModel.of(tool_call("score_openings", SCORE_CAFE), reply(), cites("tr_02"))
+    events = []
+
+    await make_harness(model).run(QUESTION, as_of=AS_OF, on_event=events.append)
+
+    tool_events = [(e.type, e.id) for e in events if e.type in ("tool_call", "tool_result")]
+    assert tool_events == [
+        ("tool_call", "tr_01"),
+        ("tool_result", "tr_01"),
+        ("tool_call", "tr_02"),
+        ("tool_result", "tr_02"),
+    ]
+    first, second = [e for e in events if e.type == "tool_result"]
+    assert first.error.code == "INTERNAL" and second.ok is not None
+
+
+async def test_an_unreachable_server_twice_emits_failed_tool_results_then_run_failed():
+    model = ScriptedChatModel.of(tool_call("score_openings", SCORE_CAFE))
+    dead = f"http://127.0.0.1:{_free_port()}/mcp"
+    harness = Harness(Config(servers={"models-mcp": dead}, model_factory=lambda role: model))
+    events = []
+
+    await harness.run(QUESTION, as_of=AS_OF, on_event=events.append)
+
+    assert [e.type for e in events if e.type != "phase"] == [
+        "run_started",
+        "tool_call",
+        "tool_result",
+        "tool_call",
+        "tool_result",
+        "run_failed",
+    ]
+    assert all(e.error.code == "INTERNAL" for e in events if e.type == "tool_result")
+    assert events[-1].reason == "tool_unavailable"
+
+
+async def test_a_model_glitch_twice_emits_run_failed(make_harness, waits):
+    model = ScriptedChatModel.of(ollama.ResponseError("boom", 503), ollama.ResponseError("boom", 503))
+    events = []
+
+    await make_harness(model).run(QUESTION, as_of=AS_OF, on_event=events.append)
+
+    assert (events[-1].type, events[-1].reason) == ("run_failed", "model_error")

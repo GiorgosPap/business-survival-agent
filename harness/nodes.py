@@ -8,6 +8,7 @@ from langgraph.runtime import Runtime
 
 from agent import prompts
 from agent.narrative import Narrative
+from contracts import ToolCall, ToolError, ToolOk, ToolResult
 from harness.context import RunCtx, State
 from harness.retries import tool_glitch
 
@@ -36,10 +37,16 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
         server = ctx.routing[call["name"]]
         for attempt in range(2):
             result_id = f"tr_{len(ledger) + 1:02d}"
+            ctx.events.emit(ToolCall, id=result_id, server=server, tool=call["name"], args=call["args"])
             started = time.monotonic()
             ok, payload = await ctx.servers.call(server, call["name"], call["args"], ctx.query)
             ms = int((time.monotonic() - started) * 1000)
             glitch = not ok and tool_glitch(payload)
+            if ok:
+                llm_part = {k: v for k, v in payload.items() if k != "ui"}
+                ctx.events.emit(ToolResult, id=result_id, ms=ms, ok=ToolOk(result=llm_part, ui=payload.get("ui")))
+            else:
+                ctx.events.emit(ToolResult, id=result_id, ms=ms, error=ToolError.model_validate(payload))
             ledger.append(
                 {
                     "id": result_id,
@@ -47,7 +54,7 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
                     "tool": call["name"],
                     "args": call["args"],
                     "ok": ok,
-                    "error_code": None if ok or payload is None else payload.get("code"),
+                    "error_code": None if ok else payload.get("code"),
                     "ms": ms,
                     "retried": glitch and attempt == 0,
                 }
@@ -58,7 +65,6 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
             failure = {"reason": "tool_unavailable", "detail": f"{call['name']} on {server}"}
             return {"results": results, "ledger": ledger, "failure": failure}
         if ok:
-            llm_part = {k: v for k, v in payload.items() if k != "ui"}
             results[result_id] = {"tool": call["name"], "result": llm_part}
             content = {"tool_result": result_id, "result": llm_part}
         else:
@@ -68,6 +74,7 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
 
 
 async def validate(state: State, runtime: Runtime[RunCtx]) -> State:
+    runtime.context.events.phase("checking")
     if state.get("narrative_error"):
         return _invalid([f"narrative does not parse: {state['narrative_error']}"])
     narrative = Narrative.model_validate(state["narrative"])

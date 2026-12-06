@@ -1,12 +1,10 @@
 from datetime import date
-from typing import Literal, Self
+from typing import Self
 
 from pydantic import BaseModel, model_validator
 
 from agent.narrative import AnswerKind, Narrative
-from contracts import ErrorCode, ScoredOpening
-
-FailureReason = Literal["tool_calls", "time", "tokens", "cost", "invalid_answer", "model_error", "tool_unavailable"]
+from contracts import ErrorCode, FailureReason, ScoredOpening
 
 
 class LedgerEntry(BaseModel):

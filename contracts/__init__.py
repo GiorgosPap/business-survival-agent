@@ -1,4 +1,15 @@
 from contracts.errors import DOMAIN_CODES, ErrorCode, ToolError
+from contracts.events import (
+    AnswerEvent,
+    Event,
+    FailureReason,
+    Phase,
+    RunFailed,
+    RunStarted,
+    ToolCall,
+    ToolOk,
+    ToolResult,
+)
 from contracts.query_context import QUERY_CONTEXT_META_KEY, QueryContext
 from contracts.tools import (
     CONTRACT_VERSION,
@@ -17,6 +28,15 @@ from contracts.tools import (
 )
 
 __all__ = [
+    "AnswerEvent",
+    "Event",
+    "FailureReason",
+    "Phase",
+    "RunFailed",
+    "RunStarted",
+    "ToolCall",
+    "ToolOk",
+    "ToolResult",
     "CONTRACT_VERSION",
     "DOMAIN_CODES",
     "QUERY_CONTEXT_META_KEY",

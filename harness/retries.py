@@ -22,9 +22,9 @@ def with_model_retry(runnable: Runnable) -> Runnable:
     )
 
 
-def tool_glitch(payload: dict | None) -> bool:
-    """`INTERNAL` from a server, or the server unreachable (no payload)."""
-    return payload is None or payload.get("code") == "INTERNAL"
+def tool_glitch(payload: dict) -> bool:
+    """`INTERNAL` from a server, or the server unreachable."""
+    return payload.get("code") == "INTERNAL"
 
 
 def model_error(error: Exception) -> dict:
