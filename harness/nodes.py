@@ -38,6 +38,8 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
         rejected = guards.check_call(call["name"], call["args"], seen)
         server = HARNESS if rejected else ctx.routing[call["name"]]
         for attempt in range(2):
+            if "failure" in (spent := ctx.budget.check()):
+                return {"results": results, "ledger": ledger, "seen_h3": seen, **spent}
             result_id = f"tr_{len(ledger) + 1:02d}"
             ctx.events.emit(ToolCall, id=result_id, server=server, tool=call["name"], args=call["args"])
             started = time.monotonic()
@@ -78,8 +80,8 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
         replies.append(ToolMessage(content=json.dumps(content), tool_call_id=call["id"]))
         if not ok and payload.get("code") == "INVALID_ARGUMENT" and _invalid_count(ledger, call["name"]) > 1:
             failure = {"reason": "model_error", "detail": [f"second INVALID_ARGUMENT for {call['name']}: {payload}"]}
-            return {"messages": replies, "results": results, "ledger": ledger, "seen_h3": seen, "failure": failure}
-    return {"messages": replies, "results": results, "ledger": ledger, "seen_h3": seen}
+            return {"messages": replies, "results": results, "ledger": ledger, "seen_h3": seen, "failure": failure, "usage": ctx.budget.usage()}
+    return {"messages": replies, "results": results, "ledger": ledger, "seen_h3": seen, "usage": ctx.budget.usage()}
 
 
 def _invalid_count(ledger: list[dict], tool: str) -> int:

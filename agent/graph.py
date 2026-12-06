@@ -1,4 +1,6 @@
-"""The one linear graph: bind_context → tool_caller ⇄ tools → final_answer → validate → assemble."""
+"""The one linear graph: bind_context → tool_caller ⇄ tools → final_answer → validate → assemble.
+
+A budget hit at any node goes straight to END as a couldn't-finish."""
 
 from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.memory import MemorySaver
@@ -24,24 +26,32 @@ TOOL_SCHEMAS = [
 
 
 async def tool_caller(state: State, runtime: Runtime[RunCtx]) -> State:
+    if "failure" in (spent := runtime.context.budget.check()):
+        return spent
     runtime.context.events.phase("planning")
     model = with_model_retry(runtime.context.models["tool_caller"].bind_tools(TOOL_SCHEMAS))
     try:
-        return {"messages": [await model.ainvoke(state["messages"])]}
+        message = await model.ainvoke(state["messages"], {"metadata": {"role": "tool_caller"}})
     except Exception as e:
-        return model_error(e)
+        return {**model_error(e), "usage": runtime.context.budget.usage()}
+    return {"messages": [message], "usage": runtime.context.budget.usage()}
 
 
 async def final_answer(state: State, runtime: Runtime[RunCtx]) -> State:
+    if "failure" in (spent := runtime.context.budget.check()):
+        return spent
     runtime.context.events.phase("writing")
     model = runtime.context.models["final_answer"].with_structured_output(Narrative, method="json_schema")
+    usage = runtime.context.budget.usage
     try:
-        narrative = await with_model_retry(model).ainvoke([*state["messages"], HumanMessage(prompts.final_answer())])
+        narrative = await with_model_retry(model).ainvoke(
+            [*state["messages"], HumanMessage(prompts.final_answer())], {"metadata": {"role": "final_answer"}}
+        )
     except ValidationError as e:
-        return {"narrative_error": str(e)}
+        return {"narrative_error": str(e), "usage": usage()}
     except Exception as e:
-        return model_error(e)
-    return {"narrative": narrative.model_dump()}
+        return {**model_error(e), "usage": usage()}
+    return {"narrative": narrative.model_dump(), "usage": usage()}
 
 
 def _after_tool_caller(state: State) -> str:

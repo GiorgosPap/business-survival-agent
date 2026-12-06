@@ -5,6 +5,7 @@ from typing import Any
 
 from agent.prompts import PROMPT_HASHES
 from contracts import CONTRACT_VERSION, AnswerEvent, QueryContext, RunFailed, RunStarted
+from harness.budget import Budget
 from harness.config import Config
 from harness.context import RunCtx
 from harness.events import EventStream
@@ -26,6 +27,8 @@ class Harness:
         self._model_names = {role: m.model for role, m in config.models.items()}
         self._models = {role: config.model_factory(m) for role, m in config.models.items()}
         self._graph = build_graph()
+        self._limits = config.limits
+        self._clock = config.clock
         self._latest_data_date: date | None = None
 
     async def start(self) -> None:
@@ -58,9 +61,17 @@ class Harness:
         query = QueryContext(as_of=as_of, exclude_business_ids=list(exclude_business_ids), run_id=uuid.uuid4().hex)
         events = EventStream(on_event)
         events.emit(RunStarted, run_id=query.run_id, thread_id=thread_id, question=question, as_of=as_of)
-        ctx = RunCtx(query=query, servers=self._servers, routing=self._routing, models=self._models, events=events)
+        budget = Budget(self._limits, self._clock)
+        ctx = RunCtx(
+            query=query,
+            servers=self._servers,
+            routing=self._routing,
+            models=self._models,
+            events=events,
+            budget=budget,
+        )
         state = await self._graph.ainvoke(
-            {"question": question}, {"configurable": {"thread_id": thread_id}}, context=ctx
+            {"question": question}, {"configurable": {"thread_id": thread_id}, "callbacks": [budget]}, context=ctx
         )
         result = RunResult(
             run_id=query.run_id,
@@ -68,6 +79,7 @@ class Harness:
             answer=state.get("answer"),
             failure=state.get("failure"),
             ledger=state["ledger"],
+            usage=budget.usage(),
             prompt_hashes=PROMPT_HASHES,
             models=self._model_names,
         )

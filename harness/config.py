@@ -1,10 +1,11 @@
-"""The harness's one config file: models per role, server URLs, tool → server routing.
+"""The harness's one config file: models per role, server URLs, tool → server routing, Run budgets.
 
 Environment variables override the defaults: `TOOL_CALLER_MODEL`, `FINAL_ANSWER_MODEL`,
 and `<SERVER>_URL` (e.g. `MODELS_MCP_URL`).
 """
 
 import os
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -66,9 +67,22 @@ def init_role_model(role_model: RoleModel) -> BaseChatModel:
 
 
 @dataclass(frozen=True)
+class Limits:
+    """Per-Run budgets. `usd_per_mtok` prices each role's tokens; a role not listed (local Ollama) costs $0."""
+
+    tool_calls: int = 12
+    time_s: float = 300
+    tokens: int = 100_000
+    cost_usd: float = 0.50
+    usd_per_mtok: Mapping[str, float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class Config:
     servers: Mapping[str, str] = field(default_factory=server_urls)
     routing: Mapping[str, str] = ROUTING
     models: Mapping[str, RoleModel] = field(default_factory=role_models)
     model_factory: Callable[[RoleModel], BaseChatModel] = field(default=init_role_model)
     data_date_server: str = DATA_DATE_SERVER
+    limits: Limits = field(default_factory=Limits)
+    clock: Callable[[], float] = time.monotonic
