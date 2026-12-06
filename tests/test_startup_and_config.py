@@ -92,6 +92,21 @@ async def test_an_environment_variable_overrides_the_model_of_one_role(monkeypat
     assert sorted(asked) == ["anthropic:claude-haiku-4-5", "ollama:qwen3.5:9b"]
 
 
+async def test_an_ollama_override_keeps_the_role_reasoning_and_ollama_limits(monkeypatch, stub_servers, models_mcp):
+    monkeypatch.setenv("TOOL_CALLER_MODEL", "ollama:llama3.2:3b")
+    models_mcp.reply("score_openings", score_openings_result())
+    model = ScriptedChatModel.of(*ONE_RUN)
+    asked = {}
+
+    def factory(role_model):
+        asked[role_model.model] = dict(role_model.kwargs)
+        return model
+
+    await Harness(Config(servers=stub_servers, model_factory=factory)).run("Would a café survive here?")
+
+    assert asked["ollama:llama3.2:3b"] == {"reasoning": False, "num_ctx": 32768, "num_predict": 4096}
+
+
 def test_the_default_models_are_local_qwen_with_reasoning_only_for_the_final_answer():
     from harness.config import init_role_model
 

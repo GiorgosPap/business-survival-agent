@@ -1,7 +1,10 @@
 """The one linear graph: bind_context → tool_caller ⇄ tools → final_answer → validate → assemble.
 
-A budget hit at any node goes straight to END as a couldn't-finish."""
+`tool_caller`, `tools` and `final_answer` check the budgets before they work. A node that sets a
+`failure` (a budget hit, a model or tool error, a failed check) sends the Run straight to END as a
+couldn't-finish."""
 
+from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
@@ -47,7 +50,7 @@ async def final_answer(state: State, runtime: Runtime[RunCtx]) -> State:
         narrative = await with_model_retry(model).ainvoke(
             [*state["messages"], HumanMessage(prompts.final_answer())], {"metadata": {"role": "final_answer"}}
         )
-    except ValidationError as e:
+    except (ValidationError, OutputParserException) as e:
         return {"narrative_error": str(e), "usage": usage()}
     except Exception as e:
         return {**model_error(e), "usage": usage()}
@@ -67,10 +70,6 @@ def _unless_failed(next_node: str):
     return route
 
 
-def _after_validate(state: State) -> str:
-    return END if state.get("failure") else "assemble"
-
-
 def build_graph() -> CompiledStateGraph:
     g = StateGraph(State, context_schema=RunCtx)
     g.add_node("bind_context", nodes.bind_context)
@@ -84,6 +83,6 @@ def build_graph() -> CompiledStateGraph:
     g.add_conditional_edges("tool_caller", _after_tool_caller, ["tools", "final_answer", END])
     g.add_conditional_edges("tools", _unless_failed("tool_caller"), ["tool_caller", END])
     g.add_conditional_edges("final_answer", _unless_failed("validate"), ["validate", END])
-    g.add_conditional_edges("validate", _after_validate, ["assemble", END])
+    g.add_conditional_edges("validate", _unless_failed("assemble"), ["assemble", END])
     g.add_edge("assemble", END)
     return g.compile(checkpointer=MemorySaver())

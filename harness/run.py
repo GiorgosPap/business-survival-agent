@@ -3,6 +3,8 @@ from collections.abc import Callable, Iterable
 from datetime import date
 from typing import Any
 
+from pydantic import ValidationError
+
 from agent.prompts import PROMPT_HASHES
 from contracts import CONTRACT_VERSION, AnswerEvent, QueryContext, RunFailed, RunStarted
 from harness.budget import Budget
@@ -21,6 +23,7 @@ class ContractMismatch(RuntimeError):
 
 class Harness:
     def __init__(self, config: Config) -> None:
+        # agent.graph imports harness nodes, so a top-level import breaks `import agent.graph` run first.
         from agent.graph import build_graph
 
         self._config = config
@@ -60,6 +63,7 @@ class Harness:
         With no `as_of`, the As-of Date is the latest loaded data date, never today.
         """
         await self.start()
+        as_of_defaulted = as_of is None
         as_of = as_of or self._latest_data_date
         thread_id = thread_id or uuid.uuid4().hex
         query = QueryContext(as_of=as_of, exclude_business_ids=list(exclude_business_ids), run_id=uuid.uuid4().hex)
@@ -69,6 +73,7 @@ class Harness:
         trace = RunTrace(self._langfuse)
         ctx = RunCtx(
             query=query,
+            as_of_defaulted=as_of_defaulted,
             servers=self._servers,
             routing=self._routing,
             models=self._models,
@@ -83,18 +88,18 @@ class Harness:
             "prompt_hashes": PROMPT_HASHES,
             "models": self._model_names,
         }
+        graph_config = {"configurable": {"thread_id": thread_id}, "callbacks": [budget, *trace.callbacks()]}
         with trace.run(question=question, metadata=metadata, session_id=thread_id):
-            state = await self._graph.ainvoke(
-                {"question": question},
-                {"configurable": {"thread_id": thread_id}, "callbacks": [budget, *trace.callbacks()]},
-                context=ctx,
-            )
-            result = RunResult(
+            try:
+                state = await self._graph.ainvoke({"question": question}, graph_config, context=ctx)
+            except Exception as e:
+                # A result shape no check foresaw must still end as one couldn't-finish, not an exception.
+                state = (await self._graph.aget_state(graph_config)).values
+                state = {**state, "answer": None, "failure": _invalid_answer(e)}
+            result = _run_result(
+                state,
                 run_id=query.run_id,
                 thread_id=thread_id,
-                answer=state.get("answer"),
-                failure=state.get("failure"),
-                ledger=state["ledger"],
                 usage=budget.usage(),
                 prompt_hashes=PROMPT_HASHES,
                 models=self._model_names,
@@ -111,7 +116,7 @@ class Harness:
                 question=question,
                 run_id=query.run_id,
                 thread_id=thread_id,
-                state=state,
+                state={**state, "answer": result.answer and state.get("answer")},
                 outcome=outcome,
                 final_output=result.model_dump(mode="json", include={"answer", "failure"}),
                 metadata={**metadata, "usage": result.usage.model_dump()},
@@ -122,3 +127,15 @@ class Harness:
         else:
             events.emit(RunFailed, reason=result.failure.reason, detail=result.failure.detail)
         return result
+
+
+def _invalid_answer(error: Exception) -> dict:
+    return {"reason": "invalid_answer", "detail": [f"{type(error).__name__}: {error}"]}
+
+
+def _run_result(state: dict, **fields: Any) -> RunResult:
+    fields["ledger"] = state.get("ledger", [])
+    try:
+        return RunResult(answer=state.get("answer"), failure=state.get("failure"), **fields)
+    except ValidationError as e:
+        return RunResult(failure=_invalid_answer(e), **fields)

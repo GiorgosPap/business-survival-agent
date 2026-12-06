@@ -40,8 +40,8 @@ bind_context ─► tool_caller ⇄ tools ─► final_answer ─► validate �
               ▼                ▼                ▼
       chicago-data-mcp     places-mcp       models-mcp
       licences,            Busyness         Survival Probability,
-      Neighbours,                           Lookalikes
-      address lookup
+      Neighbours,          (tools come      Lookalikes
+      address lookup       with #28)
 ```
 
 1. `bind_context` starts the Run. It sets the As-of Date and the run ID.
@@ -97,19 +97,20 @@ The user never gets a half-made probability.
 
 ### What is built and what is planned
 
-The tracer bullet ([#35](https://github.com/GiorgosPap/business-survival-agent/issues/35)) is built.
-It runs one prediction Run with a fake chat model and a stub MCP server.
+The harness ([Spec: Harness #34](https://github.com/GiorgosPap/business-survival-agent/issues/34)) is built.
+The tests run it with a fake chat model and stub MCP servers.
 
-| Built | Planned ([Spec: Harness #34](https://github.com/GiorgosPap/business-survival-agent/issues/34)) |
+| Built (harness) | Planned |
 |---|---|
-| The graph and the entry point `Harness.run(...)` | Budgets and the counting callback |
-| QueryContext in `_meta` on each call | Default As-of Date: the latest loaded data date |
-| `ui` removal and the `tr_NN` ledger | The H3 ID check (the seen set) and the contract check before a call |
-| Schema checks in `validate` | Ref and kind checks in `validate` |
-| Card numbers for a prediction in `assemble` | Card numbers for the other answer kinds |
-| Models per role in config | Retries, events (`on_event`), Langfuse and Evidentrace traces, the `contract_version` check at start-up |
-
-The three real MCP servers are planned in [Spec: MCP servers & tool contracts](https://github.com/GiorgosPap/business-survival-agent/issues/28).
+| The graph and the entry point `Harness.run(...)`. Each Run gives one `answer` or one `run_failed`. | The three real MCP servers ([#28](https://github.com/GiorgosPap/business-survival-agent/issues/28)) |
+| QueryContext in `_meta` on each call. Default As-of Date: the latest loaded data date. | The Busyness tools on `places-mcp` ([#28](https://github.com/GiorgosPap/business-survival-agent/issues/28)) |
+| `ui` removal. `tr_NN` IDs that are unique in a Conversation. | The UI ([#29](https://github.com/GiorgosPap/business-survival-agent/issues/29)) |
+| The H3 ID check (the seen set) and the contract check before a call | |
+| Schema, ref and kind checks in `validate` | |
+| Cards for the five answer kinds in `assemble`, with caveat codes | |
+| Budgets, retries, events (`on_event`) and Conversations (`thread_id`) | |
+| Langfuse and Evidentrace traces. The `contract_version` check at start-up. | |
+| Models per role in config | |
 
 ### Run the tests
 

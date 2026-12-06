@@ -62,8 +62,13 @@ def role_models() -> dict[str, RoleModel]:
     models = {}
     for role, default in ROLE_MODELS.items():
         override = os.environ.get(f"{role.upper()}_MODEL")
-        # The Ollama options mean nothing to another provider, so an override drops them.
-        models[role] = RoleModel(override) if override and override != default.model else default
+        if not override:
+            models[role] = default
+        elif override.startswith("ollama:"):
+            models[role] = RoleModel(override, default.kwargs)
+        else:
+            # The Ollama options mean nothing to another provider.
+            models[role] = RoleModel(override)
     return models
 
 

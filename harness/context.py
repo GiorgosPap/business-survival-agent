@@ -18,6 +18,7 @@ class RunCtx:
     """LangGraph runtime context: fixed for the Run, never in graph state, never shown to the LLM."""
 
     query: QueryContext
+    as_of_defaulted: bool
     servers: McpServers
     routing: dict[str, str]
     models: dict[str, BaseChatModel]
@@ -32,6 +33,7 @@ class State(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], add_messages]
     results: dict[str, dict[str, Any]]
     ledger: list[dict[str, Any]]
+    results_issued: int
     seen_h3: set[str]
     narrative: dict[str, Any] | None
     narrative_error: str | None

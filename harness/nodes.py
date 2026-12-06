@@ -2,11 +2,14 @@
 
 import json
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, SystemMessage, ToolMessage
 from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from langgraph.runtime import Runtime
+from pydantic import ValidationError
 
 from agent import prompts
 from agent.narrative import Narrative
@@ -14,16 +17,19 @@ from contracts import ToolCall, ToolError, ToolOk, ToolResult
 from harness import guards
 from harness.context import RunCtx, State
 from harness.pointers import MISSING, resolve
+from harness.result import Answer
 from harness.retries import tool_glitch
 
 HARNESS = "harness"
+_QUERY_CONTEXT_KEYS = ("as_of", "run_id")
 
 
 async def bind_context(state: State, runtime: Runtime[RunCtx]) -> State:
     """Starts a Run: the earlier answers of the Conversation stay, their raw tool results go."""
     earlier = []
     for answer in state.get("earlier_answers", []):
-        earlier += [HumanMessage(answer["question"]), AIMessage(json.dumps(answer, default=str, ensure_ascii=False))]
+        shown = {k: v for k, v in answer.items() if k not in _QUERY_CONTEXT_KEYS}
+        earlier += [HumanMessage(answer["question"]), AIMessage(json.dumps(shown, default=str, ensure_ascii=False))]
     return {
         "messages": [
             RemoveMessage(id=REMOVE_ALL_MESSAGES),
@@ -44,58 +50,76 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
     ctx = runtime.context
     results = dict(state["results"])
     ledger = list(state["ledger"])
+    issued = state.get("results_issued", 0)
     seen = set(state.get("seen_h3", ()))
     replies = []
-    for call in state["messages"][-1].tool_calls:
-        rejected = guards.check_call(call["name"], call["args"], seen)
-        server = HARNESS if rejected else ctx.routing[call["name"]]
-        for attempt in range(2):
-            if "failure" in (spent := ctx.budget.check()):
-                return {"results": results, "ledger": ledger, "seen_h3": seen, **spent}
-            result_id = f"tr_{len(ledger) + 1:02d}"
-            ctx.events.emit(ToolCall, id=result_id, server=server, tool=call["name"], args=call["args"])
-            started = time.monotonic()
-            with ctx.trace.tool(call["name"], call["args"]) as span:
-                if rejected:
-                    ok, payload = False, rejected.model_dump(exclude_none=True)
+
+    def out(**extra: Any) -> State:
+        return {
+            "messages": replies,
+            "results": results,
+            "ledger": ledger,
+            "results_issued": issued,
+            "seen_h3": seen,
+            "usage": ctx.budget.usage(),
+            **extra,
+        }
+
+    try:
+        for call in state["messages"][-1].tool_calls:
+            rejected = guards.check_call(call["name"], call["args"], seen)
+            server = HARNESS if rejected else ctx.routing[call["name"]]
+            for attempt in range(2):
+                if "failure" in (spent := ctx.budget.check()):
+                    return out(**spent)
+                # IDs run on across the Conversation, so a ref copied from an earlier Run never resolves here.
+                issued += 1
+                result_id = f"tr_{issued:02d}"
+                ctx.events.emit(ToolCall, id=result_id, server=server, tool=call["name"], args=call["args"])
+                started = time.monotonic()
+                with ctx.trace.tool(call["name"], call["args"]) as span:
+                    if rejected:
+                        ok, payload = False, rejected.model_dump(exclude_none=True)
+                    else:
+                        ok, payload = await ctx.servers.call(server, call["name"], call["args"], ctx.query)
+                    llm_part = {k: v for k, v in payload.items() if k != "ui"}
+                    span.done(args=call["args"], ok=ok, llm_part=llm_part, ui=payload.get("ui"))
+                ms = int((time.monotonic() - started) * 1000)
+                glitch = not ok and tool_glitch(payload)
+                if ok:
+                    ctx.events.emit(ToolResult, id=result_id, ms=ms, ok=ToolOk(result=llm_part, ui=payload.get("ui")))
                 else:
-                    ok, payload = await ctx.servers.call(server, call["name"], call["args"], ctx.query)
-                llm_part = {k: v for k, v in payload.items() if k != "ui"}
-                span.done(args=call["args"], ok=ok, llm_part=llm_part, ui=payload.get("ui"))
-            ms = int((time.monotonic() - started) * 1000)
-            glitch = not ok and tool_glitch(payload)
+                    ctx.events.emit(ToolResult, id=result_id, ms=ms, error=ToolError.model_validate(payload))
+                ledger.append(
+                    {
+                        "id": result_id,
+                        "server": server,
+                        "tool": call["name"],
+                        "args": call["args"],
+                        "ok": ok,
+                        "error_code": None if ok else payload.get("code"),
+                        "ms": ms,
+                        "retried": glitch and attempt == 0,
+                    }
+                )
+                if not glitch:
+                    break
+            if glitch:
+                return out(failure={"reason": "tool_unavailable", "detail": f"{call['name']} on {server}"})
             if ok:
-                ctx.events.emit(ToolResult, id=result_id, ms=ms, ok=ToolOk(result=llm_part, ui=payload.get("ui")))
+                seen |= guards.h3_ids(llm_part)
+                results[result_id] = {"tool": call["name"], "result": llm_part}
+                content = {"tool_result": result_id, "result": llm_part}
             else:
-                ctx.events.emit(ToolResult, id=result_id, ms=ms, error=ToolError.model_validate(payload))
-            ledger.append(
-                {
-                    "id": result_id,
-                    "server": server,
-                    "tool": call["name"],
-                    "args": call["args"],
-                    "ok": ok,
-                    "error_code": None if ok else payload.get("code"),
-                    "ms": ms,
-                    "retried": glitch and attempt == 0,
-                }
-            )
-            if not glitch:
-                break
-        if glitch:
-            failure = {"reason": "tool_unavailable", "detail": f"{call['name']} on {server}"}
-            return {"results": results, "ledger": ledger, "seen_h3": seen, "failure": failure}
-        if ok:
-            seen |= guards.h3_ids(llm_part)
-            results[result_id] = {"tool": call["name"], "result": llm_part}
-            content = {"tool_result": result_id, "result": llm_part}
-        else:
-            content = {"tool_result": result_id, "error": payload}
-        replies.append(ToolMessage(content=json.dumps(content), tool_call_id=call["id"]))
-        if not ok and payload.get("code") == "INVALID_ARGUMENT" and _invalid_count(ledger, call["name"]) > 1:
-            failure = {"reason": "model_error", "detail": [f"second INVALID_ARGUMENT for {call['name']}: {payload}"]}
-            return {"messages": replies, "results": results, "ledger": ledger, "seen_h3": seen, "failure": failure, "usage": ctx.budget.usage()}
-    return {"messages": replies, "results": results, "ledger": ledger, "seen_h3": seen, "usage": ctx.budget.usage()}
+                content = {"tool_result": result_id, "error": llm_part}
+            replies.append(ToolMessage(content=json.dumps(content), tool_call_id=call["id"]))
+            if not ok and payload.get("code") == "INVALID_ARGUMENT" and _invalid_count(ledger, call["name"]) > 1:
+                detail = [f"second INVALID_ARGUMENT for {call['name']}: {llm_part}"]
+                return out(failure={"reason": "model_error", "detail": detail})
+    except Exception as e:
+        # A malformed payload or a missing route must end the Run as a couldn't-finish, never raise.
+        return out(failure={"reason": "tool_unavailable", "detail": f"{type(e).__name__}: {e}"})
+    return out()
 
 
 def _invalid_count(ledger: list[dict], tool: str) -> int:
@@ -120,27 +144,67 @@ async def validate(state: State, runtime: Runtime[RunCtx]) -> State:
         if narrative.refusal_reason is None:
             problems.append("kind refusal needs a refusal_reason")
     elif _source(narrative.kind, state["results"]) is None:
-        problems.append(f"kind {narrative.kind} does not fit: {_NEEDS[narrative.kind]}")
+        problems.append(f"kind {narrative.kind} does not fit: {_KINDS[narrative.kind].needs}")
     return _invalid(problems) if problems else {}
 
 
-_NEEDS = {
-    "prediction": "needs a successful score_openings with 1 opening",
-    "comparison": "needs a successful score_openings with 2-4 openings",
-    "area_search": "needs a successful scan_area",
-    "history": "needs a successful street_history",
+def _no_caveats(source: dict[str, Any]) -> list[str]:
+    return []
+
+
+def _opening_caveats(source: dict[str, Any]) -> list[str]:
+    seen = any(o["seen_in_training"] for o in source["openings"])
+    return ["that_not_why", *(["seen_in_training"] if seen else [])]
+
+
+@dataclass(frozen=True)
+class _Kind:
+    """How one answer kind is checked against the tool results and copied onto the card.
+
+    Caveats are codes only; the UI owns the wording (#11).
+    """
+
+    needs: str
+    fits: Callable[[dict[str, Any]], bool]
+    card: Callable[[dict[str, Any]], Any]
+    caveats: Callable[[dict[str, Any]], list[str]] = _no_caveats
+    as_of_today: bool = True
+
+
+def _openings(r: dict[str, Any], low: int, high: int) -> bool:
+    return r["tool"] == "score_openings" and low <= len(r["result"]["openings"]) <= high
+
+
+_KINDS = {
+    "prediction": _Kind(
+        needs="needs a successful score_openings with 1 opening",
+        fits=lambda r: _openings(r, 1, 1),
+        card=lambda s: s["openings"][0],
+        caveats=_opening_caveats,
+    ),
+    "comparison": _Kind(
+        needs="needs a successful score_openings with 2-4 openings",
+        fits=lambda r: _openings(r, 2, 4),
+        card=lambda s: {"openings": s["openings"], "too_close_to_call": s["too_close_to_call"]},
+        caveats=_opening_caveats,
+    ),
+    "area_search": _Kind(
+        needs="needs a successful scan_area",
+        fits=lambda r: r["tool"] == "scan_area",
+        card=lambda s: s,
+    ),
+    "history": _Kind(
+        needs="needs a successful street_history",
+        fits=lambda r: r["tool"] == "street_history",
+        card=lambda s: {"by_year": s["by_year"], "active_on_as_of": s["active_on_as_of"]},
+        as_of_today=False,
+    ),
 }
 
 
 def _source(kind: str, results: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
     """The LLM part of the last successful tool result that the answer kind is built from."""
-    fits = {
-        "prediction": lambda r: r["tool"] == "score_openings" and len(r["result"]["openings"]) == 1,
-        "comparison": lambda r: r["tool"] == "score_openings" and 2 <= len(r["result"]["openings"]) <= 4,
-        "area_search": lambda r: r["tool"] == "scan_area",
-        "history": lambda r: r["tool"] == "street_history",
-    }[kind]
-    matches = [r["result"] for r in results.values() if fits(r)]
+    matches = [r["result"] for r in results.values() if _KINDS[kind].fits(r)]
     return matches[-1] if matches else None
 
 
@@ -169,40 +233,16 @@ async def assemble(state: State, runtime: Runtime[RunCtx]) -> State:
         "as_of": ctx.query.as_of,
         "narrative": narrative.model_dump(),
     }
-    source = _source(narrative.kind, state["results"]) if narrative.kind != "refusal" else None
-    if narrative.kind == "prediction":
-        answer["prediction"] = source["openings"][0]
-    elif narrative.kind == "comparison":
-        openings = source["openings"]
-        answer["comparison"] = {
-            "openings": openings,
-            "ranking": sorted(range(len(openings)), key=lambda i: -openings[i]["p"]),
-            "too_close_to_call": source["too_close_to_call"],
-        }
-    elif narrative.kind == "area_search":
-        answer["area_search"] = source
-    elif narrative.kind == "history":
-        answer["history"] = {"by_year": source["by_year"], "active_on_as_of": source["active_on_as_of"]}
-    else:
-        answer["refusal"] = {"reason": narrative.refusal_reason}
-    answer["caveats"] = _caveats(narrative.kind, source)
+    try:
+        if narrative.kind == "refusal":
+            answer["refusal"] = {"reason": narrative.refusal_reason}
+        else:
+            kind = _KINDS[narrative.kind]
+            source = _source(narrative.kind, state["results"])
+            answer[narrative.kind] = kind.card(source)
+            live = ["as_of_today"] if kind.as_of_today and ctx.as_of_defaulted else []
+            answer["caveats"] = [*live, *kind.caveats(source)]
+        Answer.model_validate(answer)
+    except (LookupError, TypeError, ValidationError) as e:
+        return _invalid([f"card does not build from the tool results: {type(e).__name__}: {e}"])
     return {"answer": answer, "earlier_answers": [answer]}
-
-
-def _caveats(kind: str, source: dict[str, Any] | None) -> list[str]:
-    """Caveat codes only; the UI owns the wording (#11)."""
-    if kind == "area_search":
-        return ["as_of_today", "interval_is_calibration"]
-    if kind not in ("prediction", "comparison"):
-        return []
-    openings = source["openings"]
-    caveats = ["as_of_today", "that_not_why", "interval_is_calibration"]
-    if any(o["seen_in_training"] for o in openings):
-        caveats.append("seen_in_training")
-    if any(_mostly_pre_2020(o["lookalikes"]["results"]) for o in openings):
-        caveats.append("pool_mostly_pre_2020")
-    return caveats
-
-
-def _mostly_pre_2020(lookalikes: list[dict[str, Any]]) -> bool:
-    return sum(lk["opening_month"] < "2020" for lk in lookalikes) * 2 > len(lookalikes)

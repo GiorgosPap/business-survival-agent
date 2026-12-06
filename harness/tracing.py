@@ -5,7 +5,6 @@ Tracing is on when `LANGFUSE_PUBLIC_KEY` is set (with `LANGFUSE_SECRET_KEY` and 
 
 import contextlib
 import os
-import re
 from collections.abc import Iterator
 from typing import Any
 
@@ -14,7 +13,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langfuse import Langfuse, propagate_attributes
 from langfuse.langchain import CallbackHandler
 
-H3_ID = re.compile(r"^[0-9a-f]{15}$")
+from harness.guards import h3_ids
 
 
 def default_langfuse() -> Langfuse | None:
@@ -23,16 +22,7 @@ def default_langfuse() -> Langfuse | None:
 
 def h3_latlng(value: Any) -> dict[str, tuple[float, float]]:
     """Every H3 ID in a JSON value, decoded to (lat, lng), so a trace shows places, not only IDs (ADR 0003)."""
-    found = {}
-    if isinstance(value, dict):
-        for v in value.values():
-            found |= h3_latlng(v)
-    elif isinstance(value, list | tuple):
-        for v in value:
-            found |= h3_latlng(v)
-    elif isinstance(value, str) and H3_ID.match(value) and h3.is_valid_cell(value):
-        found[value] = h3.cell_to_latlng(value)
-    return found
+    return {cell: h3.cell_to_latlng(cell) for cell in h3_ids(value) if h3.is_valid_cell(cell)}
 
 
 class RunTrace:

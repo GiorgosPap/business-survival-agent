@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Literal, Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, model_validator
 
 from agent.narrative import AnswerKind, Narrative, RefusalReason
 from contracts import ErrorCode, FailureReason, ScanAreaResult, ScoredOpening, YearCounts
@@ -32,7 +32,6 @@ class Failure(BaseModel):
 
 class Comparison(BaseModel):
     openings: list[ScoredOpening]
-    ranking: list[int] = Field(description="indexes into openings, highest p first")
     too_close_to_call: list[tuple[int, int]]
 
 
@@ -41,7 +40,7 @@ class History(BaseModel):
     active_on_as_of: int
 
 
-CaveatCode = Literal["as_of_today", "that_not_why", "interval_is_calibration", "seen_in_training", "pool_mostly_pre_2020"]
+CaveatCode = Literal["as_of_today", "that_not_why", "seen_in_training"]
 
 
 class Refusal(BaseModel):

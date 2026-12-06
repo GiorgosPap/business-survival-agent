@@ -89,7 +89,7 @@ SCORE_TWO = {"openings": [{"location": CAFE_SITE, "category": "cafes"}, {"locati
 TWO_REF = {"tool_result": "tr_03", "path": "/openings/1/p"}
 
 
-async def test_a_comparison_card_copies_the_sites_ranking_and_too_close_pairs(make_harness, models_mcp):
+async def test_a_comparison_card_copies_the_sites_and_too_close_pairs(make_harness, models_mcp):
     models_mcp.reply(
         "score_openings",
         score_openings_result(
@@ -106,7 +106,7 @@ async def test_a_comparison_card_copies_the_sites_ranking_and_too_close_pairs(ma
     comparison = result.answer.comparison
     assert [o.location for o in comparison.openings] == [CAFE_SITE, SECOND_SITE]
     assert comparison.openings[0].interval == (0.41, 0.55)
-    assert comparison.ranking == [1, 0]
+    assert not hasattr(comparison, "ranking")
     assert comparison.too_close_to_call == [(0, 1)]
     assert result.answer.prediction is None
 
@@ -152,47 +152,41 @@ async def test_a_refusal_card_carries_the_reason_code_the_llm_picked(make_harnes
     assert result.ledger == []
 
 
-def lookalike(opening_month: str) -> dict:
-    return {
-        "business_id": f"b-{opening_month}",
-        "rank": 1,
-        "distance_m": 120.0,
-        "opening_month": opening_month,
-        "community_area": 22,
-        "outcome": "survival",
-        "matched": [],
-    }
-
-
-async def test_a_prediction_card_flags_seen_in_training_and_an_old_lookalike_pool(make_harness, models_mcp):
+async def test_a_prediction_for_a_given_as_of_date_flags_seen_in_training_but_not_as_of_today(
+    make_harness, models_mcp
+):
     opening = scored_opening()
     opening["seen_in_training"] = True
-    opening["lookalikes"]["results"] = [lookalike(m) for m in ("2016-04", "2018-09", "2021-02")]
     models_mcp.reply("score_openings", score_openings_result(opening))
 
     result = await make_harness(script(RESOLVE, ("score_openings", SCORE_CAFE), narrative(refs=[SCORED_REF]))).run(
-        "Would a café survive here?", as_of=AS_OF
+        "Would a café have survived here?", as_of=AS_OF
     )
 
-    assert set(result.answer.caveats) == {
-        "as_of_today",
-        "that_not_why",
-        "interval_is_calibration",
-        "seen_in_training",
-        "pool_mostly_pre_2020",
-    }
+    assert sorted(result.answer.caveats) == ["seen_in_training", "that_not_why"]
 
 
-async def test_a_plain_prediction_card_carries_only_the_standing_caveats(make_harness, models_mcp):
-    opening = scored_opening()
-    opening["lookalikes"]["results"] = [lookalike(m) for m in ("2016-04", "2021-02")]
-    models_mcp.reply("score_openings", score_openings_result(opening))
+async def test_a_live_prediction_carries_as_of_today(make_harness, models_mcp):
+    models_mcp.reply("score_openings", score_openings_result())
 
     result = await make_harness(script(RESOLVE, ("score_openings", SCORE_CAFE), narrative(refs=[SCORED_REF]))).run(
-        "Would a café survive here?", as_of=AS_OF
+        "Would a café survive here?"
     )
 
-    assert set(result.answer.caveats) == {"as_of_today", "that_not_why", "interval_is_calibration"}
+    assert sorted(result.answer.caveats) == ["as_of_today", "that_not_why"]
+
+
+async def test_an_area_search_for_a_given_as_of_date_has_no_caveats(make_harness, models_mcp):
+    models_mcp.reply("scan_area", scan_area_result())
+
+    result = await make_harness(
+        script(
+            ("scan_area", {"community_area_id": 22, "category": "cafes"}),
+            narrative(kind="area_search", refs=[{"tool_result": "tr_01", "path": "/highlighted/0/p"}]),
+        )
+    ).run("Where in Logan Square would a café have done best?", as_of=AS_OF)
+
+    assert result.answer.caveats == []
 
 
 async def test_a_history_card_has_no_caveats(make_harness, chicago_data_mcp):
