@@ -98,6 +98,11 @@ One pooled model is trained on all of them. Results are reported per category on
 | B3 | SmartGrid-inspired: neighbours found by clustering (k-means zones, then DBSCAN) instead of fixed rings; predicts the cluster's past survival rate, adjusted by logistic regression for category | Dynamic vs fixed neighbourhoods; continuity with my 2020 work |
 | L1 | LLM as forecaster (features only) | Ablation: does an LLM add predictive value? (expected: no) |
 
+- **Calibration and interval:** B2+N (trained on 2020–21) is calibrated on all 2022 **Openings** with one Venn-Abers calibrator (IVAP, MAPIE `VennAbersCalibrator(cv="prefit")`). It gives the **Survival Probability** `p = p1/(1−p0+p1)` and its interval `[p0, p1]`, worded as "openings like this one". The **Category Average** is the **Survival** share of that category's 2022 **Openings**, with a 95% binomial range. Calibration is checked on 2023 with the reliability plot + ECE and reported, with no gate ([ADR 0002](docs/adr/0002-venn-abers-survival-interval.md)).
+- **Low Confidence** (computed by `models-mcp`; any one trigger is enough, and the answer names which fired; thresholds live in config and are revisited after M1):
+  1. **near the Category Average:** `[p0, p1]` overlaps the average's 95% range;
+  2. **weak category model:** the lower bound of the 95% bootstrap CI of the category's within-category AUC on 2023 is < 0.55;
+  3. **little 2022 evidence:** `p1 − p0` > 10 points, or fewer than 30 2022 **Openings** scored within ±0.05.
 - **Neighbour features** at 150/400/800 m, as of the opening date: density of all **Neighbours**, same-category competition, complementary categories, local churn (recent closures and lapses), **Survival** of past nearby openings, age of **Neighbours**, and a same-building flag (malls).
 - **Prediction metrics:** ROC-AUC, PR-AUC, Brier, ECE + reliability plot, per-category breakdown, 95% bootstrap CIs.
 - **Agent metrics:**
@@ -155,7 +160,7 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 
 ### 5.3 Agent rules
 
-- The **Survival Probability** comes only from `models-mcp`; the agent never changes it, and its wording follows the interval.
+- The **Survival Probability** comes only from `models-mcp`; the agent never changes it, and its wording follows the interval. `models-mcp` also returns the **Category Average** and its range, the **Low Confidence** flag with its reasons, the too-close-to-call pairs (use case 2) and the highlighted cells (use case 3); the agent only words them.
 - It says what the data shows (counts, dates, outcomes) and never invents causes.
 - It answers only about Chicago and **Supported Categories**. Revenue, rent and profit are out of scope.
 - It explains that it judges the site as of today and cannot foresee how the area will change.
@@ -186,9 +191,9 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 
 | # | User asks | Expected behaviour |
 |---|---|---|
-| 1 | "Will a phone shop survive at [address] if I open in March 2027?" | Probability + interval, category average, checked evidence, "Confidence: low" when the model barely beats the category average |
-| 2 | "Which of these 3 addresses is best for a nail salon?" | Ranking; warns where intervals overlap |
-| 3 | "Where in Logan Square should I open a café?" | Scores every H3 cell in the area. Highlights only cells whose interval is clearly above the category average; otherwise says "no clearly better spots here" |
+| 1 | "Will a phone shop survive at [address] if I open in March 2027?" | Probability + interval, **Category Average**, checked evidence, "Confidence: low" with its reason when any **Low Confidence** trigger fires (§4) |
+| 2 | "Which of these 3 addresses is best for a nail salon?" | Ranking; warns "too close to call" where two chances are less than 5 points apart |
+| 3 | "Where in Logan Square should I open a café?" | Scores every H3 cell in the area. Highlights only cells whose `p0` is above the top of the **Category Average**'s 95% range and that have no **Low Confidence** trigger; otherwise says "no clearly better spots here" (or, for a weak category model, says so for the whole area) |
 | 4 | "What if I open a bakery here instead of a café?" | Re-runs with the new category and shows the difference |
 | 5 | "Why did so many restaurants close on this street?" | Counts and dates; states that the data shows *that*, not *why* |
 | 6 | "Cannabis dispensary?" | Not supported; lists the **Supported Categories** |

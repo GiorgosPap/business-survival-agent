@@ -70,7 +70,15 @@ _Avoid_: Cutoff, snapshot date, today
 
 **Survival Probability**:
 The chance of **Survival** that the model gives a **Prospective Opening**, together with its interval. The agent reports it and never changes it.
-_Avoid_: Score, success rate, confidence
+_Avoid_: Score, success rate, confidence (see **Low Confidence**)
+
+**Category Average**:
+The share of a **Walk-in Category**'s **Openings** in the calibration year that reached **Survival**, with its range. The yardstick a **Survival Probability** is compared against.
+_Avoid_: Base rate, baseline, typical survival
+
+**Low Confidence**:
+The flag on an answer whose **Survival Probability** says little beyond the **Category Average**: it sits close to it, the category's model is weak, or few past **Openings** scored like it. The answer names which reason applies.
+_Avoid_: Uncertain, unreliable, low score
 
 **Neighbour Lift**:
 How much better **Survival** is predicted with **Neighbourhood** information than without it, on top of the category and the **Footfall Proxy**. The headline result.
