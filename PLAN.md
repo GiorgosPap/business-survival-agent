@@ -71,7 +71,7 @@ One pooled model is trained on all of them. Results are reported per category on
 - **Excluded:** **Relocations** (`C_LOC`), and pop-ups, special events, peddlers, home-based and mobile businesses.
 - **Horizon:** 24 months (one licence term) only.
 - **Cohorts:** the main results use 2020–2023 openings. In 2018–19 COVID extensions distorted expiry dates (26–37% of first terms are longer than 800 days). That cohort is used only in a sensitivity run where "renewed before the stored expiry" counts as **Survival**.
-- **Check in M0:** hand-check 100 businesses against the label rules, and confirm how the COVID extensions appear in the data.
+- **Hand check (done, 2026-12-06):** 100 stratified Openings checked by the agent ([ticket](https://github.com/GiorgosPap/business-survival-agent/issues/3)). Label noise is ≈ 1.7% in 2020–23 and ≈ 7.6% across 2018–23. The rules above stay as written for v1; the breaks found (COVID-extended expiries, expiry-before-start rows, multi-licence outcome, `C_LOC` linking, `C_EXPA` history before the first ISSUE) are deferred to v2.
 
 ### 3.4 Leakage and memorisation controls
 
