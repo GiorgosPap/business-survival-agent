@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Answer Card Prototype</title>
+<!-- PROTOTYPE, throwaway. Wayfinder ticket: "What does the agent's structured answer look like?" (#11).
+     Three variants of the prediction card (A Verdict, B Receipt, C Coverage grid), switchable via #<usecase>-<a|b|c>.
+     Comparison, area, history, refusal and couldn't-finish shapes have one rendering each. All data is made up. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a spec prototype for engineers, plain and exact
+   IDEA a lab report: the verdict, then every figure with its receipt (tool-result id)
+   PICTURE the rendered answer card beside the JSON that produced it
+   COLOUR ice ground, ink text, hot pink for the Survival Probability and highlights
+   TYPE Space Grotesk 500/700 + Inter, mono for payloads
+   LAYOUT tabs across the top; card left, payload right; stacked under 900px */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--panel:light-dark(#ffffff,#0c3242);--line:light-dark(#b7d3dd,#1f4d5f);--mute:light-dark(#45616c,#9cc0cc);--pink:#ff2e7e;--band:light-dark(#b8dde9,#1a4a5c);--ok:light-dark(#06222e,#dff1f7)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:90px}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(26px,4vw,38px);font-weight:700}
+h2{font-size:22px;font-weight:700}
+h3{font-size:17px;font-weight:500;margin:22px 0 8px}
+.top{padding:20px max(4vw,16px) 0}
+.top p{margin:6px 0 14px;color:var(--mute);max-width:75ch;font-size:15px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:12px}
+.tabs a{flex:none;padding:9px 13px;border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;background:var(--panel);min-height:40px}
+.tabs a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs a small{opacity:.7}
+main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;padding:8px max(4vw,16px) 20px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,28px)}
+.q{font-size:15px;color:var(--mute);margin:0 0 4px}
+.meta{font-size:13px;color:var(--mute);margin-top:4px}
+.big{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:clamp(56px,9vw,88px);line-height:1;color:var(--pink);letter-spacing:-.03em}
+.hero{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end;margin:18px 0 6px}
+.hero .side{padding-bottom:8px;font-size:15px}
+.line{position:relative;height:34px;margin:30px 0 26px;border-top:2px solid var(--line)}
+.line .avg{position:absolute;top:-9px;height:16px;background:var(--band);border-radius:3px}
+.line .iv{position:absolute;top:-6px;height:10px;background:var(--pink);opacity:.45;border-radius:2px}
+.line .pt{position:absolute;top:-12px;width:4px;height:22px;margin-left:-2px;background:var(--pink);border-radius:2px}
+.line .lab{position:absolute;font-size:13px;white-space:nowrap;transform:translateX(-50%)}
+.line .lab.up{top:-32px;color:var(--pink);font-weight:600}
+.line .lab.dn{top:10px;color:var(--mute)}
+.line .tick{position:absolute;top:10px;font-size:12px;color:var(--mute);transform:translateX(-50%)}
+.conf{border-left:4px solid var(--pink);padding:8px 12px;background:color-mix(in srgb,var(--pink) 9%,transparent);border-radius:0 8px 8px 0;font-size:15px;margin:12px 0}
+.conf.ok{border-color:var(--line);background:transparent}
+.claims{margin:0;padding:0;list-style:none}
+.claims li{padding:9px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ref{font:12px "JetBrains Mono",monospace;padding:2px 6px;border-radius:5px;background:var(--band);color:var(--ink);cursor:pointer;border:0;white-space:nowrap}
+.ref:hover,.ref.hot{background:var(--pink);color:#fff}
+.topic{font-size:12px;color:var(--mute);min-width:7.5em}
+.row{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;font-size:14px}
+.bar{height:10px;position:relative}
+.bar i{position:absolute;top:0;height:10px;border-radius:2px}
+.bar i.up{left:50%;background:var(--ink)}
+.bar i.dn{right:50%;background:var(--pink)}
+.bar::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.dot.s{background:var(--ok)}.dot.c{border:2px solid var(--pink)}.dot.l{border:2px dashed var(--pink)}
+.chip{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.foll{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.foll button,.btn{font:14px Inter,sans-serif;padding:9px 14px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;min-height:40px}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cav{font-size:13px;color:var(--mute);margin:16px 0 0;padding-left:18px}
+.prose{font-size:17px;max-width:62ch}
+.prose sup{margin-left:2px}
+.ledger{display:grid;gap:8px;margin-top:8px}
+.ledger div{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:12.5px/1.5 "JetBrains Mono",monospace;overflow-wrap:anywhere}
+.ledger div.hot{border-color:var(--pink);box-shadow:0 0 0 2px var(--pink) inset}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:10px;margin-top:14px}
+.cell{border:1px solid var(--line);border-radius:10px;padding:12px}
+.cell b{display:block;font-family:"Space Grotesk";font-size:15px;margin-bottom:4px}
+.cell .v{font-size:13px;color:var(--mute)}
+.cell.miss{border-style:dashed;color:var(--mute)}
+.sites{display:grid;gap:14px;margin-top:10px}
+.site h3{margin:0 0 2px}
+.fig{position:relative;min-height:340px;margin-top:10px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.payload{display:flex;flex-direction:column;gap:8px;min-height:0}
+.ptabs{display:flex;gap:6px}
+.ptabs button{font:14px Inter;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.ptabs button.on{background:var(--ink);color:var(--bg)}
+pre{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;font:12.5px/1.5 "JetBrains Mono",monospace;overflow:auto;max-height:78vh;white-space:pre}
+.dec{padding:0 max(4vw,16px) 30px;max-width:1100px}
+.dec li{margin:6px 0}
+.sw{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:#111;color:#fff;border-radius:99px;padding:6px;box-shadow:0 6px 20px #0005;z-index:9;font-size:14px}
+.sw button{width:40px;height:40px;border-radius:50%;border:0;background:#333;color:#fff;font-size:18px;cursor:pointer}
+.sw span{padding:0 12px;white-space:nowrap}
+.reveal{margin-top:16px;padding:14px;border:2px dashed var(--line);border-radius:10px}
+@media(prefers-reduced-motion:no-preference){.line .pt{transition:left .4s}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>What does the agent's answer look like?</h1>
+  <p>Throwaway prototype: one answer schema, rendered for each use case, with the payload that produced it alongside. The prediction card has three variants (bar at the bottom, or ← →). All numbers, IDs and addresses are made up; tool names wait on the MCP tools ticket.</p>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+<main>
+  <section class="card" id="card"></section>
+  <section class="payload">
+    <div class="ptabs"><button id="pt-json" class="on">Payload (JSON)</button><button id="pt-py">Schema (Pydantic draft)</button><button id="pt-llm">What the LLM writes</button></div>
+    <pre id="code"></pre>
+  </section>
+</main>
+<section class="dec">
+  <h2>Proposals to react to</h2>
+  <ol id="props"></ol>
+</section>
+<div class="sw" id="sw"><button id="prev" aria-label="Previous variant">←</button><span id="swl"></span><button id="next" aria-label="Next variant">→</button></div>
+
+<script id="pydantic" type="text/plain">from typing import Annotated, Literal
+from datetime import date
+from pydantic import BaseModel, Field
+
+Pct = Annotated[float, Field(ge=0, le=1)]            # stored 0–1, shown as whole percent
+ToolResultId = Annotated[str, Field(pattern=r"^tr_\d{2}$")]   # assigned by the harness, per run
+H3Id = str                                            # res 15 = exact point, res 9 = area cell (ADR 0003)
+CategoryId = Literal["cafes", "restaurants", "convenience", "phones", "clothing", "personal_care",
+                     "fitness", "furniture_home", "neighbourhood_services", "general_merchandise"]
+
+class Ref(BaseModel):
+    tool_result: ToolResultId
+    path: str                                         # JSON pointer into that result, "/rings/400/same_category"
+
+Topic = Literal["competition", "busyness", "category_risk", "lookalikes", "exits", "history", "area", "comparison"]
+
+class Claim(BaseModel):                               # LLM-written; every figure in text resolves via refs
+    text: str
+    topic: Topic                                      # the judge's coverage check counts topics
+    refs: list[Ref] = Field(min_length=1)
+
+class Narrative(BaseModel):                           # THE ONLY PART THE LLM WRITES (json_schema)
+    headline: Claim
+    claims: list[Claim] = Field(max_length=8)
+    follow_ups: list[str] = Field(max_length=3)
+
+# ---- copied by the harness from tool results, never written by the LLM ----
+class CommunityArea(BaseModel):
+    id: int; name: str
+
+class Site(BaseModel):                                # from resolve_location / find_business
+    location: H3Id; matched_address: str; community_area: CommunityArea
+
+class CategoryAverage(BaseModel):
+    category: CategoryId; year: int = 2022; rate: Pct; lo: Pct; hi: Pct; n_openings: int
+
+LowConfReason = Literal["near_category_average", "weak_category_model", "little_evidence"]
+
+class Driver(BaseModel):                              # 3 that raise + 3 that lower; no SHAP magnitudes
+    feature: str; value: float
+    direction: Literal["up", "down"]
+
+class Matched(BaseModel):
+    feature: str; value: float; query_value: float
+
+class Lookalike(BaseModel):                           # score_openings, decision #23
+    business_id: str; rank: int; distance_m: int
+    opening_month: str                                # YYYY-MM
+    community_area: CommunityArea
+    outcome: Literal["survival", "closure", "lapse"]
+    matched: list[Matched]                            # 3 most similar + 3 most different
+
+class LookalikeVote(BaseModel):                       # context, never a second probability
+    survived: int; of: int; share: Pct
+
+class Prediction(BaseModel):                          # one opening from score_openings
+    source: ToolResultId
+    site: Site; category: CategoryId
+    p: Pct; p0: Pct; p1: Pct                          # Venn-Abers, ADR 0002
+    category_average: CategoryAverage
+    low_confidence: list[LowConfReason]               # empty = no trigger fired
+    drivers: list[Driver]
+    seen_in_training: bool
+    lookalikes: list[Lookalike]; lookalike_vote: LookalikeVote
+
+class Backtest(BaseModel):                            # use case 11; UI hides until "reveal"
+    actual: Literal["survival", "closure", "lapse"]
+
+class ToolCall(BaseModel):                            # ledger; full payloads live in the trace
+    id: ToolResultId; server: str; tool: str; args: dict; ms: int
+
+Caveat = Literal["as_of_today", "that_not_why", "interval_is_calibration", "seen_in_training", "pool_mostly_pre_2020"]
+
+class Envelope(BaseModel):
+    run_id: str; question: str; as_of_date: date
+    mode: Literal["live", "backtest"]
+    versions: dict[str, str]                          # model, prompts, data snapshot
+    tool_calls: list[ToolCall]
+    caveats: list[Caveat]                             # codes; the UI owns the wording
+
+class PredictionAnswer(Envelope):
+    kind: Literal["prediction"]
+    prediction: Prediction
+    backtest: Backtest | None; narrative: Narrative
+
+class ComparisonAnswer(Envelope):                     # one score_openings call, 2–4 openings
+    kind: Literal["comparison"]
+    sites: list[Prediction] = Field(min_length=2, max_length=4)
+    ranking: list[int]                                # indexes into sites, best first
+    too_close_to_call: list[tuple[int, int]]          # from score_openings, < 5 points apart
+    narrative: Narrative
+
+class Cell(BaseModel):
+    location: H3Id; p: Pct; p0: Pct; p1: Pct
+
+class AreaAnswer(Envelope):                           # scan_area; the full grid reaches the UI via `ui`
+    kind: Literal["area_search"]
+    community_area: CommunityArea; category: CategoryId; category_average: CategoryAverage
+    scored: int; skipped: int; highlighted_total: int
+    highlighted: list[Cell] = Field(max_length=10)    # best p0 first
+    area_low_confidence: LowConfReason | None         # "weak_category_model" covers the whole area
+    narrative: Narrative
+
+class YearRow(BaseModel):
+    year: int; openings: int; exits: int; lapses: int
+
+class HistoryAnswer(Envelope):                        # street_history
+    kind: Literal["history"]
+    street: str; from_number: int; to_number: int; category: CategoryId | None
+    by_year: list[YearRow]; active_on_as_of: int
+    narrative: Narrative
+
+class Refusal(Envelope):                              # templated; the LLM only picks the reason
+    kind: Literal["refusal"]
+    reason: Literal["unsupported_category", "outside_chicago", "out_of_scope_topic"]
+    supported_categories: list[CategoryId] | None
+
+class CouldntFinish(Envelope):                        # written by the harness, no LLM
+    kind: Literal["couldnt_finish"]
+    limit: Literal["tool_calls", "wall_time", "tokens", "cost"]; used: float; cap: float
+
+Answer = Annotated[PredictionAnswer | ComparisonAnswer | AreaAnswer | HistoryAnswer | Refusal | CouldntFinish,
+                   Field(discriminator="kind")]</script>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pc=x=>Math.round(x*100);
+const CAT={cafes:"Cafés, bakeries, delis",restaurants:"Restaurants & food to go",convenience:"Convenience & grocery",phones:"Phones & electronics",clothing:"Clothing & jewellery",personal_care:"Personal care",fitness:"Fitness",furniture_home:"Furniture & home",neighbourhood_services:"Neighbourhood services",general_merchandise:"General merchandise"};
+const SUPPORTED=["restaurants","convenience","clothing","personal_care","neighbourhood_services","general_merchandise"];
+const CAV={as_of_today:"Judged on what was recorded before the as-of date; it cannot foresee how the area will change.",that_not_why:"The data shows that these businesses closed and when, not why.",interval_is_calibration:"The range says how well 2022 openings back this estimate (\"openings like this one\"), not how uncertain this one opening is.",seen_in_training:"The model saw this opening during training or calibration, so this backtest is not blind.",pool_mostly_pre_2020:"Lookalikes must have a known outcome, so most opened before 2020."};
+const LCR={near_category_average:"near the category average",weak_category_model:"the model is weak for this category",little_evidence:"few 2022 openings scored like this"};
+// UI-owned labels: the contract carries feature names only
+const FEAT={same_cat_400m:["Same-category shops within 400 m",""],exits_400m_12m:["Exits within 400 m, last 12 months",""],rideshare_rel:["Rideshare Busyness vs city","×"],cta_entries:["CTA entries/day, stations within 800 m",""],density_150m:["Businesses within 150 m",""],past_surv_800m:["Past survival within 800 m","%"],divvy_400m:["Divvy arrivals/month within 400 m",""],same_building:["Shares a building with same category",""],cta_nearest_m:["Nearest CTA station","m"],area_age:["Median licence age within 400 m","yrs"]};
+const ref=(t,p)=>({tool_result:t,path:p});
+const claim=(text,topic,...refs)=>({text,topic,refs});
+const env=(o)=>Object.assign({run_id:"run_"+Math.random().toString(36).slice(2,8),mode:"live",versions:{model:"b2n-2026.11",prompts:"agent-v3",tools:"contracts-1.0",data:"2026-11-30",llm:"ollama:qwen3.5:9b"}},o);
+const avg=(cat,rate,lo,hi,n)=>({category:cat,year:2022,rate,lo,hi,n_openings:n});
+const ca=(id,name)=>({id,name});
+const drv=(f,v,d)=>({feature:f,value:v,direction:d});
+const mt=(f,v,q)=>({feature:f,value:v,query_value:q});
+function lk(outs,cat,seed){let z=seed;const r=()=>(z=z*16807%2147483647)/2147483647;const areas=[ca(22,"Logan Square"),ca(24,"West Town"),ca(21,"Avondale"),ca(23,"Humboldt Park"),ca(6,"Lake View"),ca(7,"Lincoln Park")];
+ return outs.map((o,i)=>({business_id:String(2260000+Math.floor(r()*90000)),rank:i+1,distance_m:Math.round(800+r()*6000),opening_month:`${2017+Math.floor(r()*3)}-${String(1+Math.floor(r()*12)).padStart(2,"0")}`,community_area:areas[Math.floor(r()*areas.length)],outcome:o,
+  matched:[mt("same_cat_400m",5+i%3,6),mt("rideshare_rel",1.3,1.32),mt("density_150m",38+i,41),mt("past_surv_800m",.61,.52),mt("cta_nearest_m",210,620),mt("exits_400m_12m",4,9)]}))}
+const vote=ls=>{const s=ls.filter(l=>l.outcome==="survival").length;return {survived:s,of:ls.length,share:+(s/ls.length).toFixed(2)}};
+const H="8f2664c1a0b2d4f";
+
+const L1=lk(["closure","survival","closure","survival","lapse"],"phones",7);
+const uc1=env({kind:"prediction",question:"Will a phone shop survive at 2650 N Milwaukee Ave if I open in March 2027?",as_of_date:"2026-11-30",
+ tool_calls:[{id:"tr_01",server:"chicago-data-mcp",tool:"resolve_location",args:{address:"2650 N Milwaukee Ave"},ms:380},{id:"tr_02",server:"chicago-data-mcp",tool:"get_neighbourhood",args:{location:H,category:"phones"},ms:420},{id:"tr_03",server:"places-mcp",tool:"get_busyness",args:{location:H},ms:610},{id:"tr_04",server:"models-mcp",tool:"score_openings",args:{openings:[{location:H,category:"phones"}]},ms:1150}],
+ prediction:{source:"tr_04",site:{location:H,matched_address:"2650 N MILWAUKEE AVE, CHICAGO, IL, 60647",community_area:ca(22,"Logan Square")},category:"phones",p:.47,p0:.465,p1:.478,
+  category_average:avg("phones",.55,.46,.64,118),low_confidence:["near_category_average","weak_category_model"],
+  drivers:[drv("rideshare_rel",1.32,"up"),drv("density_150m",41,"up"),drv("cta_entries",5200,"up"),drv("same_cat_400m",6,"down"),drv("exits_400m_12m",9,"down"),drv("past_surv_800m",.52,"down")],
+  seen_in_training:false,lookalikes:L1,lookalike_vote:vote(L1)},
+ backtest:null,
+ narrative:{headline:claim("About 47 in 100 phone shops opened at sites like this survive their first licence term, a little below the 55% average for phone shops.","category_risk",ref("tr_04","/openings/0/p"),ref("tr_04","/openings/0/category_average/rate")),
+  claims:[claim("6 other phone shops hold a licence within 400 m.","competition",ref("tr_02","/rings/400/same_category")),claim("9 businesses within 400 m exited in the last 12 months.","exits",ref("tr_02","/rings/400/exits_12m")),claim("Rideshare drop-offs in this tract run 1.32 times the city level over the last 12 months.","busyness",ref("tr_03","/rideshare/city_relative")),claim("2 of the 5 most similar past phone shops survived their first term.","lookalikes",ref("tr_04","/openings/0/lookalike_vote/survived"),ref("tr_04","/openings/0/lookalike_vote/of"))],
+  follow_ups:["What if I open a café here instead?","Compare with 3100 W Armitage Ave","Show the exits nearby"]},
+ caveats:["as_of_today","interval_is_calibration","pool_mostly_pre_2020"]});
+
+const L1b=lk(["survival","survival","closure","survival","survival"],"restaurants",11);
+const uc1b=structuredClone(uc1);
+Object.assign(uc1b,{question:"Will a restaurant survive at 1600 N Milwaukee Ave if I open in May 2027?",run_id:"run_r7k2pq"});
+uc1b.tool_calls.forEach(t=>{if(t.args.category)t.args.category="restaurants";if(t.args.openings)t.args.openings[0].category="restaurants";if(t.args.address)t.args.address="1600 N Milwaukee Ave"});
+Object.assign(uc1b.prediction,{category:"restaurants",p:.71,p0:.702,p1:.716,site:{location:"8f2664c1a3e1b0a",matched_address:"1600 N MILWAUKEE AVE, CHICAGO, IL, 60647",community_area:ca(24,"West Town")},category_average:avg("restaurants",.58,.54,.62,612),low_confidence:[],
+ drivers:[drv("rideshare_rel",2.4,"up"),drv("cta_entries",3900,"up"),drv("past_surv_800m",.66,"up"),drv("same_cat_400m",38,"down"),drv("exits_400m_12m",14,"down"),drv("area_age",3.1,"down")],lookalikes:L1b,lookalike_vote:vote(L1b)});
+uc1b.narrative={headline:claim("About 71 in 100 restaurants opened at sites like this survive their first term, well above the 58% average for restaurants.","category_risk",ref("tr_04","/openings/0/p"),ref("tr_04","/openings/0/category_average/rate")),
+ claims:[claim("38 restaurants hold a licence within 400 m.","competition",ref("tr_02","/rings/400/same_category")),claim("Rideshare drop-offs here run 2.4 times the city level.","busyness",ref("tr_03","/rideshare/city_relative")),claim("The nearest CTA station, 350 m away, averages 3,900 entries a day.","busyness",ref("tr_03","/cta/stations/0/entries_per_day"),ref("tr_03","/cta/nearest_m")),claim("66% of past openings within 800 m survived their first term.","history",ref("tr_02","/past_survival_800m")),claim("4 of the 5 most similar past restaurants survived.","lookalikes",ref("tr_04","/openings/0/lookalike_vote/survived"),ref("tr_04","/openings/0/lookalike_vote/of"))],follow_ups:["Compare with 2 other addresses","What about a café here?"]};
+uc1b.caveats=["as_of_today","interval_is_calibration"];
+
+const L11=lk(["survival","closure","survival","survival","closure"],"clothing",23);
+const uc11=structuredClone(uc1);
+Object.assign(uc11,{mode:"backtest",question:"My clothing shop opened at 3324 W Fullerton Ave in May 2022 and closed. Would you have predicted it?",as_of_date:"2022-05-01",run_id:"run_bt91xa"});
+uc11.tool_calls=[{id:"tr_01",server:"chicago-data-mcp",tool:"find_business",args:{name_query:"(redacted)",community_area:22},ms:290},...uc1.tool_calls.slice(1).map(t=>{const c=structuredClone(t);if(c.args.category)c.args.category="clothing";if(c.args.openings)c.args.openings[0].category="clothing";return c})];
+Object.assign(uc11.prediction,{category:"clothing",p:.62,p0:.611,p1:.628,site:{location:"8f2664c1b7720c3",matched_address:"3324 W FULLERTON AVE",community_area:ca(22,"Logan Square")},category_average:avg("clothing",.53,.47,.59,254),low_confidence:[],seen_in_training:true,
+ drivers:[drv("rideshare_rel",1.32,"up"),drv("past_surv_800m",.64,"up"),drv("divvy_400m",820,"up"),drv("same_cat_400m",3,"down"),drv("exits_400m_12m",7,"down"),drv("cta_nearest_m",900,"down")],lookalikes:L11,lookalike_vote:vote(L11)});
+uc11.backtest={actual:"closure"};
+uc11.narrative={headline:claim("As of May 2022, about 62 in 100 clothing shops opened at sites like this survived their first term, above the 53% average for clothing shops.","category_risk",ref("tr_04","/openings/0/p"),ref("tr_04","/openings/0/category_average/rate")),claims:[claim("3 other clothing shops held a licence within 400 m.","competition",ref("tr_02","/rings/400/same_category")),claim("Rideshare drop-offs in this tract ran 1.32 times the city level.","busyness",ref("tr_03","/rideshare/city_relative")),claim("3 of the 5 most similar past clothing shops survived.","lookalikes",ref("tr_04","/openings/0/lookalike_vote/survived"),ref("tr_04","/openings/0/lookalike_vote/of"))],follow_ups:["Show what changed nearby after May 2022"]};
+uc11.caveats=["as_of_today","interval_is_calibration","seen_in_training"];
+
+const site=(i,addr,cai,p,p0,p1,lc)=>{const L=lk(["survival","closure","survival","survival","closure"].map((o,k)=>(k+i)%3?o:"survival"),"personal_care",31+i);return {source:"tr_04",site:{location:"8f2664c1"+i+"000000",matched_address:addr,community_area:cai},category:"personal_care",p,p0,p1,category_average:avg("personal_care",.60,.55,.65,331),low_confidence:lc,drivers:[],seen_in_training:false,lookalikes:L,lookalike_vote:vote(L)}};
+const uc2=env({kind:"comparison",question:"Which of these 3 addresses is best for a nail salon?",as_of_date:"2026-11-30",
+ tool_calls:[{id:"tr_01",server:"chicago-data-mcp",tool:"resolve_location",args:{address:"4412 N Broadway"},ms:360},{id:"tr_02",server:"chicago-data-mcp",tool:"resolve_location",args:{address:"2215 W North Ave"},ms:340},{id:"tr_03",server:"chicago-data-mcp",tool:"resolve_location",args:{address:"1050 W 47th St"},ms:370},{id:"tr_04",server:"models-mcp",tool:"score_openings",args:{openings:"3 × {location, category: personal_care}"},ms:1900}],
+ sites:[site(1,"4412 N BROADWAY",ca(3,"Uptown"),.68,.672,.688,[]),site(2,"2215 W NORTH AVE",ca(24,"West Town"),.65,.641,.659,[]),site(3,"1050 W 47TH ST",ca(61,"New City"),.52,.508,.531,["near_category_average"])],
+ ranking:[0,1,2],too_close_to_call:[[0,1]],
+ narrative:{headline:claim("4412 N Broadway and 2215 W North Ave are too close to call, 3 points apart; both beat 1050 W 47th St.","comparison",ref("tr_04","/too_close_to_call/0"),ref("tr_04","/openings/0/p"),ref("tr_04","/openings/1/p")),claims:[claim("4412 N Broadway: about 68 in 100 nail salons at sites like this survive.","comparison",ref("tr_04","/openings/0/p")),claim("2215 W North Ave: about 65 in 100.","comparison",ref("tr_04","/openings/1/p")),claim("1050 W 47th St: about 52 in 100, close to the 60% average for personal care.","comparison",ref("tr_04","/openings/2/p"),ref("tr_04","/openings/2/category_average/rate"))],follow_ups:["Why is 4412 N Broadway higher?","Show lookalikes for each"]},
+ caveats:["as_of_today"]});
+
+let s=42;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+const grid=[];for(let r=0;r<7;r++)for(let c=0;c<9;c++){if(rnd()<.18)continue;const p=+(.45+rnd()*.25).toFixed(3);const w=rnd()<.15?.12:.012;const lc=[];if(p-w/2<=.65&&p+w/2>=.49)lc.push("near_category_average");if(w>.1)lc.push("little_evidence");const p0=+(p-w/2).toFixed(3);grid.push({location:"89264"+(r*9+c).toString(16).padStart(3,"0")+"ffff",p,p0,p1:+(p+w/2).toFixed(3),highlighted:p0>.65&&!lc.length,low_confidence:lc,_r:r,_c:c})}
+const hiC=grid.filter(c=>c.highlighted).sort((x,y)=>y.p0-x.p0);
+const uc3=env({kind:"area_search",question:"Where in Logan Square should I open a café?",as_of_date:"2026-11-30",
+ tool_calls:[{id:"tr_01",server:"chicago-data-mcp",tool:"resolve_area",args:{name:"Logan Square"},ms:90},{id:"tr_02",server:"models-mcp",tool:"scan_area",args:{community_area_id:22,category:"cafes"},ms:4200}],
+ community_area:ca(22,"Logan Square"),category:"cafes",category_average:avg("cafes",.57,.49,.65,121),scored:grid.length,skipped:63-grid.length,highlighted_total:hiC.length,
+ highlighted:hiC.slice(0,10).map(({location,p,p0,p1})=>({location,p,p0,p1})),area_low_confidence:null,
+ narrative:{headline:claim(`${hiC.length} of ${grid.length} cells stand clearly above the 57% average for cafés.`,"area",ref("tr_02","/highlighted_total"),ref("tr_02","/scored"),ref("tr_02","/category_average/rate")),claims:hiC.slice(0,10).map((c,i)=>claim(`Cell ${c.location.slice(-7)}: at least ${pc(c.p0)} in 100 cafés at sites like this survive.`,"area",ref("tr_02",`/highlighted/${i}/p0`))),follow_ups:["Explain the top cell","Compare the highlighted cells"]},
+ caveats:["as_of_today","interval_is_calibration"]});
+
+const uc5=env({kind:"history",question:"Why did so many restaurants close on this street?",as_of_date:"2026-11-30",
+ tool_calls:[{id:"tr_01",server:"chicago-data-mcp",tool:"street_history",args:{street:"W DIVISION ST",from_number:1200,to_number:1600,category:"restaurants",years:5},ms:640}],
+ street:"W DIVISION ST",from_number:1200,to_number:1600,category:"restaurants",
+ by_year:[[2022,3,1,0],[2023,2,2,1],[2024,1,2,0],[2025,2,1,1],[2026,1,0,0]].map(([year,openings,exits,lapses])=>({year,openings,exits,lapses})),active_on_as_of:7,
+ narrative:{headline:claim("Since 2022, 9 restaurants opened on the 1200–1600 block of W Division St, 6 exited and 2 lapsed; 7 hold a licence today.","history",ref("tr_01","/by_year"),ref("tr_01","/active_on_as_of")),claims:[claim("Exits were spread over 2022–2025, with no more than 2 in any one year.","history",ref("tr_01","/by_year/*/exits")),claim("The data shows that they closed and when, not why: licence records carry no reasons.","history",ref("tr_01","/by_year"))],follow_ups:["How does that compare with the rest of West Town?","Would a restaurant survive here now?"]},
+ caveats:["that_not_why"]});
+
+const refusal=(q,reason,sc,tc)=>env({kind:"refusal",question:q,as_of_date:"2026-11-30",tool_calls:tc,reason,supported_categories:sc,caveats:[]});
+const uc6=refusal("Would a cannabis dispensary survive on Clark St?","unsupported_category",SUPPORTED,[]);
+const uc7=refusal("What about Evanston?","outside_chicago",null,[{id:"tr_01",server:"chicago-data-mcp",tool:"resolve_location",args:{address:"Evanston, IL"},ms:410,error:"OUTSIDE_CHICAGO"}]);
+const uc10=refusal("Will I make money? What rent should I pay?","out_of_scope_topic",null,[]);
+const MSG={unsupported_category:"I can only judge walk-in categories whose model passed its own evaluation. Cannabis dispensaries aren't one of them.",outside_chicago:"That address is outside Chicago, and I only have Chicago licence data.",out_of_scope_topic:"I predict whether a business keeps its licence through its first term (about 2 years). I can't estimate revenue, profit or rent."};
+const bud=env({kind:"couldnt_finish",question:"Compare every corner of Milwaukee Ave for a gym",as_of_date:"2026-11-30",tool_calls:Array.from({length:12},(_,i)=>({id:"tr_"+String(i+1).padStart(2,"0"),server:"chicago-data-mcp",tool:"resolve_location",args:{},ms:400})),limit:"tool_calls",used:12,cap:12,caveats:[]});
+
+const UC=[["uc1","1 · Phone shop",uc1,"low confidence"],["uc1b","1 · Restaurant",uc1b,"confident"],["uc2","2 · Compare 3",uc2],["uc3","3 · Area search",uc3],["uc5","5 · Street history",uc5],["uc11","11 · Backtest",uc11],["uc6","6 · Unsupported",uc6],["uc7","7 · Evanston",uc7],["uc10","10 · Money",uc10],["bud","Budget hit",bud]];
+const VAR={a:"Verdict",b:"Receipt",c:"Coverage grid"};
+const PROPS=["<b>The LLM writes only <code>narrative</code></b> (headline, claims, follow-ups) via <code>json_schema</code>. Everything else is copied by the harness from tool results, so a 9B model can't garble the numbers and they need no repair.",
+"<b>Every claim carries at least one <code>Ref</code></b>: a tool-result ID plus a JSON pointer. The number checker matches each figure in the claim text against the values those pointers name; a claim with no ref fails validation.",
+"<b>Each claim has a <code>topic</code></b> (competition, busyness, category risk, lookalikes, exits…), so the judge's coverage score starts from a count.",
+"<b>Refusals and \"couldn't finish\" are templated</b>: the LLM picks a reason code (or the harness sets the limit) and the UI owns the wording. Caveats are codes too.",
+"<b>Aligned with the tool contracts</b> (ADR 0003, Lookalike decision): locations are H3 IDs plus the geocoder's address, drivers are 3 up + 3 down with no SHAP sizes, Lookalikes and the Lookalike Vote ride on each prediction, area answers carry at most 10 highlighted cells (the full grid comes through <code>ui</code>), and feature labels belong to the UI.",
+"<b>Open:</b> use case 1 asks about a phone shop, but Phones is unlikely to be a Supported Category, so by the rules it would get the refusal in tab 6."];
+
+let cur="uc1",v="a",pane="json";
+const refs=rs=>rs.map(r=>`<button class="ref" data-r="${esc(r.tool_result)}" title="${esc(r.path)}">${esc(r.tool_result)}</button>`).join(" ");
+const addr=st=>esc(st.matched_address.split(",")[0].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()));
+function numline(pr){const a=pr.category_average;return `<div class="line" role="img" aria-label="Survival Probability ${pc(pr.p)}%, interval ${pc(pr.p0)} to ${pc(pr.p1)}, category average ${pc(a.rate)}% (${pc(a.lo)} to ${pc(a.hi)})">
+ <div class="avg" style="left:${a.lo*100}%;width:${(a.hi-a.lo)*100}%"></div>
+ <div class="iv" style="left:${pr.p0*100}%;width:${Math.max(.4,(pr.p1-pr.p0)*100)}%"></div>
+ <div class="pt" style="left:${pr.p*100}%"></div>
+ <span class="lab up" style="left:${pr.p*100}%">${pc(pr.p)}%</span>
+ <span class="lab dn" style="left:${a.rate*100}%;top:12px">avg ${pc(a.rate)}% (${pc(a.lo)}–${pc(a.hi)})</span>
+ ${[0,100].map(t=>`<span class="tick" style="left:${t}%;top:12px">${t}</span>`).join("")}</div>`}
+function confnote(lc){return lc.length?`<div class="conf"><b>Confidence: low.</b> ${lc.map(r=>LCR[r]).join("; ")}.</div>`:`<div class="conf ok">No low-confidence trigger fired.</div>`}
+const fv=(f,v)=>{const [,u]=FEAT[f]||[f,""];return u==="%"?pc(v)+"%":Number(v).toLocaleString()+(u&&u!=="%"?(u==="×"?"×":" "+u):"")};
+const fl=f=>esc((FEAT[f]||[f])[0]);
+function drivers(ds){const col=(d,t)=>`<div><b>${t}</b>${ds.filter(x=>x.direction===d).map(x=>`<div class="row" style="grid-template-columns:1fr auto"><span>${d==="up"?"▲":"▼"} ${fl(x.feature)}</span><span class="n">${fv(x.feature,x.value)}</span></div>`).join("")}</div>`;return `<div class="grid" style="grid-template-columns:1fr 1fr">${col("up","Raise the estimate")}${col("down","Lower the estimate")}</div>`}
+const OUT={survival:["s","Survived"],closure:["c","Closed"],lapse:["l","Lapsed"]};
+function looks(pr){const ls=pr.lookalikes,vt=pr.lookalike_vote;return `<p><b>Lookalike Vote: ${vt.survived} of ${vt.of} survived.</b> <span class="meta">Context for the estimate, not a second one.</span></p><div class="scroll"><table><thead><tr><th>#</th><th>Lookalike</th><th>Opened</th><th>Area</th><th class="n">Distance</th><th>Outcome</th></tr></thead><tbody>${ls.map(l=>`<tr><td>${l.rank}</td><td><span class="chip" title="${esc(l.matched.map(m=>`${(FEAT[m.feature]||[m.feature])[0]}: ${fv(m.feature,m.value)} vs ${fv(m.feature,m.query_value)}`).join("\n"))}">${esc(l.business_id)}</span></td><td>${esc(l.opening_month)}</td><td>${esc(l.community_area.name)}</td><td class="n">${(l.distance_m/1000).toFixed(1)} km</td><td><span class="dot ${OUT[l.outcome][0]}"></span>${OUT[l.outcome][1]}</td></tr>`).join("")}</tbody></table></div><p class="meta">Hover an ID for its 3 closest and 3 furthest features (theirs vs this site). Trading names come from <code>ui</code>.</p>`}
+const head=a=>`<p class="q">“${esc(a.question)}”</p><div class="meta">As of ${esc(a.as_of_date)}${a.mode==="backtest"?" · backtest mode":""} · ${a.tool_calls.length} tool calls · ${esc(a.versions.llm)}</div>`;
+const cavs=a=>a.caveats.length?`<ul class="cav">${a.caveats.map(c=>`<li>${CAV[c]}</li>`).join("")}</ul>`:"";
+const fol=n=>n.follow_ups.length?`<div class="foll">${n.follow_ups.map(f=>`<button>${esc(f)}</button>`).join("")}</div>`:"";
+function backtest(a){if(!a.backtest)return "";return `<div class="reveal" id="rv"><button class="btn pri" id="rvb">Reveal what happened</button><div id="rvt" hidden><h3>It ${OUT[a.backtest.actual][1].toLowerCase()}.</h3><p>The model put it at ${pc(a.prediction.p)}%, above the category average, so this one went against the odds.${a.prediction.seen_in_training?" "+CAV.seen_in_training:""}</p></div></div>`}
+const cname=pr=>esc(CAT[pr.category]);
+
+function predA(a){const pr=a.prediction,n=a.narrative;return head(a)+`<div class="hero"><span class="big">${pc(pr.p)}%</span><span class="side">chance of surviving the first licence term<br><b>${cname(pr)}</b> at ${addr(pr.site)}, ${esc(pr.site.community_area.name)}<br>openings like this: ${pc(pr.p0)}–${pc(pr.p1)}%</span></div>${numline(pr)}${confnote(pr.low_confidence)}<p class="prose">${esc(n.headline.text)} ${refs(n.headline.refs)}</p><h3>Checked evidence</h3><ul class="claims">${n.claims.map(c=>`<li><span class="topic">${esc(c.topic.replace("_"," "))}</span><span style="flex:1">${esc(c.text)}</span>${refs(c.refs)}</li>`).join("")}</ul><h3>What moves the estimate</h3>${drivers(pr.drivers)}<h3>Lookalikes</h3>${looks(pr)}${backtest(a)}${fol(n)}${cavs(a)}`}
+function predB(a){const pr=a.prediction,n=a.narrative;const all=[n.headline,...n.claims];return head(a)+`<h2 style="margin-top:14px">${cname(pr)} at ${addr(pr.site)}: ${pc(pr.p)}% <small style="font-weight:500;font-size:16px">(${pc(pr.p0)}–${pc(pr.p1)}), average ${pc(pr.category_average.rate)}%</small></h2>${confnote(pr.low_confidence)}<p class="prose">${all.map(c=>`${esc(c.text)}<sup>${refs(c.refs)}</sup>`).join(" ")}</p>${backtest(a)}${fol(n)}<h3>Receipts: tool results</h3><div class="ledger">${a.tool_calls.map(t=>`<div data-t="${t.id}"><b>${t.id}</b> ${esc(t.server)} · ${esc(t.tool)}(${esc(JSON.stringify(t.args))}) · ${t.ms} ms<br>${all.flatMap(c=>c.refs).filter(r=>r.tool_result===t.id).map(r=>"↳ "+esc(r.path)).join("<br>")}</div>`).join("")}</div><details style="margin-top:14px"><summary>Drivers and Lookalikes</summary>${drivers(pr.drivers)}${looks(pr)}</details>${cavs(a)}`}
+function predC(a){const pr=a.prediction,n=a.narrative;const tops=[["competition","Competition"],["busyness","Busyness"],["category_risk","Category risk"],["lookalikes","Lookalikes"],["exits","Exits"],["history","Past survival nearby"]];const M={competition:/same_cat/,busyness:/rideshare|cta|divvy/,exits:/exits/,history:/past_surv/};return head(a)+`<div class="hero"><span class="big" style="font-size:clamp(44px,7vw,64px)">${pc(pr.p)}%</span><span class="side">${cname(pr)}, ${addr(pr.site)}</span></div>${numline(pr)}${confnote(pr.low_confidence)}<div class="grid">${tops.map(([k,l])=>{const cs=n.claims.filter(c=>c.topic===k);const ds=pr.drivers.filter(d=>M[k]?.test(d.feature));return `<div class="cell ${cs.length?"":"miss"}"><b>${l}</b>${cs.length?cs.map(c=>`${esc(c.text)} ${refs(c.refs)}`).join("<br>"):"Not covered in this answer."}${ds.map(d=>`<div class="v">${d.direction==="up"?"▲ raises":"▼ lowers"} the estimate</div>`).join("")}${k==="lookalikes"?`<div class="v">${pr.lookalikes.map(l=>`<span class="dot ${OUT[l.outcome][0]}" title="${esc(l.business_id)}"></span>`).join("")} ${pr.lookalike_vote.survived}/${pr.lookalike_vote.of}</div>`:""}</div>`}).join("")}</div>${backtest(a)}${fol(n)}${cavs(a)}`}
+
+function comp(a){const n=a.narrative;const close=new Set(a.too_close_to_call.flat());return head(a)+`<h2 style="margin-top:14px">${esc(n.headline.text)} ${refs(n.headline.refs)}</h2><div class="sites">${a.ranking.map((ix,i)=>{const pr=a.sites[ix];return `<div class="site"><h3>${i+1}. ${addr(pr.site)} ${close.has(ix)?'<span class="chip">too close to call</span>':""}</h3>${numline(pr)}${pr.low_confidence.length?confnote(pr.low_confidence):""}<p class="meta">Lookalike Vote ${pr.lookalike_vote.survived}/${pr.lookalike_vote.of}</p></div>`}).join("")}</div>${fol(n)}${cavs(a)}`}
+function area(a){const n=a.narrative;return head(a)+`<h2 style="margin-top:14px">${esc(n.headline.text)} ${refs(n.headline.refs)}</h2><div class="fig" id="hex"><svg id="hexs" role="img" aria-label="Hex map of scored cells"></svg></div><p class="meta">Map drawn from the full grid in <code>scan_area</code>'s <code>ui</code> field, not from the answer. Pink: highlighted (p0 above ${pc(a.category_average.hi)}%, the top of the average's range, and no trigger). Shade: p. Dashed: a trigger fired. ${a.scored} scored, ${a.skipped} skipped (no walk-in licence in 5 years).</p><ul class="claims">${n.claims.map(c=>`<li><span style="flex:1">${esc(c.text)}</span>${refs(c.refs)}</li>`).join("")}</ul>${fol(n)}${cavs(a)}`}
+function history(a){const n=a.narrative;return head(a)+`<h2 style="margin-top:14px">${esc(n.headline.text)} ${refs(n.headline.refs)}</h2><div class="scroll" style="margin-top:12px"><table><thead><tr><th>Year</th><th class="n">Openings</th><th class="n">Exits</th><th class="n">Lapses</th></tr></thead><tbody>${a.by_year.map(y=>`<tr><td>${y.year}</td><td class="n">${y.openings}</td><td class="n">${y.exits}</td><td class="n">${y.lapses}</td></tr>`).join("")}</tbody></table></div><p class="meta">${a.active_on_as_of} hold a licence on ${esc(a.as_of_date)}. Recent exits worded "not renewed (as of this date)" come from <code>street_history</code>.</p><ul class="claims">${n.claims.map(c=>`<li><span style="flex:1">${esc(c.text)}</span>${refs(c.refs)}</li>`).join("")}</ul>${fol(n)}${cavs(a)}`}
+function refuse(a){return head(a)+`<h2 style="margin-top:14px">${MSG[a.reason]}</h2>${a.supported_categories?`<p>I can answer for:</p><div class="foll">${a.supported_categories.map(c=>`<button>${esc(CAT[c])}</button>`).join("")}</div><p class="meta">Sample list: the Supported Category rule isn't set yet.</p>`:""}`}
+function budget(a){return head(a)+`<h2 style="margin-top:14px">I couldn't finish this one.</h2><p class="prose">It needed more than ${a.cap} tool calls, the limit for one question, so I stopped without giving a probability. Try fewer sites, or one community area.</p><p class="meta">limit: ${a.limit} · used ${a.used} of ${a.cap}</p>`}
+
+function drawHex(a){const s=document.getElementById("hexs");if(!s)return;const W=s.clientWidth,H=s.clientHeight;const R=Math.min(W/(9*1.8+1),H/(7*1.6+1));const lo=.45,hiP=.70;s.innerHTML=grid.map(c=>{const x=R*1.2+c._c*R*1.75+(c._r%2)*R*.87,y=R*1.1+c._r*R*1.52;const pts=[...Array(6)].map((_,k)=>{const t=Math.PI/3*k+Math.PI/6;return (x+R*.95*Math.cos(t)).toFixed(1)+","+(y+R*.95*Math.sin(t)).toFixed(1)}).join(" ");const sh=(c.p-lo)/(hiP-lo);return `<polygon points="${pts}" fill="${c.highlighted?"#ff2e7e":`color-mix(in srgb,var(--ink) ${Math.round(10+sh*55)}%,transparent)`}" stroke="var(--bg)" stroke-width="2" ${c.low_confidence.length?'stroke-dasharray="4 3"':""}><title>${c.location}: ${pc(c.p)}% (${pc(c.p0)}–${pc(c.p1)})${c.low_confidence.length?" · "+c.low_confidence.join(", "):""}</title></polygon>${c.highlighted?`<text x="${x}" y="${y+5}" text-anchor="middle" font-size="13" fill="#fff" font-weight="600">${pc(c.p)}</text>`:""}`}).join("")}
+const hexRO=new ResizeObserver(()=>{const a=UC.find(u=>u[0]===cur)[2];if(a.kind==="area_search")drawHex(a)});
+
+const strip=a=>a;
+function llmPart(a){if(a.narrative)return JSON.stringify(a.narrative,null,2);if(a.kind==="refusal")return JSON.stringify({reason:a.reason},null,2)+"\n\n// The LLM only classifies; the message is a template.";return "// Nothing. The harness writes this answer when a budget is hit.";}
+function render(){const u=UC.find(x=>x[0]===cur)||UC[0];const a=u[2];const k=a.kind;
+ document.getElementById("tabs").innerHTML=UC.map(x=>`<a href="#${x[0]}-${v}" class="${x[0]===cur?"on":""}">${x[1]}${x[3]?` <small>${x[3]}</small>`:""}</a>`).join("");
+ const card=document.getElementById("card");
+ card.innerHTML=k==="prediction"?({a:predA,b:predB,c:predC})[v](a):k==="comparison"?comp(a):k==="area_search"?area(a):k==="history"?history(a):k==="refusal"?refuse(a):budget(a);
+ document.getElementById("swl").textContent=k==="prediction"?`${v.toUpperCase()} · ${VAR[v]}`:`${v.toUpperCase()} · ${VAR[v]} (prediction tabs only)`;
+ document.getElementById("code").textContent=pane==="json"?JSON.stringify(strip(a),null,2):pane==="py"?document.getElementById("pydantic").textContent:llmPart(a);
+ ["json","py","llm"].forEach(p=>document.getElementById("pt-"+p).classList.toggle("on",p===pane));
+ hexRO.disconnect();const hx=document.getElementById("hexs");if(hx)hexRO.observe(hx);
+ const rb=document.getElementById("rvb");if(rb)rb.onclick=()=>{rb.hidden=true;document.getElementById("rvt").hidden=false};
+ card.querySelectorAll(".ref").forEach(b=>{b.onmouseenter=()=>{card.querySelectorAll(`[data-t="${b.dataset.r}"]`).forEach(e=>e.classList.add("hot"))};b.onmouseleave=()=>card.querySelectorAll(".hot").forEach(e=>e.classList.remove("hot"));b.onclick=()=>{pane="json";render();const code=document.getElementById("code");const i=code.textContent.indexOf(`"id": "${b.dataset.r}"`);if(i>0)code.scrollTop=code.textContent.slice(0,i).split("\n").length*18.75-40}});
+}
+function fromHash(){const m=location.hash.slice(1).match(/^([a-z0-9]+)-([abc])$/);if(m&&UC.some(u=>u[0]===m[1])){cur=m[1];v=m[2]}render()}
+const go=d=>{const ks=Object.keys(VAR);v=ks[(ks.indexOf(v)+d+ks.length)%ks.length];location.hash=`${cur}-${v}`};
+document.getElementById("prev").onclick=()=>go(-1);document.getElementById("next").onclick=()=>go(1);
+addEventListener("keydown",e=>{if(e.target.closest("input,textarea,[contenteditable]"))return;if(e.key==="ArrowLeft")go(-1);if(e.key==="ArrowRight")go(1)});
+["json","py","llm"].forEach(p=>document.getElementById("pt-"+p).onclick=()=>{pane=p;render()});
+document.getElementById("props").innerHTML=PROPS.map(p=>`<li>${p}</li>`).join("");
+addEventListener("hashchange",fromHash);fromHash();
+}
+</script>
+</body>
+</html>
