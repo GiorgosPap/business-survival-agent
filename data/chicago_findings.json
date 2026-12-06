@@ -1,0 +1,272 @@
+{
+  "retrieved_at": "2026-12-02T19:38:34+00:00",
+  "license": "City of Chicago Data Portal terms of use",
+  "queries": [
+    {
+      "id": "food_distinct_accounts",
+      "description": "Distinct Retail Food Establishment accounts",
+      "source": "Chicago Business Licenses (City of Chicago Data Portal, dataset r5kz-chrr)",
+      "source_page": "https://data.cityofchicago.org/d/r5kz-chrr",
+      "api_query": "https://data.cityofchicago.org/resource/r5kz-chrr.json?$select=count(distinct+account_number)&$where=license_description%3D'Retail+Food+Establishment'",
+      "retrieved_at": "2026-12-02T19:38:34+00:00",
+      "result": [
+        {
+          "count_distinct_account_number": "35778"
+        }
+      ]
+    },
+    {
+      "id": "food_license_status",
+      "description": "Retail Food license records by status (AAI=issued, AAC=cancelled, REV=revoked, REA=revocation appealed)",
+      "source": "Chicago Business Licenses (City of Chicago Data Portal, dataset r5kz-chrr)",
+      "source_page": "https://data.cityofchicago.org/d/r5kz-chrr",
+      "api_query": "https://data.cityofchicago.org/resource/r5kz-chrr.json?$select=license_status,count(*)&$where=license_description%3D'Retail+Food+Establishment'&$group=license_status",
+      "retrieved_at": "2026-12-02T19:38:34+00:00",
+      "result": [
+        {
+          "license_status": "AAC",
+          "count": "10144"
+        },
+        {
+          "license_status": "AAI",
+          "count": "178089"
+        },
+        {
+          "license_status": "REA",
+          "count": "2"
+        },
+        {
+          "license_status": "REV",
+          "count": "550"
+        }
+      ]
+    },
+    {
+      "id": "food_date_range",
+      "description": "Retail Food license date range",
+      "source": "Chicago Business Licenses (City of Chicago Data Portal, dataset r5kz-chrr)",
+      "source_page": "https://data.cityofchicago.org/d/r5kz-chrr",
+      "api_query": "https://data.cityofchicago.org/resource/r5kz-chrr.json?$select=min(license_start_date),max(license_start_date),max(expiration_date)&$where=license_description%3D'Retail+Food+Establishment'",
+      "retrieved_at": "2026-12-02T19:38:34+00:00",
+      "result": [
+        {
+          "min_license_start_date": "1996-02-16T00:00:00.000",
+          "max_license_start_date": "2027-01-16T00:00:00.000",
+          "max_expiration_date": "2029-02-15T00:00:00.000"
+        }
+      ]
+    },
+    {
+      "id": "food_new_by_year",
+      "description": "New Retail Food licenses (application_type=ISSUE) per year since 2018",
+      "source": "Chicago Business Licenses (City of Chicago Data Portal, dataset r5kz-chrr)",
+      "source_page": "https://data.cityofchicago.org/d/r5kz-chrr",
+      "api_query": "https://data.cityofchicago.org/resource/r5kz-chrr.json?$select=date_extract_y(license_start_date)+as+y,count(*)&$where=license_description%3D'Retail+Food+Establishment'+AND+application_type%3D'ISSUE'+AND+license_start_date%3E'2018-01-01'&$group=y&$order=y",
+      "retrieved_at": "2026-12-02T19:38:34+00:00",
+      "result": [
+        {
+          "y": "2018",
+          "count": "1243"
+        },
+        {
+          "y": "2019",
+          "count": "1138"
+        },
+        {
+          "y": "2020",
+          "count": "833"
+        },
+        {
+          "y": "2021",
+          "count": "1032"
+        },
+        {
+          "y": "2022",
+          "count": "1083"
+        },
+        {
+          "y": "2023",
+          "count": "1142"
+        },
+        {
+          "y": "2024",
+          "count": "1068"
+        },
+        {
+          "y": "2025",
+          "count": "1054"
+        },
+        {
+          "y": "2026",
+          "count": "935"
+        }
+      ]
+    },
+    {
+      "id": "food_with_coords",
+      "description": "Retail Food license records with coordinates",
+      "source": "Chicago Business Licenses (City of Chicago Data Portal, dataset r5kz-chrr)",
+      "source_page": "https://data.cityofchicago.org/d/r5kz-chrr",
+      "api_query": "https://data.cityofchicago.org/resource/r5kz-chrr.json?$select=count(*)&$where=license_description%3D'Retail+Food+Establishment'+AND+latitude+IS+NOT+NULL",
+      "retrieved_at": "2026-12-02T19:38:34+00:00",
+      "result": [
+        {
+          "count": "187780"
+        }
+      ]
+    },
+    {
+      "id": "inspections_out_of_business",
+      "description": "Food inspections with result 'Out of Business'",
+      "source": "Chicago Food Inspections (City of Chicago Data Portal, dataset 4ijn-s7e5)",
+      "source_page": "https://data.cityofchicago.org/d/4ijn-s7e5",
+      "api_query": "https://data.cityofchicago.org/resource/4ijn-s7e5.json?$select=count(*)&$where=results%3D'Out+of+Business'",
+      "retrieved_at": "2026-12-02T19:38:34+00:00",
+      "result": [
+        {
+          "count": "26067"
+        }
+      ]
+    },
+    {
+      "id": "new_by_license_type_top15",
+      "description": "Distinct new accounts by license type since 2018 (top 15)",
+      "source": "Chicago Business Licenses (City of Chicago Data Portal, dataset r5kz-chrr)",
+      "source_page": "https://data.cityofchicago.org/d/r5kz-chrr",
+      "api_query": "https://data.cityofchicago.org/resource/r5kz-chrr.json?$select=license_description,count(distinct+account_number)+as+n&$where=application_type%3D'ISSUE'+AND+license_start_date%3E'2018-01-01'&$group=license_description&$order=n+DESC&$limit=15",
+      "retrieved_at": "2026-12-02T19:38:34+00:00",
+      "result": [
+        {
+          "license_description": "Limited Business License",
+          "n": "14494"
+        },
+        {
+          "license_description": "Regulated Business License",
+          "n": "9062"
+        },
+        {
+          "license_description": "Retail Food Establishment",
+          "n": "8268"
+        },
+        {
+          "license_description": "Peddler License",
+          "n": "3962"
+        },
+        {
+          "license_description": "Pharmaceutical Representative",
+          "n": "2322"
+        },
+        {
+          "license_description": "Consumption on Premises - Incidental Activity",
+          "n": "1688"
+        },
+        {
+          "license_description": "Shared Kitchen User (Long Term)",
+          "n": "1677"
+        },
+        {
+          "license_description": "Special Event Food",
+          "n": "1444"
+        },
+        {
+          "license_description": "Pop-Up Retail User",
+          "n": "1396"
+        },
+        {
+          "license_description": "Tobacco",
+          "n": "1278"
+        },
+        {
+          "license_description": "Motor Vehicle Services License",
+          "n": "777"
+        },
+        {
+          "license_description": "Children's Services Facility License",
+          "n": "621"
+        },
+        {
+          "license_description": "Special Event Liquor",
+          "n": "567"
+        },
+        {
+          "license_description": "Public Place of Amusement",
+          "n": "512"
+        },
+        {
+          "license_description": "Shared Housing Unit Operator",
+          "n": "476"
+        }
+      ]
+    },
+    {
+      "id": "limited_biz_activity_top15",
+      "description": "Limited Business License new issues by business activity since 2018 (top 15)",
+      "source": "Chicago Business Licenses (City of Chicago Data Portal, dataset r5kz-chrr)",
+      "source_page": "https://data.cityofchicago.org/d/r5kz-chrr",
+      "api_query": "https://data.cityofchicago.org/resource/r5kz-chrr.json?$select=business_activity,count(*)+as+n&$where=license_description%3D'Limited+Business+License'+AND+application_type%3D'ISSUE'+AND+license_start_date%3E'2018-01-01'&$group=business_activity&$order=n+DESC&$limit=15",
+      "retrieved_at": "2026-12-02T19:38:34+00:00",
+      "result": [
+        {
+          "business_activity": "Retail Sales of General Merchandise",
+          "n": "1961"
+        },
+        {
+          "business_activity": "Operation of an Administrative Commercial Office",
+          "n": "1464"
+        },
+        {
+          "business_activity": "Retail Sales of Clothing / Accessories / Shoes",
+          "n": "1195"
+        },
+        {
+          "business_activity": "Retail Sales of General Merchandise and Non-Perishable Food",
+          "n": "928"
+        },
+        {
+          "business_activity": "Hair Services",
+          "n": "889"
+        },
+        {
+          "business_activity": "Miscellaneous Commercial Services",
+          "n": "741"
+        },
+        {
+          "business_activity": "Retail Sales of Cell Phones and Accessories",
+          "n": "480"
+        },
+        {
+          "business_activity": "Nail Services",
+          "n": "457"
+        },
+        {
+          "business_activity": "Retail Sales of General Merchandise | Retail Sales of Clothing / Accessories / Shoes",
+          "n": "445"
+        },
+        {
+          "business_activity": "Hair Services | Retail Sales of General Merchandise",
+          "n": "281"
+        },
+        {
+          "business_activity": "Provide Advertising or Marketing Services",
+          "n": "279"
+        },
+        {
+          "business_activity": "Retail Sales of Jewelry and Jewelry Repair",
+          "n": "209"
+        },
+        {
+          "business_activity": "Provide Business and Management Consulting",
+          "n": "207"
+        },
+        {
+          "business_activity": "Provide Tax Preparation Services",
+          "n": "185"
+        },
+        {
+          "business_activity": "Sale of Furniture",
+          "n": "153"
+        }
+      ]
+    }
+  ]
+}

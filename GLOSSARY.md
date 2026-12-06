@@ -1,0 +1,85 @@
+# Business Survival Agent
+
+Predicts whether a walk-in business opening at a given Chicago location would survive its first licence term, judging mainly by the businesses around it, and explains the prediction with checked evidence.
+
+## Language
+
+### Businesses and outcomes
+
+**Business**:
+One account trading at one site, identified by the licence account and site number. A business holding several licences at the same site is still one **Business**.
+_Avoid_: Store, shop, venue, unit, licence
+
+**Opening**:
+The first licence ever issued to a **Business**; its opening date is the day that licence's term starts, not the day it was issued.
+_Avoid_: Launch, start, new venue
+
+**Prospective Opening**:
+A hypothetical **Opening** that a user asks about: a **Walk-in Category**, a location and an opening date.
+_Avoid_: Reference point, query, candidate site
+
+**Survival**:
+The first licence term of an **Opening** was renewed into an unbroken next term. Lateness in paying the renewal does not matter; only the continuity of the term does.
+_Avoid_: Success, renewal rate, staying open
+
+**Closure**:
+An **Opening** without **Survival**: its first licence was never renewed, was revoked, or was only taken up again after more than a year (a **Lapse**).
+_Avoid_: Failure, death, shutdown
+
+**Lapse**:
+A **Business** whose licence ended and was renewed only after a gap of more than a year. Counted as a **Closure** and flagged.
+_Avoid_: Late renewal, reopening
+
+**Relocation**:
+A **Business** that formally moves to a new address. Excluded from both **Survival** and **Closure**.
+_Avoid_: Move, change of location
+
+### Categories
+
+**Walk-in Category**:
+A group of business activities whose customers come to the premises, so the surroundings plausibly matter. Only these are predicted.
+_Avoid_: Business type, sector, vertical
+
+**Supported Category**:
+A **Walk-in Category** for which the app answers questions, because its own evaluation passed.
+_Avoid_: Enabled category
+
+### Places and neighbours
+
+**Neighbour**:
+Any **Business** with a valid licence near a location on a given date.
+_Avoid_: Competitor (a competitor is a **Neighbour** in the same **Walk-in Category**), nearby venue
+
+**Neighbourhood**:
+The **Neighbours** within fixed rings of 150, 400 and 800 metres around a location.
+_Avoid_: Area, zone, cluster, community area (an official city area, a different thing)
+
+**Footfall Proxy**:
+An area-level measure of how many people come to or pass through a location, built from rideshare drop-offs, train-station entries and bike-share arrivals. It describes the area, never a single **Business**.
+_Avoid_: Visits, traffic, foot traffic
+
+**Lookalike**:
+A past **Opening** similar to a **Prospective Opening**, whose outcome was already known on its **As-of Date**.
+_Avoid_: Precedent, similar case, example, analogue, comparable
+
+**As-of Date**:
+The day a question is judged from: only what had been recorded before that day counts. It is the opening date, or the latest data date when the opening is still in the future.
+_Avoid_: Cutoff, snapshot date, today
+
+### Prediction and proof
+
+**Survival Probability**:
+The chance of **Survival** that the model gives a **Prospective Opening**, together with its interval. The agent reports it and never changes it.
+_Avoid_: Score, success rate, confidence
+
+**Neighbour Lift**:
+How much better **Survival** is predicted with **Neighbourhood** information than without it, on top of the category and the **Footfall Proxy**. The headline result.
+_Avoid_: Neighbour effect, uplift
+
+**Pre-registered Forecast**:
+Predictions for real future **Openings**, frozen and published before their outcomes exist, then scored when they do.
+_Avoid_: Live forecast, future test
+
+**Business Survival Agent**:
+The single assistant that answers user questions about **Prospective Openings**, using the model's **Survival Probability**, **Neighbours**, **Footfall Proxy** and **Lookalikes** as evidence.
+_Avoid_: Site analyst, business predictor, surveyor
