@@ -1,0 +1,84 @@
+import json
+from datetime import date
+
+import pytest
+
+from fakes import CAFE_SITE, UI_MARKER, ScriptedChatModel, narrative, reply, score_openings_result, tool_call
+
+AS_OF = date(2025, 6, 30)
+SCORE_CAFE = {"openings": [{"location": CAFE_SITE, "category": "cafes"}]}
+NODES = {"bind_context", "tool_caller", "tools", "final_answer", "validate", "assemble"}
+
+
+def prediction_script(*final) -> ScriptedChatModel:
+    return ScriptedChatModel.of(tool_call("score_openings", SCORE_CAFE), reply(), *(final or (narrative(),)))
+
+
+def kind(span) -> str:
+    return span.attributes.get("langfuse.observation.type")
+
+
+def trace_metadata(spans) -> dict:
+    prefix = "langfuse.trace.metadata."
+    return {k.removeprefix(prefix): json.loads(v) for s in spans for k, v in s.attributes.items() if k.startswith(prefix)}
+
+
+async def test_a_run_is_one_trace_with_a_span_per_node_llm_call_and_tool_call(make_harness, models_mcp, langfuse):
+    models_mcp.reply("score_openings", score_openings_result())
+
+    result = await make_harness(prediction_script(), langfuse=langfuse.client).run(
+        "Would a café survive here?", as_of=AS_OF
+    )
+
+    spans = langfuse.spans()
+    assert {f"{s.context.trace_id:032x}" for s in spans} == {result.trace_id}
+    assert NODES <= {s.name for s in spans}
+    assert len([s for s in spans if kind(s) == "generation"]) == 3
+    assert [s.name for s in spans if kind(s) == "tool"] == ["score_openings"]
+
+
+async def test_a_tool_span_logs_the_decoded_lat_lng_of_h3_ids_and_the_ui_part(make_harness, models_mcp, langfuse):
+    models_mcp.reply("score_openings", score_openings_result())
+
+    await make_harness(prediction_script(), langfuse=langfuse.client).run("Would a café survive here?", as_of=AS_OF)
+
+    [tool] = [s for s in langfuse.spans() if kind(s) == "tool"]
+    latlng = json.loads(tool.attributes["langfuse.observation.metadata.h3_latlng"])
+    assert latlng[CAFE_SITE] == pytest.approx([41.8729, -87.6487], abs=1e-4)
+    assert UI_MARKER in tool.attributes["langfuse.observation.metadata.ui"]
+    assert UI_MARKER not in tool.attributes["langfuse.observation.output"]
+
+
+async def test_the_trace_metadata_says_what_produced_the_run_and_how_it_ended(make_harness, models_mcp, langfuse):
+    models_mcp.reply("score_openings", score_openings_result())
+
+    result = await make_harness(prediction_script(), langfuse=langfuse.client).run(
+        "Would a café survive here?", as_of=AS_OF
+    )
+
+    meta = trace_metadata(langfuse.spans())
+    assert (meta["run_id"], meta["thread_id"], meta["as_of"]) == (result.run_id, result.thread_id, "2025-06-30")
+    assert meta["prompt_hashes"] == result.prompt_hashes
+    assert meta["models"] == {"tool_caller": "ollama:qwen3.5:9b", "final_answer": "ollama:qwen3.5:9b"}
+    assert meta["usage"]["tool_calls"] == 1
+    assert meta["usage"]["tokens"] == 45
+    assert meta["outcome"] == "prediction"
+
+
+async def test_a_couldnt_finish_run_names_its_failure_reason_as_the_outcome(make_harness, models_mcp, langfuse):
+    models_mcp.reply("score_openings", score_openings_result())
+
+    await make_harness(prediction_script(narrative(headline=" ")), langfuse=langfuse.client).run(
+        "Would a café survive here?", as_of=AS_OF
+    )
+
+    assert trace_metadata(langfuse.spans())["outcome"] == "invalid_answer"
+
+
+async def test_with_tracing_off_a_run_still_answers_with_no_trace_id(make_harness, models_mcp):
+    models_mcp.reply("score_openings", score_openings_result())
+
+    result = await make_harness(prediction_script()).run("Would a café survive here?", as_of=AS_OF)
+
+    assert result.answer is not None
+    assert result.trace_id is None

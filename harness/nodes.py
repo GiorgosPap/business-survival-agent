@@ -34,10 +34,12 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
         server = ctx.routing[call["name"]]
         ctx.events.emit(ToolCall, id=result_id, server=server, tool=call["name"], args=call["args"])
         started = time.monotonic()
-        ok, payload = await ctx.servers.call(server, call["name"], call["args"], ctx.query)
+        with ctx.trace.tool(call["name"], call["args"]) as span:
+            ok, payload = await ctx.servers.call(server, call["name"], call["args"], ctx.query)
+            llm_part = {k: v for k, v in payload.items() if k != "ui"}
+            span.done(args=call["args"], ok=ok, llm_part=llm_part, ui=payload.get("ui"))
         ms = int((time.monotonic() - started) * 1000)
         if ok:
-            llm_part = {k: v for k, v in payload.items() if k != "ui"}
             results[result_id] = {"tool": call["name"], "result": llm_part}
             content = {"tool_result": result_id, "result": llm_part}
             ctx.events.emit(ToolResult, id=result_id, ms=ms, ok=ToolOk(result=llm_part, ui=payload.get("ui")))

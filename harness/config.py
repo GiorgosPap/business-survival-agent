@@ -11,6 +11,9 @@ from types import MappingProxyType
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
+from langfuse import Langfuse
+
+from harness.tracing import default_langfuse
 
 ROLES = ("tool_caller", "final_answer")
 
@@ -72,3 +75,4 @@ class Config:
     models: Mapping[str, RoleModel] = field(default_factory=role_models)
     model_factory: Callable[[RoleModel], BaseChatModel] = field(default=init_role_model)
     data_date_server: str = DATA_DATE_SERVER
+    langfuse: Callable[[], Langfuse | None] = default_langfuse

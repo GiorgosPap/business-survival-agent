@@ -41,6 +41,7 @@ class RunResult(BaseModel):
     ledger: list[LedgerEntry]
     prompt_hashes: dict[str, str]
     models: dict[str, str]
+    trace_id: str | None = None
 
     @model_validator(mode="after")
     def _exactly_one_outcome(self) -> Self:

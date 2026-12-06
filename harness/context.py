@@ -8,6 +8,7 @@ from langgraph.graph.message import add_messages
 from contracts import QueryContext
 from harness.events import EventStream
 from harness.mcp import McpServers
+from harness.tracing import RunTrace
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,7 @@ class RunCtx:
     routing: dict[str, str]
     models: dict[str, BaseChatModel]
     events: EventStream
+    trace: RunTrace
 
 
 class State(TypedDict, total=False):
