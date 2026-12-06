@@ -54,9 +54,13 @@ _Avoid_: Competitor (a competitor is a **Neighbour** in the same **Walk-in Categ
 The **Neighbours** within fixed rings of 150, 400 and 800 metres around a location.
 _Avoid_: Area, zone, cluster, community area (an official city area, a different thing)
 
-**Footfall Proxy**:
-An area-level measure of how many people come to or pass through a location, built from rideshare drop-offs, train-station entries and bike-share arrivals. It describes the area, never a single **Business**.
-_Avoid_: Visits, traffic, foot traffic
+**Busyness**:
+How many people arrive at or pass through the area around a location, estimated from rideshare drop-offs, train-station entries and bike-share arrivals. It describes the area, never a single **Business**'s visitors.
+_Avoid_: Footfall Proxy (former name), footfall, visits, traffic, foot traffic
+
+**Tract**:
+A US census tract: a small official area of a few city blocks, drawn by the Census Bureau to hold about 4,000 residents and redrawn each decennial census. Rideshare trips are published only at this grain, so a location's rideshare **Busyness** is that of the tract it stands in.
+_Avoid_: Block, block group, zone, community area (a larger official city area)
 
 **Lookalike**:
 A past **Opening** similar to a **Prospective Opening**, whose outcome was already known on its **As-of Date**.
@@ -81,7 +85,7 @@ The flag on an answer whose **Survival Probability** says little beyond the **Ca
 _Avoid_: Uncertain, unreliable, low score
 
 **Neighbour Lift**:
-How much better **Survival** is predicted with **Neighbourhood** information than without it, on top of the category and the **Footfall Proxy**. The headline result.
+How much better **Survival** is predicted with **Neighbourhood** information than without it, on top of the category and the **Busyness**. The headline result.
 _Avoid_: Neighbour effect, uplift
 
 **Pre-registered Forecast**:
@@ -89,5 +93,5 @@ Predictions for real future **Openings**, frozen and published before their outc
 _Avoid_: Live forecast, future test
 
 **Business Survival Agent**:
-The single assistant that answers user questions about **Prospective Openings**, using the model's **Survival Probability**, **Neighbours**, **Footfall Proxy** and **Lookalikes** as evidence.
+The single assistant that answers user questions about **Prospective Openings**, using the model's **Survival Probability**, **Neighbours**, **Busyness** and **Lookalikes** as evidence.
 _Avoid_: Site analyst, business predictor, surveyor

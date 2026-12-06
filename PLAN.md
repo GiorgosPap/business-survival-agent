@@ -4,11 +4,11 @@
 
 ## 1. Pitch
 
-**"If I open this kind of business here, will it survive?"** For a **Prospective Opening** (a walk-in category, a Chicago location and an opening date), a LightGBM model gives the **Survival Probability**. The **Business Survival Agent** explains it with checked evidence from the **Neighbourhood**, the **Footfall Proxy** and **Lookalikes**, compares sites, and finds the better spots in an area.
+**"If I open this kind of business here, will it survive?"** For a **Prospective Opening** (a walk-in category, a Chicago location and an opening date), a LightGBM model gives the **Survival Probability**. The **Business Survival Agent** explains it with checked evidence from the **Neighbourhood**, the **Busyness** and **Lookalikes**, compares sites, and finds the better spots in an area.
 
 **Background (context only, it does not shape the design):** in 2020 I showed that a new venue's neighbours predict its footfall. The SmartGrid algorithm used Foursquare check-ins in Patras and Oulu (Papadimitriou, Komninos & Garofalakis, [JAISE 2020](https://journals.sagepub.com/doi/full/10.3233/AIS-200561); [accepted manuscript](https://komninos.info/sites/default/files/ais-prepress_ais--1--1-ais200561_ais--1-ais200561.pdf); earlier [IE 2019 paper](https://ieeexplore.ieee.org/document/9117735)). Its 86% means: for 86% of the new venues it could run on, the venue's 60-day average check-ins fell within the 95% interval of its neighbour cluster. Quote it that way, never as "86% accuracy". This project asks the same kind of question at city scale with a hard outcome: licence **Survival**.
 
-**Honest framing:** the headline is the **Neighbour Lift** with its confidence interval. "Neighbours add little beyond category and footfall" is a publishable result. The data spike (§14) already suggests the signal may be weak.
+**Honest framing:** the headline is the **Neighbour Lift** with its confidence interval. "Neighbours add little beyond category and busyness" is a publishable result. The data spike (§14) already suggests the signal may be weak.
 
 ## 2. Scope
 
@@ -31,14 +31,14 @@
 | Source | Use |
 |---|---|
 | Chicago Business Licenses `r5kz-chrr` | Labels, **Openings**, **Neighbours** (issue/renew dates, activity, lat/lon) |
-| Rideshare (TNP) trips `m6dm-c72p` (2018–22), `n26f-ihde` (2023–24), `6dvr-xwnh` (2025–) | **Footfall Proxy**: drop-offs and pick-ups per tract |
-| CTA 'L' station entries, daily `5neh-572f` | **Footfall Proxy** |
-| Divvy trips (portal `fg6s-gzvg` to 2019, then Divvy's public monthly files from 2020) | **Footfall Proxy**: station-ended arrivals near a site (dockless e-bike ends are too coarse) |
+| Rideshare (TNP) trips `m6dm-c72p` (2018–22), `n26f-ihde` (2023–24), `6dvr-xwnh` (2025–) | **Busyness**: drop-offs and pick-ups per tract |
+| CTA 'L' station entries, daily `5neh-572f` | **Busyness** |
+| Divvy trips (portal `fg6s-gzvg` to 2019, then Divvy's public monthly files from 2020) | **Busyness**: station-ended arrivals near a site (dockless e-bike ends are too coarse) |
 | Crime, 311, vacant buildings, building permits | Area controls |
 | US Census ACS 5-yr (tract) | Area controls: income, population |
 | Foursquare OS Places, OpenStreetMap | POIs for `places-mcp` (features only) |
 
-Footfall is normalised against the city-wide trend, because COVID cut rideshare by about 70%. Rideshare tracts that Chicago masks are treated as missing, not zero, and fall back to the community-area figure (up to a third of drop-off tracts are blank, more in quiet areas). Sources are bulk-exported to parquet; the Socrata API is too slow for aggregation.
+Busyness is normalised against the city-wide trend, because COVID cut rideshare by about 70%. Rideshare tracts that Chicago masks are treated as missing, not zero, and fall back to the community-area figure (up to a third of drop-off tracts are blank, more in quiet areas). Sources are bulk-exported to parquet; the Socrata API is too slow for aggregation.
 
 ### 3.2 Walk-in categories
 
@@ -75,19 +75,19 @@ One pooled model is trained on all of them. Results are reported per category on
   - **Recorded** means `date_issued` for issues and renewals, and `license_status_change_date` for cancellations and revocations, never the term dates (renewals are often backdated).
   - **Past outcomes:** an **Opening** can be a **Lookalike**, or count towards the past-survival feature, only 12 months after its first licence ends, whatever its outcome. Its outcome is then read from records made before the **As-of Date**.
   - **Area features** (density, competition, churn, **Neighbour** age) use the licence state visible on the **As-of Date**, not final outcomes.
-  - **Other sources** are dated by publication: ACS by its real release date; footfall, crime and 311 by period end plus a per-source delay in config.
+  - **Other sources** are dated by publication: ACS by its real release date; busyness, crime and 311 by period end plus a per-source delay in config.
   - **One gate:** a licence table with `recorded_on`, `*_as_of(date, …)` SQL functions, and one feature function shared by training and serving. Tools never read raw tables.
   - **The harness binds the As-of Date** once per question and injects it into every tool call; the LLM never sees or sets it.
   - **Backtest mode** (use case 11) is the same path with the As-of Date set to the past opening; the real outcome is shown afterwards, flagged when the model trained or was tuned on that opening.
 - **Disclosed limitations** (About page): the as-of view is rebuilt from today's portal data, so later city corrections (addresses, coordinates, activities, statuses) leak forward; training outcomes for 2020–21 openings resolve during 2022–24, overlapping the 2023 test period (B2 and B2+N share this, so the **Neighbour Lift** comparison stays fair).
-- **The model and evals see no names:** H3 cell, category, opening month and features only.
+- **The model and evals see no names:** H3 cell, category, opening month and features only. The H3 cell stands in for the address; neither it nor the coordinates are model features, so location identity cannot soak up the **Neighbour Lift**.
 - **The agent sees IDs and structured fields only:** business names and free text (e.g. inspection comments) never enter its prompt. The UI resolves IDs to names for display.
 - **Memorisation probe:** on a sample, ask the LLM directly about named businesses; report how often it "knows" the outcome.
 - **Pre-registered Forecast:** freeze model, prompts and code (hash committed), then predict each 2027 opening monthly with timestamped, hashed commits; score from 2029.
 
 ## 4. Hypotheses, models and metrics
 
-- **H1 (headline):** the **Neighbour Lift** (category + controls → category + controls + neighbours), with a 95% bootstrap CI on the 2023 test set. Also reported without the footfall controls, to show whether neighbours were standing in for footfall.
+- **H1 (headline):** the **Neighbour Lift** (category + controls → category + controls + neighbours), with a 95% bootstrap CI on the 2023 test set. Also reported without the busyness controls, to show whether neighbours were standing in for busyness.
 
 | # | Model | Purpose |
 |---|---|---|
@@ -103,7 +103,7 @@ One pooled model is trained on all of them. Results are reported per category on
   1. **near the Category Average:** `[p0, p1]` overlaps the average's 95% range;
   2. **weak category model:** the lower bound of the 95% bootstrap CI of the category's within-category AUC on 2023 is < 0.55;
   3. **little 2022 evidence:** `p1 − p0` > 10 points, or fewer than 30 2022 **Openings** scored within ±0.05.
-- **Neighbour features** at 150/400/800 m, as of the opening date: density of all **Neighbours**, same-category competition, complementary categories, local churn (recent closures and lapses), **Survival** of past nearby openings, age of **Neighbours**, and a same-building flag (malls).
+- **Neighbour features** at 150/400/800 m from the exact point (the cell centre in area search), as of the opening date: density of all **Neighbours**, same-category competition, complementary categories, local churn (recent closures and lapses), **Survival** of past nearby openings, age of **Neighbours**, and a same-building flag (malls).
 - **Prediction metrics:** ROC-AUC, PR-AUC, Brier, ECE + reliability plot, per-category breakdown, 95% bootstrap CIs.
 - **Agent metrics:**
   - **number check:** every number the agent states must match a SQL ground truth (hard gate);
@@ -167,14 +167,14 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 
 ### 5.4 Lookalike RAG
 
-- **Index:** past **Openings** with category, **Neighbourhood** features, **Footfall Proxy** and outcome.
+- **Index:** past **Openings** with category, **Neighbourhood** features, **Busyness** and outcome.
 - **Search:** hybrid structured + embedding search in pgvector, with a time filter (outcome known by the opening date asked about).
 - **Answer:** the 5 most similar **Lookalikes** and how they ended, cited by ID.
 - **Free text:** none in v1.
 
 ## 6. LLM-as-judge
 
-- **Scores** (1–5 + reason): groundedness (claims backed by tool results), coverage (competition, footfall, category risk, lookalikes), consistency (wording matches the probability and interval).
+- **Scores** (1–5 + reason): groundedness (claims backed by tool results), coverage (competition, busyness, category risk, lookalikes), consistency (wording matches the probability and interval).
 - **Design:** different model family from the agent; rubric prompts; structured output.
 - **Calibration:** I hand-label about 150 runs in a notebook/CLI. Report Cohen's κ and Spearman against my labels.
 - **Rule:** the judge is advisory. The headline is always the real outcome (AUC/Brier), and the number checker is the hard gate.
@@ -208,9 +208,9 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 
 | Page | What it shows |
 |---|---|
-| **Ask** | Map (MapLibre + deck.gl, free tiles) with 150/400/800 m rings, layers (same category, recent closures, footfall, CTA/Divvy); **Prospective Opening** form; answer card (probability, interval, category average, confidence note); checked evidence; **Lookalikes**; SHAP drivers; follow-ups; area search; backtest mode; business names shown as chips from the DB |
+| **Ask** | Map (MapLibre + deck.gl, free tiles) with 150/400/800 m rings, layers (same category, recent closures, busyness, CTA/Divvy); **Prospective Opening** form; answer card (probability, interval, category average, confidence note); checked evidence; **Lookalikes**; SHAP drivers; follow-ups; area search; backtest mode; business names shown as chips from the DB |
 | **Compare** | 2–4 sites side by side, agent summary, optional human approval |
-| **Evals** | **Neighbour Lift** + CI, lift on top of footfall, number-check accuracy, judge κ, leaderboard, lift per category, reliability diagram, **Pre-registered Forecast** log |
+| **Evals** | **Neighbour Lift** + CI, lift on top of busyness, number-check accuracy, judge κ, leaderboard, lift per category, reliability diagram, **Pre-registered Forecast** log |
 | **About** | Label definition, leakage controls and their disclosed limitations (§3.4), data sources, the 2020 background |
 
 Traces: deep-links to Langfuse. Lo-fi mockups and architecture: [canvas](https://claude.ai/artifact/KkFUhF5DbKYDTZ3oiGVn3B).
@@ -254,7 +254,7 @@ business-survival-agent/
 | M | Deliverable | Exit criteria | ~Weeks |
 |---|---|---|---|
 | M0 | Data spike | Label rules hand-checked on 100 businesses; COVID extensions understood; category YAML; counts per category | 1 |
-| M1 | Features + baselines | Point-in-time features incl. footfall; B0–B3, B2+N; **H1 answered** with CI | 2 |
+| M1 | Features + baselines | Point-in-time features incl. busyness; B0–B3, B2+N; **H1 answered** with CI | 2 |
 | M2 | Harness + MCP | 3 MCP servers, harness with budgets, repair, number checker, tracing; one end-to-end run on Ollama | 2 |
 | M3 | Agent + lookalikes | Use cases 1–12 pass; structured output valid ≥ 99%; lookalike retrieval evaluated | 2 |
 | M4 | Judge + evals | Judge κ reported; full test run; sensitivity runs | 2 |
