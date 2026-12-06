@@ -73,10 +73,13 @@ async def test_a_second_invalid_argument_for_the_same_tool_ends_the_run_as_model
         tool_call("score_openings", SCORE_CAFE, "c1"), tool_call("score_openings", SCORE_CAFE, "c2")
     )
 
-    result = await make_harness(model).run(QUESTION, as_of=AS_OF)
+    events = []
+
+    result = await make_harness(model).run(QUESTION, as_of=AS_OF, on_event=events.append)
 
     assert result.answer is None
     assert result.failure.reason == "model_error"
+    assert (events[-1].type, events[-1].reason) == ("run_failed", "model_error")
     assert any("score_openings" in d for d in result.failure.detail)
     assert [e.error_code for e in result.ledger] == ["INVALID_ARGUMENT", "INVALID_ARGUMENT"]
     assert len(model.calls) == 2

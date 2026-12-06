@@ -23,11 +23,13 @@ TOOL_SCHEMAS = [
 
 
 async def tool_caller(state: State, runtime: Runtime[RunCtx]) -> State:
+    runtime.context.events.phase("planning")
     model = runtime.context.models["tool_caller"].bind_tools(TOOL_SCHEMAS)
     return {"messages": [await model.ainvoke(state["messages"])]}
 
 
 async def final_answer(state: State, runtime: Runtime[RunCtx]) -> State:
+    runtime.context.events.phase("writing")
     model = runtime.context.models["final_answer"].with_structured_output(Narrative, method="json_schema")
     try:
         narrative = await model.ainvoke([*state["messages"], HumanMessage(prompts.FINAL_ANSWER)])

@@ -8,6 +8,7 @@ from langgraph.runtime import Runtime
 
 from agent import prompts
 from agent.narrative import Narrative
+from contracts import ToolCall, ToolError, ToolOk, ToolResult
 from harness import guards
 from harness.context import RunCtx, State
 
@@ -36,12 +37,12 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
     replies = []
     for call in state["messages"][-1].tool_calls:
         result_id = f"tr_{len(ledger) + 1:02d}"
-        server = ctx.routing.get(call["name"], HARNESS)
-        started = time.monotonic()
         rejected = guards.check_call(call["name"], call["args"], seen)
+        server = HARNESS if rejected else ctx.routing[call["name"]]
+        ctx.events.emit(ToolCall, id=result_id, server=server, tool=call["name"], args=call["args"])
+        started = time.monotonic()
         if rejected:
             ok, payload = False, rejected.model_dump(exclude_none=True)
-            server = HARNESS
         else:
             ok, payload = await ctx.servers.call(server, call["name"], call["args"], ctx.query)
         ms = int((time.monotonic() - started) * 1000)
@@ -50,8 +51,10 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
             seen |= guards.h3_ids(llm_part)
             results[result_id] = {"tool": call["name"], "result": llm_part}
             content = {"tool_result": result_id, "result": llm_part}
+            ctx.events.emit(ToolResult, id=result_id, ms=ms, ok=ToolOk(result=llm_part, ui=payload.get("ui")))
         else:
             content = {"tool_result": result_id, "error": payload}
+            ctx.events.emit(ToolResult, id=result_id, ms=ms, error=ToolError.model_validate(payload))
         ledger.append(
             {
                 "id": result_id,
@@ -75,6 +78,7 @@ def _invalid_count(ledger: list[dict], tool: str) -> int:
 
 
 async def validate(state: State, runtime: Runtime[RunCtx]) -> State:
+    runtime.context.events.phase("checking")
     if state.get("narrative_error"):
         return _invalid([f"narrative does not parse: {state['narrative_error']}"])
     narrative = Narrative.model_validate(state["narrative"])

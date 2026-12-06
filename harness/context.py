@@ -6,6 +6,7 @@ from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 
 from contracts import QueryContext
+from harness.events import EventStream
 from harness.mcp import McpServers
 
 
@@ -17,6 +18,7 @@ class RunCtx:
     servers: McpServers
     routing: dict[str, str]
     models: dict[str, BaseChatModel]
+    events: EventStream
 
 
 class State(TypedDict, total=False):
