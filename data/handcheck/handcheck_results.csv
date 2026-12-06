@@ -1,0 +1,101 @@
+case,human,note,rule_label,bucket,stratum,year,h,lit
+C001,Survival,COVID: renewal starts at account cycle before stored expiry,Closure?,renewed_before_stored_expiry,renewed before stored expiry,2020,Survival,Closure
+C002,Lapse,re-ISSUE at same site after 26-month gap,Closure (Lapse),lapse,lapse,2019,Closure,Closure
+C003,Closure,,Closure,never_renewed,never renewed,2022,Closure,Closure
+C004,Survival,,Survival,unbroken,unbroken renewal,2023,Survival,Survival
+C005,Survival,,Survival,late,late renewal,2020,Survival,Survival
+C006,Exclude,C_LOC to new site 6 weeks after opening,Excluded,relocation,relocation,2021,Excluded,Excluded
+C007,Survival,,Survival,unbroken,unbroken renewal,2019,Survival,Survival
+C008,Closure,cancelled mid-term,Closure,never_renewed,never renewed,2021,Closure,Closure
+C009,Survival,,Survival,unbroken,unbroken renewal,2018,Survival,Survival
+C010,Closure,revoked,Closure,revoked,revoked,2021,Closure,Closure
+C011,Survival,,Excluded,relocation,relocation,2019,Survival,Excluded
+C012,Exclude,not an Opening: site trading since 2015 via C_EXPA rows,Closure?,renewed_before_stored_expiry,renewed before stored expiry,2020,Excluded,Closure
+C013,Survival,,Survival,late,late renewal,2023,Survival,Survival
+C014,Exclude,cancelled then C_LOC,Excluded,relocation,relocation,2018,Excluded,Excluded
+C015,Survival,moved after first term,Survival,unbroken,unbroken renewal,2020,Survival,Survival
+C016,Survival,COVID: renewal from original expiry,Closure?,renewed_before_stored_expiry,renewed before stored expiry,2019,Survival,Closure
+C017,Survival,5-month first term (account cycle),Survival,unbroken,short first term (<300 days),2022,Survival,Survival
+C018,Closure,,Closure,never_renewed,never renewed,2022,Closure,Closure
+C019,Closure,revoked after expiry,Closure,revoked,revoked,2019,Closure,Closure
+C020,Exclude,cancelled then C_LOC,Excluded,relocation,relocation,2018,Excluded,Excluded
+C021,Survival,,Survival,late,late renewal,2021,Survival,Survival
+C022,Closure,1-year tobacco licence renewal is account alignment; main licence revoked,Closure?,renewed_before_stored_expiry,"multi-licence, mixed outcomes",2020,Closure,Closure
+C023,Exclude,cancelled then C_LOC,Excluded,relocation,relocation,2023,Excluded,Excluded
+C024,Survival,,Survival,unbroken,unbroken renewal,2023,Survival,Survival
+C025,Survival,,Survival,unbroken,"multi-licence, mixed outcomes",2023,Survival,Survival
+C026,Survival,,Survival,unbroken,unbroken renewal,2023,Survival,Survival
+C027,Survival,renewal paid 30 months late,Survival,late,late renewal,2022,Survival,Survival
+C028,Survival,ISSUE expiry before start (data error),Closure (Lapse),lapse,lapse,2023,Survival,Closure
+C029,Closure,cancelled,Closure,never_renewed,never renewed,2018,Closure,Closure
+C030,Survival,,Survival,unbroken,unbroken renewal,2022,Survival,Survival
+C031,Closure,,Closure,never_renewed,never renewed,2021,Closure,Closure
+C032,Survival,renewal paid 17 months late,Survival,late,late renewal,2019,Survival,Survival
+C033,Survival,issued date before start (data error),Closure (Lapse),lapse,lapse,2020,Survival,Closure
+C034,Survival,,Survival,late,late renewal,2023,Survival,Survival
+C035,Lapse,re-ISSUE after 20-month gap,Closure (Lapse),lapse,lapse,2020,Closure,Closure
+C036,Survival,COVID,Closure?,renewed_before_stored_expiry,renewed before stored expiry,2020,Survival,Closure
+C037,Survival,COVID,Closure?,renewed_before_stored_expiry,renewed before stored expiry,2019,Survival,Closure
+C038,Closure,revoked,Closure,revoked,revoked,2020,Closure,Closure
+C039,Survival,ISSUE expiry before start; RENEW covers it,Closure (Lapse),lapse,lapse,2019,Survival,Closure
+C040,Closure,,Closure,never_renewed,never renewed,2020,Closure,Closure
+C041,Closure,,Closure,never_renewed,never renewed,2018,Closure,Closure
+C042,Survival,,Survival,unbroken,unbroken renewal,2019,Survival,Survival
+C043,Closure,,Closure,never_renewed,never renewed,2023,Closure,Closure
+C044,Survival,,Survival,late,late renewal,2018,Survival,Survival
+C045,Survival,,Closure?,renewed_before_stored_expiry,renewed before stored expiry,2018,Survival,Closure
+C046,Survival,,Survival,unbroken,short first term (<300 days),2021,Survival,Survival
+C047,Closure,,Closure,never_renewed,never renewed,2020,Closure,Closure
+C048,Survival,,Survival,unbroken,unbroken renewal,2021,Survival,Survival
+C049,Survival,ISSUE expiry before start; RENEW covers it,Closure (Lapse),lapse,lapse,2021,Survival,Closure
+C050,Survival,,Survival,unbroken,unbroken renewal,2018,Survival,Survival
+C051,Survival,ISSUE expiry before start; RENEW covers it,Closure (Lapse),lapse,lapse,2022,Survival,Closure
+C052,Lapse,re-ISSUE after 18-month gap,Closure (Lapse),lapse,lapse,2018,Closure,Closure
+C053,Exclude,cancelled then C_LOC,Excluded,relocation,relocation,2022,Excluded,Excluded
+C054,Survival,,Survival,unbroken,unbroken renewal,2019,Survival,Survival
+C055,Survival,,Survival,unbroken,"multi-licence, mixed outcomes",2019,Survival,Survival
+C056,Survival,,Survival,unbroken,unbroken renewal,2022,Survival,Survival
+C057,Closure,cancelled,Closure,never_renewed,never renewed,2021,Closure,Closure
+C058,Survival,,Survival,unbroken,unbroken renewal,2019,Survival,Survival
+C059,Closure,1-year tobacco renewal is account alignment; all cancelled within first term,Survival,late,"multi-licence, mixed outcomes",2021,Closure,Survival
+C060,Survival,COVID,Closure?,renewed_before_stored_expiry,renewed before stored expiry,2018,Survival,Closure
+C061,Survival,,Survival,unbroken,unbroken renewal,2022,Survival,Survival
+C062,Survival,,Excluded,relocation,short first term (<300 days),2020,Survival,Excluded
+C063,Survival,COVID,Closure?,renewed_before_stored_expiry,renewed before stored expiry,2020,Survival,Closure
+C064,Survival,,Survival,late,"multi-licence, mixed outcomes",2022,Survival,Survival
+C065,Survival,COVID,Closure?,renewed_before_stored_expiry,renewed before stored expiry,2018,Survival,Closure
+C066,Survival,,Survival,unbroken,unbroken renewal,2021,Survival,Survival
+C067,Survival,ISSUE expiry before start; RENEW covers it,Closure (Lapse),lapse,lapse,2021,Survival,Closure
+C068,Closure,,Closure,never_renewed,never renewed,2020,Closure,Closure
+C069,Survival,,Survival,late,late renewal,2020,Survival,Survival
+C070,Unsure,renewal paid 34 months late for an already-ended term; nothing after,Survival,late,late renewal,2018,,Survival
+C071,Closure,,Closure,never_renewed,never renewed,2023,Closure,Closure
+C072,Closure,revoked,Closure,revoked,revoked,2023,Closure,Closure
+C073,Survival,,Survival,late,late renewal,2021,Survival,Survival
+C074,Closure,cancelled,Closure,never_renewed,never renewed,2019,Closure,Closure
+C075,Closure,,Closure,never_renewed,never renewed,2019,Closure,Closure
+C076,Survival,,Survival,unbroken,unbroken renewal,2020,Survival,Survival
+C077,Survival,,Survival,late,late renewal,2019,Survival,Survival
+C078,Closure,revoked,Closure,revoked,revoked,2018,Closure,Closure
+C079,Survival,,Survival,unbroken,"multi-licence, mixed outcomes",2018,Survival,Survival
+C080,Survival,,Survival,late,late renewal,2020,Survival,Survival
+C081,Closure,cancelled,Closure,never_renewed,never renewed,2019,Closure,Closure
+C082,Closure,short-term licence renewal is account alignment; all cancelled 9 months in,Survival,unbroken,"multi-licence, mixed outcomes",2018,Closure,Survival
+C083,Survival,COVID,Closure?,renewed_before_stored_expiry,renewed before stored expiry,2018,Survival,Closure
+C084,Survival,,Survival,unbroken,short first term (<300 days),2018,Survival,Survival
+C085,Survival,,Survival,late,late renewal,2019,Survival,Survival
+C086,Survival,,Survival,unbroken,unbroken renewal,2018,Survival,Survival
+C087,Survival,,Closure?,renewed_before_stored_expiry,renewed before stored expiry,2019,Survival,Closure
+C088,Closure,cancelled,Closure,never_renewed,short first term (<300 days),2019,Closure,Closure
+C089,Survival,COVID,Closure?,renewed_before_stored_expiry,renewed before stored expiry,2019,Survival,Closure
+C090,Closure,,Closure,never_renewed,never renewed,2022,Closure,Closure
+C091,Survival,,Survival,unbroken,unbroken renewal,2020,Survival,Survival
+C092,Exclude,cancelled then C_LOC,Excluded,relocation,relocation,2020,Excluded,Excluded
+C093,Survival,,Survival,late,late renewal,2022,Survival,Survival
+C094,Survival,,Survival,unbroken,unbroken renewal,2018,Survival,Survival
+C095,Closure,revoked,Closure,revoked,revoked,2022,Closure,Closure
+C096,Survival,,Survival,unbroken,unbroken renewal,2021,Survival,Survival
+C097,Closure,,Closure,never_renewed,never renewed,2023,Closure,Closure
+C098,Lapse,re-ISSUE after 20-month gap,Closure (Lapse),lapse,lapse,2018,Closure,Closure
+C099,Closure,,Closure,never_renewed,never renewed,2018,Closure,Closure
+C100,Survival,,Survival,late,late renewal,2018,Survival,Survival

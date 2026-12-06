@@ -1,0 +1,101 @@
+case,human,note
+C001,Survival,COVID: renewal starts at account cycle before stored expiry
+C002,Lapse,re-ISSUE at same site after 26-month gap
+C003,Closure,
+C004,Survival,
+C005,Survival,
+C006,Exclude,C_LOC to new site 6 weeks after opening
+C007,Survival,
+C008,Closure,cancelled mid-term
+C009,Survival,
+C010,Closure,revoked
+C011,Survival,
+C012,Exclude,not an Opening: site trading since 2015 via C_EXPA rows
+C013,Survival,
+C014,Exclude,cancelled then C_LOC
+C015,Survival,moved after first term
+C016,Survival,COVID: renewal from original expiry
+C017,Survival,5-month first term (account cycle)
+C018,Closure,
+C019,Closure,revoked after expiry
+C020,Exclude,cancelled then C_LOC
+C021,Survival,
+C022,Closure,1-year tobacco licence renewal is account alignment; main licence revoked
+C023,Exclude,cancelled then C_LOC
+C024,Survival,
+C025,Survival,
+C026,Survival,
+C027,Survival,renewal paid 30 months late
+C028,Survival,ISSUE expiry before start (data error)
+C029,Closure,cancelled
+C030,Survival,
+C031,Closure,
+C032,Survival,renewal paid 17 months late
+C033,Survival,issued date before start (data error)
+C034,Survival,
+C035,Lapse,re-ISSUE after 20-month gap
+C036,Survival,COVID
+C037,Survival,COVID
+C038,Closure,revoked
+C039,Survival,ISSUE expiry before start; RENEW covers it
+C040,Closure,
+C041,Closure,
+C042,Survival,
+C043,Closure,
+C044,Survival,
+C045,Survival,
+C046,Survival,
+C047,Closure,
+C048,Survival,
+C049,Survival,ISSUE expiry before start; RENEW covers it
+C050,Survival,
+C051,Survival,ISSUE expiry before start; RENEW covers it
+C052,Lapse,re-ISSUE after 18-month gap
+C053,Exclude,cancelled then C_LOC
+C054,Survival,
+C055,Survival,
+C056,Survival,
+C057,Closure,cancelled
+C058,Survival,
+C059,Closure,1-year tobacco renewal is account alignment; all cancelled within first term
+C060,Survival,COVID
+C061,Survival,
+C062,Survival,
+C063,Survival,COVID
+C064,Survival,
+C065,Survival,COVID
+C066,Survival,
+C067,Survival,ISSUE expiry before start; RENEW covers it
+C068,Closure,
+C069,Survival,
+C070,Unsure,renewal paid 34 months late for an already-ended term; nothing after
+C071,Closure,
+C072,Closure,revoked
+C073,Survival,
+C074,Closure,cancelled
+C075,Closure,
+C076,Survival,
+C077,Survival,
+C078,Closure,revoked
+C079,Survival,
+C080,Survival,
+C081,Closure,cancelled
+C082,Closure,short-term licence renewal is account alignment; all cancelled 9 months in
+C083,Survival,COVID
+C084,Survival,
+C085,Survival,
+C086,Survival,
+C087,Survival,
+C088,Closure,cancelled
+C089,Survival,COVID
+C090,Closure,
+C091,Survival,
+C092,Exclude,cancelled then C_LOC
+C093,Survival,
+C094,Survival,
+C095,Closure,revoked
+C096,Survival,
+C097,Closure,
+C098,Lapse,re-ISSUE after 20-month gap
+C099,Closure,
+C100,Survival,
