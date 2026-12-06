@@ -144,6 +144,7 @@ Offline: ingest → labels → point-in-time features → train + backtest → e
 - OpenTelemetry tracing to Langfuse (self-hosted).
 - Checkpoint/resume (`AsyncPostgresSaver`).
 - Structured output via `json_schema`, kept separate from tool calls.
+- **Answer schema:** the LLM writes only the `narrative` (a headline, ≤8 claims, ≤3 follow-ups); each claim cites ≥1 tool-result ID + JSON pointer and carries a coverage `topic`. The harness copies every number, flag, driver, Lookalike and cell from tool results. Answer kinds: prediction, comparison, area search, history, refusal (templated) and couldn't-finish (harness-only). Caveats are codes; the UI owns the wording ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/11)).
 - Optional human approval step, used in demo mode only.
 
 ### 5.2 Models (easy to switch)
