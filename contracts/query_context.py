@@ -3,6 +3,7 @@ from datetime import date
 from pydantic import BaseModel, ConfigDict
 
 QUERY_CONTEXT_META_KEY = "query_context"
+LATEST_DATA_DATE_URI = "meta://latest_data_date"
 
 
 class QueryContext(BaseModel):

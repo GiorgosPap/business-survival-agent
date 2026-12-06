@@ -15,6 +15,7 @@ class LedgerEntry(BaseModel):
     ok: bool
     error_code: ErrorCode | None = None
     ms: int
+    retried: bool = False
 
 
 class Failure(BaseModel):
@@ -62,6 +63,8 @@ class RunResult(BaseModel):
     answer: Answer | None = None
     failure: Failure | None = None
     ledger: list[LedgerEntry]
+    prompt_hashes: dict[str, str]
+    models: dict[str, str]
 
     @model_validator(mode="after")
     def _exactly_one_outcome(self) -> Self:

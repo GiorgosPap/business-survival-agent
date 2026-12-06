@@ -1,28 +1,76 @@
+"""The harness's one config file: models per role, server URLs, tool → server routing.
+
+Environment variables override the defaults: `TOOL_CALLER_MODEL`, `FINAL_ANSWER_MODEL`,
+and `<SERVER>_URL` (e.g. `MODELS_MCP_URL`).
+"""
+
+import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
+from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 
-ROUTING: Mapping[str, str] = MappingProxyType({"score_openings": "models-mcp", "scan_area": "models-mcp", "street_history": "chicago-data-mcp"})
+ROLES = ("tool_caller", "final_answer")
 
-ROLE_MODELS: Mapping[str, tuple[str, dict]] = MappingProxyType(
+ROUTING: Mapping[str, str] = MappingProxyType(
+    {"score_openings": "models-mcp", "scan_area": "models-mcp", "street_history": "chicago-data-mcp"}
+)
+
+SERVER_URLS: Mapping[str, str] = MappingProxyType(
     {
-        "tool_caller": ("ollama:qwen3.5:9b", {"reasoning": False, "num_ctx": 32768, "num_predict": 4096}),
-        "final_answer": ("ollama:qwen3.5:9b", {"reasoning": True, "num_ctx": 32768, "num_predict": 4096}),
+        "chicago-data-mcp": "http://127.0.0.1:8001/mcp",
+        "places-mcp": "http://127.0.0.1:8002/mcp",
+        "models-mcp": "http://127.0.0.1:8003/mcp",
+    }
+)
+
+DATA_DATE_SERVER = "chicago-data-mcp"
+
+DEFAULT_MODEL = "ollama:qwen3.5:9b"
+OLLAMA_LIMITS = {"num_ctx": 32768, "num_predict": 4096}
+
+
+@dataclass(frozen=True)
+class RoleModel:
+    """A model string for `init_chat_model("provider:model")` and its keyword arguments."""
+
+    model: str
+    kwargs: Mapping[str, Any] = field(default_factory=dict)
+
+
+ROLE_MODELS: Mapping[str, RoleModel] = MappingProxyType(
+    {
+        "tool_caller": RoleModel(DEFAULT_MODEL, {"reasoning": False, **OLLAMA_LIMITS}),
+        "final_answer": RoleModel(DEFAULT_MODEL, {"reasoning": True, **OLLAMA_LIMITS}),
     }
 )
 
 
-def init_role_model(role: str) -> BaseChatModel:
+def role_models() -> dict[str, RoleModel]:
+    models = {}
+    for role, default in ROLE_MODELS.items():
+        override = os.environ.get(f"{role.upper()}_MODEL")
+        # The Ollama options mean nothing to another provider, so an override drops them.
+        models[role] = RoleModel(override) if override and override != default.model else default
+    return models
+
+
+def server_urls() -> dict[str, str]:
+    return {name: os.environ.get(f"{name.upper().replace('-', '_')}_URL", url) for name, url in SERVER_URLS.items()}
+
+
+def init_role_model(role_model: RoleModel) -> BaseChatModel:
     from langchain.chat_models import init_chat_model
 
-    model, kwargs = ROLE_MODELS[role]
-    return init_chat_model(model, **kwargs)
+    return init_chat_model(role_model.model, **role_model.kwargs)
 
 
 @dataclass(frozen=True)
 class Config:
-    servers: Mapping[str, str]
+    servers: Mapping[str, str] = field(default_factory=server_urls)
     routing: Mapping[str, str] = ROUTING
-    model_factory: Callable[[str], BaseChatModel] = field(default=init_role_model)
+    models: Mapping[str, RoleModel] = field(default_factory=role_models)
+    model_factory: Callable[[RoleModel], BaseChatModel] = field(default=init_role_model)
+    data_date_server: str = DATA_DATE_SERVER

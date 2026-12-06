@@ -11,14 +11,12 @@ from agent import prompts
 from agent.narrative import Narrative
 from contracts import ToolCall, ToolError, ToolOk, ToolResult
 from harness.context import RunCtx, State
-
-MAX_CLAIMS = 8
-MAX_FOLLOW_UPS = 3
+from harness.retries import tool_glitch
 
 
 async def bind_context(state: State, runtime: Runtime[RunCtx]) -> State:
     return {
-        "messages": [SystemMessage(prompts.TOOL_CALLER), HumanMessage(state["question"])],
+        "messages": [SystemMessage(prompts.tool_caller()), HumanMessage(state["question"])],
         "results": {},
         "ledger": [],
         "narrative": None,
@@ -34,31 +32,41 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
     ledger = list(state["ledger"])
     replies = []
     for call in state["messages"][-1].tool_calls:
-        result_id = f"tr_{len(ledger) + 1:02d}"
         server = ctx.routing[call["name"]]
-        ctx.events.emit(ToolCall, id=result_id, server=server, tool=call["name"], args=call["args"])
-        started = time.monotonic()
-        ok, payload = await ctx.servers.call(server, call["name"], call["args"], ctx.query)
-        ms = int((time.monotonic() - started) * 1000)
+        for attempt in range(2):
+            result_id = f"tr_{len(ledger) + 1:02d}"
+            ctx.events.emit(ToolCall, id=result_id, server=server, tool=call["name"], args=call["args"])
+            started = time.monotonic()
+            ok, payload = await ctx.servers.call(server, call["name"], call["args"], ctx.query)
+            ms = int((time.monotonic() - started) * 1000)
+            glitch = not ok and tool_glitch(payload)
+            if ok:
+                llm_part = {k: v for k, v in payload.items() if k != "ui"}
+                ctx.events.emit(ToolResult, id=result_id, ms=ms, ok=ToolOk(result=llm_part, ui=payload.get("ui")))
+            else:
+                ctx.events.emit(ToolResult, id=result_id, ms=ms, error=ToolError.model_validate(payload))
+            ledger.append(
+                {
+                    "id": result_id,
+                    "server": server,
+                    "tool": call["name"],
+                    "args": call["args"],
+                    "ok": ok,
+                    "error_code": None if ok else payload.get("code"),
+                    "ms": ms,
+                    "retried": glitch and attempt == 0,
+                }
+            )
+            if not glitch:
+                break
+        if glitch:
+            failure = {"reason": "tool_unavailable", "detail": f"{call['name']} on {server}"}
+            return {"results": results, "ledger": ledger, "failure": failure}
         if ok:
-            llm_part = {k: v for k, v in payload.items() if k != "ui"}
             results[result_id] = {"tool": call["name"], "result": llm_part}
             content = {"tool_result": result_id, "result": llm_part}
-            ctx.events.emit(ToolResult, id=result_id, ms=ms, ok=ToolOk(result=llm_part, ui=payload.get("ui")))
         else:
             content = {"tool_result": result_id, "error": payload}
-            ctx.events.emit(ToolResult, id=result_id, ms=ms, error=ToolError.model_validate(payload))
-        ledger.append(
-            {
-                "id": result_id,
-                "server": server,
-                "tool": call["name"],
-                "args": call["args"],
-                "ok": ok,
-                "error_code": None if ok else payload.get("code"),
-                "ms": ms,
-            }
-        )
         replies.append(ToolMessage(content=json.dumps(content), tool_call_id=call["id"]))
     return {"messages": replies, "results": results, "ledger": ledger}
 
@@ -71,10 +79,10 @@ async def validate(state: State, runtime: Runtime[RunCtx]) -> State:
     problems = []
     if not narrative.headline.text.strip():
         problems.append("headline is empty")
-    if len(narrative.claims) > MAX_CLAIMS:
-        problems.append(f"{len(narrative.claims)} claims, at most {MAX_CLAIMS} allowed")
-    if len(narrative.follow_ups) > MAX_FOLLOW_UPS:
-        problems.append(f"{len(narrative.follow_ups)} follow-ups, at most {MAX_FOLLOW_UPS} allowed")
+    if len(narrative.claims) > prompts.MAX_CLAIMS:
+        problems.append(f"{len(narrative.claims)} claims, at most {prompts.MAX_CLAIMS} allowed")
+    if len(narrative.follow_ups) > prompts.MAX_FOLLOW_UPS:
+        problems.append(f"{len(narrative.follow_ups)} follow-ups, at most {prompts.MAX_FOLLOW_UPS} allowed")
     problems += [f"claim {i} has no ref" for i, claim in enumerate(narrative.claims) if not claim.refs]
     problems += _ref_problems(narrative, state["results"])
     if narrative.kind == "refusal":

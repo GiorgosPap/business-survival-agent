@@ -10,7 +10,7 @@ from contracts.events import (
     ToolOk,
     ToolResult,
 )
-from contracts.query_context import QUERY_CONTEXT_META_KEY, QueryContext
+from contracts.query_context import LATEST_DATA_DATE_URI, QUERY_CONTEXT_META_KEY, QueryContext
 from contracts.tools import (
     CONTRACT_VERSION,
     TOOLS,
@@ -45,6 +45,7 @@ __all__ = [
     "ToolResult",
     "CONTRACT_VERSION",
     "DOMAIN_CODES",
+    "LATEST_DATA_DATE_URI",
     "QUERY_CONTEXT_META_KEY",
     "TOOLS",
     "CategoryAverage",
