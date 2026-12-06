@@ -8,6 +8,7 @@ from contracts import CONTRACT_VERSION, AnswerEvent, QueryContext, RunFailed, Ru
 from harness.budget import Budget
 from harness.config import Config
 from harness.context import RunCtx
+from harness import evidentrace
 from harness.events import EventStream
 from harness.mcp import McpServers
 from harness.result import RunResult
@@ -32,6 +33,7 @@ class Harness:
         self._clock = config.clock
         self._latest_data_date: date | None = None
         self._langfuse = config.langfuse()
+        self._shipper = config.evidentrace()
 
     async def start(self) -> None:
         """Checks every server's contract version and reads the latest data date. Runs once."""
@@ -103,6 +105,18 @@ class Harness:
                 output=result.model_dump(mode="json", include={"answer", "failure"}),
                 metadata={"outcome": outcome, "usage": result.usage.model_dump()},
             )
+        evidentrace.ship(
+            self._shipper,
+            evidentrace.run_trace(
+                question=question,
+                run_id=query.run_id,
+                thread_id=thread_id,
+                state=state,
+                outcome=outcome,
+                final_output=result.model_dump(mode="json", include={"answer", "failure"}),
+                metadata={**metadata, "usage": result.usage.model_dump()},
+            ),
+        )
         if result.answer:
             events.emit(AnswerEvent, answer=result.answer.model_dump(mode="json"))
         else:

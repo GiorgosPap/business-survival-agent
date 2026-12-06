@@ -12,6 +12,7 @@ from agent.narrative import Narrative
 from contracts import ToolCall, ToolError, ToolOk, ToolResult
 from harness import guards
 from harness.context import RunCtx, State
+from harness.pointers import MISSING, resolve
 from harness.retries import tool_glitch
 
 HARNESS = "harness"
@@ -133,33 +134,13 @@ def _source(kind: str, results: dict[str, dict[str, Any]]) -> dict[str, Any] | N
     return matches[-1] if matches else None
 
 
-_MISSING = object()
-
-
-def _resolve(doc: Any, pointer: str) -> Any:
-    """RFC 6901 JSON pointer lookup; `_MISSING` when it does not resolve."""
-    if pointer == "":
-        return doc
-    if not pointer.startswith("/"):
-        return _MISSING
-    for token in pointer[1:].split("/"):
-        token = token.replace("~1", "/").replace("~0", "~")
-        if isinstance(doc, dict) and token in doc:
-            doc = doc[token]
-        elif isinstance(doc, list) and token.isdigit() and int(token) < len(doc):
-            doc = doc[int(token)]
-        else:
-            return _MISSING
-    return doc
-
-
 def _ref_problems(narrative: Narrative, results: dict[str, dict[str, Any]]) -> list[str]:
     problems = []
     for where, claim in [("headline", narrative.headline), *((f"claim {i}", c) for i, c in enumerate(narrative.claims))]:
         for ref in claim.refs:
             if ref.tool_result not in results:
                 problems.append(f"{where} cites {ref.tool_result}, not a tool result of this Run")
-            elif _resolve(results[ref.tool_result]["result"], ref.path) is _MISSING:
+            elif resolve(results[ref.tool_result]["result"], ref.path) is MISSING:
                 problems.append(f"{where} cites {ref.tool_result} at {ref.path!r}, which does not resolve")
     return problems
 

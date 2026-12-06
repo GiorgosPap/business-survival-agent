@@ -14,6 +14,7 @@ from typing import Any
 from langchain_core.language_models import BaseChatModel
 from langfuse import Langfuse
 
+from harness.evidentrace import TraceShipper, default_shipper
 from harness.tracing import default_langfuse
 
 ROLES = ("tool_caller", "final_answer")
@@ -97,3 +98,4 @@ class Config:
     limits: Limits = field(default_factory=Limits)
     clock: Callable[[], float] = time.monotonic
     langfuse: Callable[[], Langfuse | None] = default_langfuse
+    evidentrace: Callable[[], TraceShipper] = default_shipper

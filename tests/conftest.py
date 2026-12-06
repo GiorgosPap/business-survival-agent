@@ -11,6 +11,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from fakes import StubServer, serve
 from harness import Config, Harness
+from harness.evidentrace import NullShipper
 
 LATEST_DATA_DATE = "2025-03-31"
 
@@ -61,10 +62,11 @@ def langfuse():
 def make_harness(stub_servers) -> Callable[..., Harness]:
     """A Harness wired to the stub servers, with `model` playing every role; `config` overrides other Config fields.
 
-    Tracing is off unless `langfuse` is given.
+    Tracing is off unless `langfuse` is given; Evidentrace export is off unless `evidentrace` is given.
     """
 
     def make(model: BaseChatModel, langfuse: Langfuse | None = None, **config: Any) -> Harness:
+        config.setdefault("evidentrace", NullShipper)
         return Harness(
             Config(servers=stub_servers, model_factory=lambda _: model, langfuse=lambda: langfuse, **config)
         )
