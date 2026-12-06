@@ -90,6 +90,20 @@ async def test_budgets_count_per_run_not_per_conversation(make_harness, chicago_
     assert (first.usage.tool_calls, second.usage.tool_calls) == (2, 1)
 
 
+async def test_a_follow_up_claim_citing_an_earlier_runs_result_is_an_invalid_answer(
+    make_harness, chicago_data_mcp, models_mcp
+):
+    script_servers(chicago_data_mcp, models_mcp)
+    turn_1_score = [{"tool_result": "tr_02", "path": "/openings/0/p"}]
+    harness = make_harness(ScriptedChatModel.of(*first_turn(), *follow_up_turn(refs=turn_1_score)))
+
+    await harness.run(FIRST, as_of=AS_OF, thread_id="t1")
+    second = await harness.run(FOLLOW_UP, as_of=AS_OF, thread_id="t1")
+
+    assert second.answer is None
+    assert second.failure.reason == "invalid_answer"
+
+
 async def test_a_run_without_a_thread_id_starts_a_new_conversation(make_harness, chicago_data_mcp, models_mcp):
     script_servers(chicago_data_mcp, models_mcp)
     model = ScriptedChatModel.of(*first_turn(), tool_call("score_openings", RESTAURANT, "c3"), reply(), REFUSAL)
