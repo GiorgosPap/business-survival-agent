@@ -11,6 +11,7 @@ from harness.context import RunCtx
 from harness.events import EventStream
 from harness.mcp import McpServers
 from harness.result import RunResult
+from harness.tracing import RunTrace
 
 
 class ContractMismatch(RuntimeError):
@@ -30,6 +31,7 @@ class Harness:
         self._limits = config.limits
         self._clock = config.clock
         self._latest_data_date: date | None = None
+        self._langfuse = config.langfuse()
 
     async def start(self) -> None:
         """Checks every server's contract version and reads the latest data date. Runs once."""
@@ -62,6 +64,7 @@ class Harness:
         events = EventStream(on_event)
         events.emit(RunStarted, run_id=query.run_id, thread_id=thread_id, question=question, as_of=as_of)
         budget = Budget(self._limits, self._clock)
+        trace = RunTrace(self._langfuse)
         ctx = RunCtx(
             query=query,
             servers=self._servers,
@@ -69,20 +72,37 @@ class Harness:
             models=self._models,
             events=events,
             budget=budget,
+            trace=trace,
         )
-        state = await self._graph.ainvoke(
-            {"question": question}, {"configurable": {"thread_id": thread_id}, "callbacks": [budget]}, context=ctx
-        )
-        result = RunResult(
-            run_id=query.run_id,
-            thread_id=thread_id,
-            answer=state.get("answer"),
-            failure=state.get("failure"),
-            ledger=state["ledger"],
-            usage=budget.usage(),
-            prompt_hashes=PROMPT_HASHES,
-            models=self._model_names,
-        )
+        metadata = {
+            "run_id": query.run_id,
+            "thread_id": thread_id,
+            "as_of": as_of.isoformat(),
+            "prompt_hashes": PROMPT_HASHES,
+            "models": self._model_names,
+        }
+        with trace.run(question=question, metadata=metadata, session_id=thread_id):
+            state = await self._graph.ainvoke(
+                {"question": question},
+                {"configurable": {"thread_id": thread_id}, "callbacks": [budget, *trace.callbacks()]},
+                context=ctx,
+            )
+            result = RunResult(
+                run_id=query.run_id,
+                thread_id=thread_id,
+                answer=state.get("answer"),
+                failure=state.get("failure"),
+                ledger=state["ledger"],
+                usage=budget.usage(),
+                prompt_hashes=PROMPT_HASHES,
+                models=self._model_names,
+                trace_id=trace.trace_id,
+            )
+            outcome = result.answer.kind if result.answer else result.failure.reason
+            trace.finish(
+                output=result.model_dump(mode="json", include={"answer", "failure"}),
+                metadata={"outcome": outcome, "usage": result.usage.model_dump()},
+            )
         if result.answer:
             events.emit(AnswerEvent, answer=result.answer.model_dump(mode="json"))
         else:

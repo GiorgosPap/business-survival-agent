@@ -73,6 +73,7 @@ class RunResult(BaseModel):
     usage: Usage
     prompt_hashes: dict[str, str]
     models: dict[str, str]
+    trace_id: str | None = None
 
     @model_validator(mode="after")
     def _exactly_one_outcome(self) -> Self:
