@@ -4,7 +4,7 @@
 
 ## 1. Pitch
 
-**"If I open this kind of business here, will it survive?"** For a **Prospective Opening** (a walk-in category, a Chicago location and an opening date), a LightGBM model gives the **Survival Probability**. The **Business Survival Agent** explains it with checked evidence from the **Neighbourhood**, the **Busyness** and **Lookalikes**, compares sites, and finds the better spots in an area.
+**"If I open this kind of business here, will it survive?"** For a **Planned Opening** (a walk-in category, a Chicago location and an opening date), a LightGBM model gives the **Survival Probability**. The **Business Survival Agent** explains it with checked evidence from the **Neighbourhood**, the **Busyness** and **Lookalikes**, compares sites, and finds the better spots in an area.
 
 **Background (context only, it does not shape the design):** in 2020 I showed that a new venue's neighbours predict its footfall. The SmartGrid algorithm used Foursquare check-ins in Patras and Oulu (Papadimitriou, Komninos & Garofalakis, [JAISE 2020](https://journals.sagepub.com/doi/full/10.3233/AIS-200561); [accepted manuscript](https://komninos.info/sites/default/files/ais-prepress_ais--1--1-ais200561_ais--1-ais200561.pdf); earlier [IE 2019 paper](https://ieeexplore.ieee.org/document/9117735)). Its 86% means: for 86% of the new venues it could run on, the venue's 60-day average check-ins fell within the 95% interval of its neighbour cluster. Quote it that way, never as "86% accuracy". This project asks the same kind of question at city scale with a hard outcome: licence **Survival**.
 
@@ -22,7 +22,7 @@
 | | pgvector and free-text **Lookalikes** (descriptions, reviews, embeddings): v2 |
 | | B3 SmartGrid-inspired baseline (k-means zones + DBSCAN neighbourhoods): v2 |
 | | A deeper look at the Venn-Abers range on the card (it narrows to about 1 point at common scores): v2; v1 shows `[p0, p1]` per ADR 0002 |
-| React UI: Ask (with map and area search), Compare, Evals, About | Labelling UI (v1 uses a notebook or CLI); custom trace viewer (v1 uses Langfuse) |
+| React UI: Ask (with map, area search and comparison), Evals, About ([spec](https://github.com/GiorgosPap/business-survival-agent/issues/29)) | Labelling UI (v1 uses a notebook or CLI); custom trace viewer (v1 uses Langfuse) |
 | Local run plus a GitHub Pages **replay demo** | Live public backend (Fly.io / Render / HF Spaces with a budget cap) |
 | | Eval gate in CI (replayed `dev-50` on every PR) and the deterministic replay cache / run store behind it; v1 CI runs pytest only |
 | | **Agent isolation and prompt-injection hardening (v2 TODO)**, designed against Simon Willison's "lethal trifecta" ([post](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)): read-only DB role with timeouts; parameterised tools, no raw SQL; LLM key only in the agent container; spend, rate and loop caps; safe Markdown rendering (no remote images, link allow-list); each MCP server in its own non-root, read-only container with resource limits; no outbound network except the LLM API; dev agents run under Claude Code `/sandbox` or a devcontainer. If an LLM-written SQL/pandas tool is ever added, run it in an ephemeral, network-less sandbox (E2B, Modal, Docker Sandboxes or gVisor). |
@@ -143,15 +143,15 @@ Offline: ingest → labels → point-in-time features → train + backtest → e
 - **Graph:** `bind_context → tool_caller ⇄ tools → final_answer → validate → assemble → END`; a budget hit at any node goes to couldn't-finish ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/20)).
 - **Validation, no repair in v1:** `validate` checks the schema, that every ref resolves, and that the kind fits. Any failure ends the run as couldn't-finish (`invalid_answer`). Repair comes back only if M3 misses "valid ≥ 99%".
 - **Tool-error recovery:** one error shape for all. A bad LLM call (unknown tool, args that fail the contract, an unseen H3 ID) gets an `INVALID_ARGUMENT` tool error from the harness with one repair. Ollama 5xx/timeout: one retry (`.with_retry()`), then `model_error`. Unreachable MCP server: one retry, then `tool_unavailable`.
-- **Couldn't-finish reasons:** a budget limit, `invalid_answer`, `model_error`, `tool_unavailable`, `declined`.
+- **Couldn't-finish reasons:** a budget limit, `invalid_answer`, `model_error`, `tool_unavailable`.
 - **Prompts:** Python constants in `agent/prompts.py`, rendered with `str.format`. Each prompt, and the tool descriptions as one set, has an 8-hex SHA-256 content hash, recorded on every trace and eval report row.
 - **Budget counting:** a LangChain callback counts tokens and tool calls into graph state.
 - **Number checker:** every figure in a claim is matched against the values at that claim's refs. It runs in **Evidentrace**: the harness attaches an `output_contract` + `verification_rules` to each trace, and custom comparators (`evidentrace_sdk.register_comparator`) hold the matching rules (what counts as a figure, units such as 61% vs `0.612`, rounding, derived figures). The agent never acts on the result: no repair, no dropped claims, no failed run. It only ships the trace; Evidentrace returns PASS/FAIL + evidence per rule ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/13), ADR 0004).
 - OpenTelemetry tracing to Langfuse (self-hosted) for debugging; the same runs also go to Evidentrace, which judges whether the agent performs well (number checks first).
 - **Memory (multi-turn):** `thread_id` = the **Conversation**, `run_id` = one **Run**. Only earlier answers (narrative + card) carry over, never raw tool results; seen H3 IDs carry over; budgets stay per Run; claims cite only the current Run's results. Checkpointer: `MemorySaver` in v1 (lost on restart), `AsyncPostgresSaver` in v2. No crash-resume. Evals stay single-turn.
 - Structured output via `json_schema`, kept separate from tool calls.
-- **Answer schema:** the LLM writes only the `narrative` (a headline, ≤8 claims, ≤3 follow-ups); each claim cites ≥1 tool-result ID + JSON pointer and carries a coverage `topic`. The harness copies every number, flag, driver, Lookalike and cell from tool results. Answer kinds: prediction, comparison, area search, history, refusal (templated) and couldn't-finish (harness-only). Caveats are codes; the UI owns the wording ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/11)).
-- **Approval (demo mode only):** `interrupt()` in the `tools` node before the run's first `models-mcp` call, to confirm the resolved sites and category. Wall-clock budget paused while waiting. Cancel → couldn't-finish (`declined`).
+- **Answer schema:** the LLM writes only the `narrative` (a headline, ≤8 claims, ≤3 follow-ups); each claim cites ≥1 tool-result ID + JSON pointer and carries a coverage `topic`. The harness copies every number, flag, driver, Lookalike and cell from tool results. Answer kinds: prediction, comparison, area search, history and refusal (templated). Couldn't-finish is not an answer: it reaches the UI as a `run_failed` event ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/25)). Caveats are codes; the UI owns the wording ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/11)).
+- **No approval step in v1:** dropped in the UI spec; the replay demo cannot use it ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/25)).
 
 ### 5.2 Models (easy to switch)
 
@@ -219,12 +219,11 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 
 | Page | What it shows |
 |---|---|
-| **Ask** | Map (MapLibre + deck.gl, free tiles) with 150/400/800 m rings, layers (same category, recent closures, busyness, CTA/Divvy); **Prospective Opening** form; answer card (probability, interval, category average, confidence note); checked evidence; **Lookalikes**; SHAP drivers; follow-ups; area search; backtest mode; business names shown as chips from the DB |
-| **Compare** | 2–4 sites side by side, agent summary, optional human approval |
+| **Ask** | One question box + example chips (backtest date under "More options"); a live step list; map (MapLibre, OpenFreeMap tiles) with 150/400/800 m rings and layers from the Run's tool results only (same category, recent closures, CTA/Divvy, area-search grid); answer card layout A (probability, interval, category average, confidence note, drivers, **Lookalikes**, follow-ups); comparison as 2–4 ranked columns; checked evidence; business names from `ui` fields |
 | **Evals** | **Neighbour Lift** + CI, lift on top of busyness, number-check accuracy, judge κ, leaderboard, lift per category, reliability diagram, **Pre-registered Forecast** log |
 | **About** | Label definition, leakage controls and their disclosed limitations (§3.4), data sources, the 2020 background |
 
-Traces: deep-links to Langfuse. Lo-fi mockups and architecture: [canvas](https://claude.ai/artifact/KkFUhF5DbKYDTZ3oiGVn3B).
+Design rule: *Don't Make Me Think* (Krug): one obvious action, plain words, nothing fancy in v1. Traces: deep-links to Langfuse (local only). Spec: [UI & demo](https://github.com/GiorgosPap/business-survival-agent/issues/29). Lo-fi mockups and architecture: [canvas](https://claude.ai/artifact/KkFUhF5DbKYDTZ3oiGVn3B).
 
 ## 10. Hosting and demo
 
@@ -234,13 +233,13 @@ Traces: deep-links to Langfuse. Lo-fi mockups and architecture: [canvas](https:/
   - the UI replays a run as if it were live;
   - set Vite `base` to `/business-survival-agent/`;
   - deploy with a GitHub Actions workflow (`actions/deploy-pages`), with repo Settings → Pages → Source: GitHub Actions;
-  - use map tiles without an API key (OpenFreeMap or a Protomaps PMTiles file);
+  - use map tiles without an API key (OpenFreeMap; a Protomaps PMTiles file is the fallback);
   - add the demo link and a GIF to the README.
 
 ## 11. Tech stack and repo layout
 
 - **Python 3.12, uv:** LangGraph, LangChain (`init_chat_model`, `langchain[mcp]` for MCP clients, not the unmaintained `langchain-mcp-adapters`), FastAPI, Pydantic, MCP Python SDK, LightGBM, scikit-learn, SHAP, h3, GeoPandas, DuckDB.
-- **TypeScript:** React + Vite, MapLibre/deck.gl, MCP TS SDK (`places-mcp`, a thin wrapper over the SQL function `busyness_as_of`), Recharts/Observable Plot.
+- **TypeScript:** React + Vite, Mantine (+ `@mantine/charts`), MapLibre via `react-map-gl` + `h3-js`, MCP TS SDK (`places-mcp`, a thin wrapper over the SQL function `busyness_as_of`).
 - **Storage:** Postgres + PostGIS; parquet features.
 - **Ops:** Langfuse (self-hosted), Ollama, docker compose, GitHub Actions, pre-commit, pytest, Playwright smoke test.
 
@@ -270,7 +269,7 @@ business-survival-agent/
 | M2 | Harness + MCP | 3 MCP servers, harness with budgets, validation, tracing, Evidentrace number-check rules. **Done when** one real café question on local Ollama returns a correct card. `README.md` explains the high-level architecture (agent vs harness vs MCP servers) in ASD-STE100, after the [explainer](https://claude.ai/artifact/3B635d5adw4VdoSSvSMsTK) | 2 |
 | M3 | Agent + lookalikes | Use cases 1–12 pass; structured output valid ≥ 99%; `dev-50` tool-call failure rate recorded (fallback above ~5%); lookalike retrieval evaluated | 2 |
 | M4 | Judge + evals | Judge κ reported; full test run; sensitivity runs | 2 |
-| M5 | UI | Ask, Compare, Evals, About; area search; backtest mode | 2–3 |
+| M5 | UI | Ask, Evals, About; comparison and area search on Ask; backtest mode | 2–3 |
 | M6 | Publish | README results, replay demo on GitHub Pages, GIF, blog post, Pre-registered Forecast started | 1 |
 
 **Decision gate after M1:** if H1's interval sits around zero, keep going (an honest negative result is fine), but put more weight on explanation and **Lookalikes** in the write-up.

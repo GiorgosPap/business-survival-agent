@@ -14,9 +14,9 @@ _Avoid_: Store, shop, venue, unit, licence
 The first licence ever issued to a **Business**; its opening date is the day that licence's term starts, not the day it was issued.
 _Avoid_: Launch, start, new venue
 
-**Prospective Opening**:
+**Planned Opening**:
 A hypothetical **Opening** that a user asks about: a **Walk-in Category**, a location and an opening date.
-_Avoid_: Reference point, query, candidate site
+_Avoid_: Prospective Opening, reference point, query, candidate site
 
 **Survival**:
 The first licence term of an **Opening** was renewed into an unbroken next term. Lateness in paying the renewal does not matter; only the continuity of the term does.
@@ -63,11 +63,11 @@ A US census tract: a small official area of a few city blocks, drawn by the Cens
 _Avoid_: Block, block group, zone, community area (a larger official city area)
 
 **Lookalike**:
-A past **Opening** similar to a **Prospective Opening**, whose outcome was already known on its **As-of Date**.
+A past **Opening** similar to a **Planned Opening**, whose outcome was already known on its **As-of Date**.
 _Avoid_: Precedent, similar case, example, analogue, comparable
 
 **Lookalike Vote**:
-The share of a **Prospective Opening**'s **Lookalikes** that reached **Survival**, for example 3 of 5. Context for the **Survival Probability**, never a second estimate of it.
+The share of a **Planned Opening**'s **Lookalikes** that reached **Survival**, for example 3 of 5. Context for the **Survival Probability**, never a second estimate of it.
 _Avoid_: Lookalike probability, precedent score, lookalike survival rate
 
 **As-of Date**:
@@ -77,7 +77,7 @@ _Avoid_: Cutoff, snapshot date, today
 ### Prediction and proof
 
 **Survival Probability**:
-The chance of **Survival** that the model gives a **Prospective Opening**, together with its interval. The agent reports it and never changes it.
+The chance of **Survival** that the model gives a **Planned Opening**, together with its interval. The agent reports it and never changes it.
 _Avoid_: Score, success rate, confidence (see **Low Confidence**)
 
 **Category Average**:
@@ -105,5 +105,5 @@ A chain of **Runs** where each later Run sees the earlier answers, but not their
 _Avoid_: Thread, chat, session
 
 **Business Survival Agent**:
-The single assistant that answers user questions about **Prospective Openings**, using the model's **Survival Probability**, **Neighbours**, **Busyness** and **Lookalikes** as evidence.
+The single assistant that answers user questions about **Planned Openings**, using the model's **Survival Probability**, **Neighbours**, **Busyness** and **Lookalikes** as evidence.
 _Avoid_: Site analyst, business predictor, surveyor
