@@ -36,9 +36,9 @@
 | Divvy trips (portal `fg6s-gzvg` to 2019, then Divvy's public monthly files from 2020) | **Busyness**: station-ended arrivals near a site (dockless e-bike ends are too coarse) |
 | Crime, 311, vacant buildings, building permits | Area controls |
 | US Census ACS 5-yr (tract) | Area controls: income, population |
-| Foursquare OS Places, OpenStreetMap | POIs for `places-mcp` (features only) |
+| US Census Geocoder (free, no key) | `resolve_location`: address → lat/lng, 2010 **Tract**, in-Chicago check (Incorporated Place); community area from a Tract table |
 
-Busyness is normalised against the city-wide trend, because COVID cut rideshare by about 70%. Rideshare tracts that Chicago masks are treated as missing, not zero, and fall back to the community-area figure (up to a third of drop-off tracts are blank, more in quiet areas). Sources are bulk-exported to parquet; the Socrata API is too slow for aggregation.
+Busyness is normalised against the city-wide trend, because COVID cut rideshare by about 70%. Rideshare tracts that Chicago masks are treated as missing, not zero, and fall back to the community-area figure (up to a third of drop-off tracts are blank, more in quiet areas). Sources are bulk-exported to parquet; the Socrata API is too slow for aggregation. Busyness is computed only in one SQL function, `busyness_as_of(lat, lng, as_of)` (and its batch form) over pre-aggregated monthly tables; training features and `places-mcp` both call it, so they cannot drift.
 
 ### 3.2 Walk-in categories
 
@@ -103,7 +103,7 @@ One pooled model is trained on all of them. Results are reported per category on
   1. **near the Category Average:** `[p0, p1]` overlaps the average's 95% range;
   2. **weak category model:** the lower bound of the 95% bootstrap CI of the category's within-category AUC on 2023 is < 0.55;
   3. **little 2022 evidence:** `p1 − p0` > 10 points, or fewer than 30 2022 **Openings** scored within ±0.05.
-- **Neighbour features** at 150/400/800 m from the exact point (the cell centre in area search), as of the opening date: density of all **Neighbours**, same-category competition, complementary categories, local churn (recent closures and lapses), **Survival** of past nearby openings, age of **Neighbours**, and a same-building flag (malls).
+- **Neighbour features** at 150/400/800 m from the exact point (the cell centre in area search), as of the opening date: density of all **Neighbours**, same-category competition, complementary categories, local churn (recent **Exits** and lapses), **Survival** of past nearby openings, age of **Neighbours**, and a same-building flag (malls).
 - **Prediction metrics:** ROC-AUC, PR-AUC, Brier, ECE + reliability plot, per-category breakdown, 95% bootstrap CIs.
 - **Agent metrics:**
   - **number check:** every number the agent states must match a SQL ground truth (hard gate);
@@ -123,9 +123,9 @@ React + Vite UI ──HTTP/SSE──► API (FastAPI)
                      └───────────┬────────────┘  number checker · tracing
         ┌───────────────┬────────┴──────┬──────────────────┐
   chicago-data-mcp   places-mcp      models-mcp        lookalike search
-  (Py) licences,     (TS) POIs,      (Py) Survival     (pgvector, structured
-  neighbours, area   rideshare,      Probability +     fields + time filter)
-  controls, as_of    CTA, Divvy      SHAP, area scan
+  (Py) licences,     (TS) Busyness:  (Py) Survival     (pgvector, structured
+  neighbours, area   SQL fn          Probability +     fields + time filter)
+  controls, geocode  busyness_as_of  SHAP, area scan
         └───────────────┴───────┬───────┴──────────────────┘
                    Postgres + PostGIS + pgvector · parquet features · Langfuse
 
@@ -134,7 +134,9 @@ Offline: ingest → labels → point-in-time features → train + backtest → e
 
 ### 5.1 Harness (own layer on LangGraph)
 
-- Typed tool registry (Pydantic) and versioned prompts.
+- Typed tool registry (Pydantic contracts in `contracts/`, exported to JSON Schema for the TS server) and versioned prompts and tool descriptions. Tool → server routing lives in config; tools are thin adapters over domain functions ([ADR 0003](docs/adr/0003-tool-contracts-h3-ids-and-query-context.md)).
+- **QueryContext:** the harness injects `as_of`, `exclude_business_ids` and `run_id` into every MCP call; servers reject calls without it. Locations pass between tools as H3 cell IDs (res 15 point, res 9 area cell), and an ID no earlier tool returned is rejected. A tool result's `ui` field is stripped from the LLM's view and forwarded to the UI stream.
+- **MCP runtime:** streamable HTTP, one container per server, a read-only Postgres role, `contract_version` checked at start-up, one contract test per tool in CI.
 - **Budgets per question** (in config, tuned after the first M2 runs): 12 tool calls, 5 min wall-time, 100K tokens, $0.50 (hosted models only; local Ollama is $0). When one is hit, the run stops and says it couldn't finish, naming the limit; it never returns a half-made probability. In an eval it counts as a logged failure.
 - Retries, tool-error recovery, and structured-output validation with repair. This matters with local models.
 - **Number checker:** every figure in the answer is traced to a tool result.
@@ -229,7 +231,7 @@ Traces: deep-links to Langfuse. Lo-fi mockups and architecture: [canvas](https:/
 ## 11. Tech stack and repo layout
 
 - **Python 3.12, uv:** LangGraph, LangChain (`init_chat_model`, `langchain[mcp]` for MCP clients, not the unmaintained `langchain-mcp-adapters`), FastAPI, Pydantic, MCP Python SDK, LightGBM, scikit-learn, SHAP, h3, GeoPandas, DuckDB.
-- **TypeScript:** React + Vite, MapLibre/deck.gl, MCP TS SDK (`places-mcp`), Recharts/Observable Plot.
+- **TypeScript:** React + Vite, MapLibre/deck.gl, MCP TS SDK (`places-mcp`, a thin wrapper over the SQL function `busyness_as_of`), Recharts/Observable Plot.
 - **Storage:** Postgres + PostGIS + pgvector; parquet features.
 - **Ops:** Langfuse (self-hosted), Ollama, docker compose, GitHub Actions, pre-commit, pytest, Playwright smoke test.
 
@@ -237,6 +239,7 @@ Traces: deep-links to Langfuse. Lo-fi mockups and architecture: [canvas](https:/
 business-survival-agent/
   data/        ingest → labels → features (as_of-safe), category mapping YAML
   baselines/   logreg, lightgbm, smartgrid_inspired
+  contracts/   Pydantic tool schemas, error codes, QueryContext (→ JSON Schema → TS types)
   harness/     registry, budgets, repair, number checker, tracing
   agent/       graph, prompts, schemas
   mcp/         chicago-data/ (py)  places/ (ts)  models/ (py)
