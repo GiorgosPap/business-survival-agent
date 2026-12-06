@@ -4,7 +4,8 @@ import json
 import time
 from typing import Any
 
-from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, SystemMessage, ToolMessage
+from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from langgraph.runtime import Runtime
 
 from agent import prompts
@@ -19,8 +20,17 @@ HARNESS = "harness"
 
 
 async def bind_context(state: State, runtime: Runtime[RunCtx]) -> State:
+    """Starts a Run: the earlier answers of the Conversation stay, their raw tool results go."""
+    earlier = []
+    for answer in state.get("earlier_answers", []):
+        earlier += [HumanMessage(answer["question"]), AIMessage(json.dumps(answer, default=str, ensure_ascii=False))]
     return {
-        "messages": [SystemMessage(prompts.tool_caller()), HumanMessage(state["question"])],
+        "messages": [
+            RemoveMessage(id=REMOVE_ALL_MESSAGES),
+            SystemMessage(prompts.tool_caller()),
+            *earlier,
+            HumanMessage(state["question"]),
+        ],
         "results": {},
         "ledger": [],
         "narrative": None,
@@ -176,7 +186,7 @@ async def assemble(state: State, runtime: Runtime[RunCtx]) -> State:
     else:
         answer["refusal"] = {"reason": narrative.refusal_reason}
     answer["caveats"] = _caveats(narrative.kind, source)
-    return {"answer": answer}
+    return {"answer": answer, "earlier_answers": [answer]}
 
 
 def _caveats(kind: str, source: dict[str, Any] | None) -> list[str]:
