@@ -26,6 +26,10 @@ _Avoid_: Success, renewal rate, staying open
 An **Opening** without **Survival**: its first licence was never renewed, was revoked, or was only taken up again after more than a year (a **Lapse**).
 _Avoid_: Failure, death, shutdown
 
+**Exit**:
+A **Business** of any age whose licence ran out without renewal, or was revoked. A **Closure** is an **Exit** at the end of the first licence term.
+_Avoid_: Closure (only the first term), churn, shutdown
+
 **Lapse**:
 A **Business** whose licence ended and was renewed only after a gap of more than a year. Counted as a **Closure** and flagged.
 _Avoid_: Late renewal, reopening
