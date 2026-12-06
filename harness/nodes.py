@@ -11,13 +11,10 @@ from agent.narrative import Narrative
 from contracts import ToolCall, ToolError, ToolOk, ToolResult
 from harness.context import RunCtx, State
 
-MAX_CLAIMS = 8
-MAX_FOLLOW_UPS = 3
-
 
 async def bind_context(state: State, runtime: Runtime[RunCtx]) -> State:
     return {
-        "messages": [SystemMessage(prompts.TOOL_CALLER), HumanMessage(state["question"])],
+        "messages": [SystemMessage(prompts.tool_caller()), HumanMessage(state["question"])],
         "results": {},
         "ledger": [],
         "narrative": None,
@@ -72,10 +69,10 @@ async def validate(state: State, runtime: Runtime[RunCtx]) -> State:
     problems = []
     if not narrative.headline.text.strip():
         problems.append("headline is empty")
-    if len(narrative.claims) > MAX_CLAIMS:
-        problems.append(f"{len(narrative.claims)} claims, at most {MAX_CLAIMS} allowed")
-    if len(narrative.follow_ups) > MAX_FOLLOW_UPS:
-        problems.append(f"{len(narrative.follow_ups)} follow-ups, at most {MAX_FOLLOW_UPS} allowed")
+    if len(narrative.claims) > prompts.MAX_CLAIMS:
+        problems.append(f"{len(narrative.claims)} claims, at most {prompts.MAX_CLAIMS} allowed")
+    if len(narrative.follow_ups) > prompts.MAX_FOLLOW_UPS:
+        problems.append(f"{len(narrative.follow_ups)} follow-ups, at most {prompts.MAX_FOLLOW_UPS} allowed")
     problems += [f"claim {i} has no ref" for i, claim in enumerate(narrative.claims) if not claim.refs]
     return _invalid(problems) if problems else {}
 

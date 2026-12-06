@@ -3,7 +3,8 @@ from collections.abc import Callable, Iterable
 from datetime import date
 from typing import Any
 
-from contracts import AnswerEvent, QueryContext, RunFailed, RunStarted
+from agent.prompts import PROMPT_HASHES
+from contracts import CONTRACT_VERSION, AnswerEvent, QueryContext, RunFailed, RunStarted
 from harness.budget import Budget
 from harness.config import Config
 from harness.context import RunCtx
@@ -12,27 +13,50 @@ from harness.mcp import McpServers
 from harness.result import RunResult
 
 
+class ContractMismatch(RuntimeError):
+    """A server was built from another contract version than the harness."""
+
+
 class Harness:
     def __init__(self, config: Config) -> None:
         from agent.graph import build_graph
 
+        self._config = config
         self._servers = McpServers(config.servers)
         self._routing = dict(config.routing)
-        self._models = {role: config.model_factory(role) for role in ("tool_caller", "final_answer")}
+        self._model_names = {role: m.model for role, m in config.models.items()}
+        self._models = {role: config.model_factory(m) for role, m in config.models.items()}
         self._graph = build_graph()
         self._limits = config.limits
         self._clock = config.clock
+        self._latest_data_date: date | None = None
+
+    async def start(self) -> None:
+        """Checks every server's contract version and reads the latest data date. Runs once."""
+        if self._latest_data_date is not None:
+            return
+        versions = await self._servers.contract_versions()
+        wrong = {name: v for name, v in versions.items() if v != CONTRACT_VERSION}
+        if wrong:
+            found = ", ".join(f"{name} is {v}" for name, v in wrong.items())
+            raise ContractMismatch(f"harness expects contract {CONTRACT_VERSION}; {found}")
+        self._latest_data_date = await self._servers.latest_data_date(self._config.data_date_server)
 
     async def run(
         self,
         question: str,
         *,
-        as_of: date,
+        as_of: date | None = None,
         exclude_business_ids: Iterable[str] = (),
         thread_id: str | None = None,
         on_event: Callable[[Any], None] | None = None,
     ) -> RunResult:
-        """One Run: an answer or a couldn't-finish, returned as a value."""
+        """One Run: an answer or a couldn't-finish, returned as a value.
+
+        With no `as_of`, the As-of Date is the latest loaded data date, never today.
+        """
+        await self.start()
+        as_of = as_of or self._latest_data_date
         thread_id = thread_id or uuid.uuid4().hex
         query = QueryContext(as_of=as_of, exclude_business_ids=list(exclude_business_ids), run_id=uuid.uuid4().hex)
         events = EventStream(on_event)
@@ -56,6 +80,8 @@ class Harness:
             failure=state.get("failure"),
             ledger=state["ledger"],
             usage=budget.usage(),
+            prompt_hashes=PROMPT_HASHES,
+            models=self._model_names,
         )
         if result.answer:
             events.emit(AnswerEvent, answer=result.answer.model_dump(mode="json"))

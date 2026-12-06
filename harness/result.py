@@ -47,6 +47,8 @@ class RunResult(BaseModel):
     failure: Failure | None = None
     ledger: list[LedgerEntry]
     usage: Usage
+    prompt_hashes: dict[str, str]
+    models: dict[str, str]
 
     @model_validator(mode="after")
     def _exactly_one_outcome(self) -> Self:

@@ -41,7 +41,7 @@ async def final_answer(state: State, runtime: Runtime[RunCtx]) -> State:
     usage = runtime.context.budget.usage
     try:
         narrative = await model.ainvoke(
-            [*state["messages"], HumanMessage(prompts.FINAL_ANSWER)], {"metadata": {"role": "final_answer"}}
+            [*state["messages"], HumanMessage(prompts.final_answer())], {"metadata": {"role": "final_answer"}}
         )
     except ValidationError as e:
         return {"narrative_error": str(e), "usage": usage()}
