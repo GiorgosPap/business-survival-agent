@@ -54,14 +54,16 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
             result_id = f"tr_{len(ledger) + 1:02d}"
             ctx.events.emit(ToolCall, id=result_id, server=server, tool=call["name"], args=call["args"])
             started = time.monotonic()
-            if rejected:
-                ok, payload = False, rejected.model_dump(exclude_none=True)
-            else:
-                ok, payload = await ctx.servers.call(server, call["name"], call["args"], ctx.query)
+            with ctx.trace.tool(call["name"], call["args"]) as span:
+                if rejected:
+                    ok, payload = False, rejected.model_dump(exclude_none=True)
+                else:
+                    ok, payload = await ctx.servers.call(server, call["name"], call["args"], ctx.query)
+                llm_part = {k: v for k, v in payload.items() if k != "ui"}
+                span.done(args=call["args"], ok=ok, llm_part=llm_part, ui=payload.get("ui"))
             ms = int((time.monotonic() - started) * 1000)
             glitch = not ok and tool_glitch(payload)
             if ok:
-                llm_part = {k: v for k, v in payload.items() if k != "ui"}
                 ctx.events.emit(ToolResult, id=result_id, ms=ms, ok=ToolOk(result=llm_part, ui=payload.get("ui")))
             else:
                 ctx.events.emit(ToolResult, id=result_id, ms=ms, error=ToolError.model_validate(payload))

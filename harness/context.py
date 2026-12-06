@@ -10,6 +10,7 @@ from contracts import QueryContext
 from harness.budget import Budget
 from harness.events import EventStream
 from harness.mcp import McpServers
+from harness.tracing import RunTrace
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,7 @@ class RunCtx:
     models: dict[str, BaseChatModel]
     events: EventStream
     budget: Budget
+    trace: RunTrace
 
 
 class State(TypedDict, total=False):

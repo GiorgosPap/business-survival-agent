@@ -1,8 +1,13 @@
+import uuid
 from collections.abc import Callable
 from typing import Any
+from dataclasses import dataclass
 
 import pytest
 from langchain_core.language_models import BaseChatModel
+from langfuse import Langfuse
+from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from fakes import StubServer, serve
 from harness import Config, Harness
@@ -27,11 +32,41 @@ def stub_servers(models_mcp, chicago_data_mcp) -> dict[str, str]:
     return {"models-mcp": models_mcp.url, "chicago-data-mcp": chicago_data_mcp.url}
 
 
+@dataclass
+class InMemoryLangfuse:
+    client: Langfuse
+    exporter: InMemorySpanExporter
+
+    def spans(self) -> list[ReadableSpan]:
+        self.client.flush()
+        return list(self.exporter.get_finished_spans())
+
+
+@pytest.fixture
+def langfuse():
+    # Langfuse keeps one span processor per public key, so a shared key would leak spans across tests.
+    exporter = InMemorySpanExporter()
+    client = Langfuse(
+        public_key=f"pk-test-{uuid.uuid4().hex}",
+        secret_key="sk-test",
+        base_url="http://127.0.0.1:1",
+        tracer_provider=TracerProvider(),
+        span_exporter=exporter,
+    )
+    yield InMemoryLangfuse(client, exporter)
+    client.shutdown()
+
+
 @pytest.fixture
 def make_harness(stub_servers) -> Callable[..., Harness]:
-    """A Harness wired to the stub servers, with `model` playing every role; `config` overrides other Config fields."""
+    """A Harness wired to the stub servers, with `model` playing every role; `config` overrides other Config fields.
 
-    def make(model: BaseChatModel, **config: Any) -> Harness:
-        return Harness(Config(servers=stub_servers, model_factory=lambda _: model, **config))
+    Tracing is off unless `langfuse` is given.
+    """
+
+    def make(model: BaseChatModel, langfuse: Langfuse | None = None, **config: Any) -> Harness:
+        return Harness(
+            Config(servers=stub_servers, model_factory=lambda _: model, langfuse=lambda: langfuse, **config)
+        )
 
     return make
