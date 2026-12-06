@@ -33,6 +33,8 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
     ledger = list(state["ledger"])
     replies = []
     for call in state["messages"][-1].tool_calls:
+        if "failure" in (spent := ctx.budget.check()):
+            return {"results": results, "ledger": ledger, **spent}
         result_id = f"tr_{len(ledger) + 1:02d}"
         server = ctx.routing[call["name"]]
         ctx.events.emit(ToolCall, id=result_id, server=server, tool=call["name"], args=call["args"])
@@ -59,7 +61,7 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
             }
         )
         replies.append(ToolMessage(content=json.dumps(content), tool_call_id=call["id"]))
-    return {"messages": replies, "results": results, "ledger": ledger}
+    return {"messages": replies, "results": results, "ledger": ledger, "usage": ctx.budget.usage()}
 
 
 async def validate(state: State, runtime: Runtime[RunCtx]) -> State:

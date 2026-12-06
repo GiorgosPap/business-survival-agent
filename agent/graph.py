@@ -1,4 +1,6 @@
-"""The one linear graph: bind_context → tool_caller ⇄ tools → final_answer → validate → assemble."""
+"""The one linear graph: bind_context → tool_caller ⇄ tools → final_answer → validate → assemble.
+
+A budget hit at any node goes straight to END as a couldn't-finish."""
 
 from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.memory import MemorySaver
@@ -23,23 +25,41 @@ TOOL_SCHEMAS = [
 
 
 async def tool_caller(state: State, runtime: Runtime[RunCtx]) -> State:
+    if "failure" in (spent := runtime.context.budget.check()):
+        return spent
     runtime.context.events.phase("planning")
     model = runtime.context.models["tool_caller"].bind_tools(TOOL_SCHEMAS)
-    return {"messages": [await model.ainvoke(state["messages"])]}
+    message = await model.ainvoke(state["messages"], {"metadata": {"role": "tool_caller"}})
+    return {"messages": [message], "usage": runtime.context.budget.usage()}
 
 
 async def final_answer(state: State, runtime: Runtime[RunCtx]) -> State:
+    if "failure" in (spent := runtime.context.budget.check()):
+        return spent
     runtime.context.events.phase("writing")
     model = runtime.context.models["final_answer"].with_structured_output(Narrative, method="json_schema")
+    usage = runtime.context.budget.usage
     try:
-        narrative = await model.ainvoke([*state["messages"], HumanMessage(prompts.FINAL_ANSWER)])
+        narrative = await model.ainvoke(
+            [*state["messages"], HumanMessage(prompts.FINAL_ANSWER)], {"metadata": {"role": "final_answer"}}
+        )
     except ValidationError as e:
-        return {"narrative_error": str(e)}
-    return {"narrative": narrative.model_dump()}
+        return {"narrative_error": str(e), "usage": usage()}
+    return {"narrative": narrative.model_dump(), "usage": usage()}
 
 
 def _after_tool_caller(state: State) -> str:
+    if state.get("failure"):
+        return END
     return "tools" if state["messages"][-1].tool_calls else "final_answer"
+
+
+def _after_tools(state: State) -> str:
+    return END if state.get("failure") else "tool_caller"
+
+
+def _after_final_answer(state: State) -> str:
+    return END if state.get("failure") else "validate"
 
 
 def _after_validate(state: State) -> str:
@@ -56,9 +76,9 @@ def build_graph() -> CompiledStateGraph:
     g.add_node("assemble", nodes.assemble)
     g.add_edge(START, "bind_context")
     g.add_edge("bind_context", "tool_caller")
-    g.add_conditional_edges("tool_caller", _after_tool_caller, ["tools", "final_answer"])
-    g.add_edge("tools", "tool_caller")
-    g.add_edge("final_answer", "validate")
+    g.add_conditional_edges("tool_caller", _after_tool_caller, ["tools", "final_answer", END])
+    g.add_conditional_edges("tools", _after_tools, ["tool_caller", END])
+    g.add_conditional_edges("final_answer", _after_final_answer, ["validate", END])
     g.add_conditional_edges("validate", _after_validate, ["assemble", END])
     g.add_edge("assemble", END)
     return g.compile(checkpointer=MemorySaver())

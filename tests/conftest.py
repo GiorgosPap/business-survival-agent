@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 from langchain_core.language_models import BaseChatModel
@@ -14,10 +15,10 @@ async def models_mcp():
 
 
 @pytest.fixture
-def make_harness(models_mcp) -> Callable[[BaseChatModel], Harness]:
-    """A Harness wired to the stub servers, with `model` playing every role."""
+def make_harness(models_mcp) -> Callable[..., Harness]:
+    """A Harness wired to the stub servers, with `model` playing every role; `config` overrides other Config fields."""
 
-    def make(model: BaseChatModel) -> Harness:
-        return Harness(Config(servers={"models-mcp": models_mcp.url}, model_factory=lambda role: model))
+    def make(model: BaseChatModel, **config: Any) -> Harness:
+        return Harness(Config(servers={"models-mcp": models_mcp.url}, model_factory=lambda role: model, **config))
 
     return make

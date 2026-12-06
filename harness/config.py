@@ -1,3 +1,4 @@
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -22,7 +23,20 @@ def init_role_model(role: str) -> BaseChatModel:
 
 
 @dataclass(frozen=True)
+class Limits:
+    """Per-Run budgets. `usd_per_mtok` prices each role's tokens; a role not listed (local Ollama) costs $0."""
+
+    tool_calls: int = 12
+    time_s: float = 300
+    tokens: int = 100_000
+    cost_usd: float = 0.50
+    usd_per_mtok: Mapping[str, float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class Config:
     servers: Mapping[str, str]
     routing: Mapping[str, str] = ROUTING
     model_factory: Callable[[str], BaseChatModel] = field(default=init_role_model)
+    limits: Limits = field(default_factory=Limits)
+    clock: Callable[[], float] = time.monotonic

@@ -17,6 +17,13 @@ class LedgerEntry(BaseModel):
     ms: int
 
 
+class Usage(BaseModel):
+    tool_calls: int
+    tokens: int
+    wall_ms: int
+    cost_usd: float
+
+
 class Failure(BaseModel):
     reason: FailureReason
     detail: str | list[str] | None = None
@@ -39,6 +46,7 @@ class RunResult(BaseModel):
     answer: Answer | None = None
     failure: Failure | None = None
     ledger: list[LedgerEntry]
+    usage: Usage
 
     @model_validator(mode="after")
     def _exactly_one_outcome(self) -> Self:

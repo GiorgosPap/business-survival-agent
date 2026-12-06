@@ -4,6 +4,7 @@ from datetime import date
 from typing import Any
 
 from contracts import AnswerEvent, QueryContext, RunFailed, RunStarted
+from harness.budget import Budget
 from harness.config import Config
 from harness.context import RunCtx
 from harness.events import EventStream
@@ -19,6 +20,8 @@ class Harness:
         self._routing = dict(config.routing)
         self._models = {role: config.model_factory(role) for role in ("tool_caller", "final_answer")}
         self._graph = build_graph()
+        self._limits = config.limits
+        self._clock = config.clock
 
     async def run(
         self,
@@ -34,9 +37,17 @@ class Harness:
         query = QueryContext(as_of=as_of, exclude_business_ids=list(exclude_business_ids), run_id=uuid.uuid4().hex)
         events = EventStream(on_event)
         events.emit(RunStarted, run_id=query.run_id, thread_id=thread_id, question=question, as_of=as_of)
-        ctx = RunCtx(query=query, servers=self._servers, routing=self._routing, models=self._models, events=events)
+        budget = Budget(self._limits, self._clock)
+        ctx = RunCtx(
+            query=query,
+            servers=self._servers,
+            routing=self._routing,
+            models=self._models,
+            events=events,
+            budget=budget,
+        )
         state = await self._graph.ainvoke(
-            {"question": question}, {"configurable": {"thread_id": thread_id}}, context=ctx
+            {"question": question}, {"configurable": {"thread_id": thread_id}, "callbacks": [budget]}, context=ctx
         )
         result = RunResult(
             run_id=query.run_id,
@@ -44,6 +55,7 @@ class Harness:
             answer=state.get("answer"),
             failure=state.get("failure"),
             ledger=state["ledger"],
+            usage=budget.usage(),
         )
         if result.answer:
             events.emit(AnswerEvent, answer=result.answer.model_dump(mode="json"))

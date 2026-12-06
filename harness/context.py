@@ -6,6 +6,7 @@ from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 
 from contracts import QueryContext
+from harness.budget import Budget
 from harness.events import EventStream
 from harness.mcp import McpServers
 
@@ -19,6 +20,7 @@ class RunCtx:
     routing: dict[str, str]
     models: dict[str, BaseChatModel]
     events: EventStream
+    budget: Budget
 
 
 class State(TypedDict, total=False):
@@ -30,3 +32,4 @@ class State(TypedDict, total=False):
     narrative_error: str | None
     answer: dict[str, Any] | None
     failure: dict[str, Any] | None
+    usage: dict[str, Any]
