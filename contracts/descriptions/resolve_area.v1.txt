@@ -1,0 +1,1 @@
+Turn a loosely-named or numbered Chicago Community Area into its official ID and name.

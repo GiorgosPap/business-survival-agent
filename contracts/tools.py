@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
@@ -7,6 +8,21 @@ CONTRACT_VERSION = "1.0.0"
 
 H3_PATTERN = r"^[0-9a-f]{15}$"
 H3 = Annotated[str, Field(pattern=H3_PATTERN)]
+
+WALK_IN_CATEGORIES: tuple[str, ...] = (
+    "cafes",
+    "restaurants",
+    "convenience",
+    "phones",
+    "clothing",
+    "personal_care",
+    "fitness",
+    "furniture_home",
+    "neighbourhood_services",
+    "general_merchandise",
+)
+
+WalkInCategory = Literal[*WALK_IN_CATEGORIES]
 
 
 class ResolveLocationArgs(BaseModel):
@@ -23,6 +39,35 @@ class ResolveLocationResult(BaseModel):
     matched_address: str
     tract_2010: str
     community_area: CommunityArea
+    ui: dict[str, Any] | None = None
+
+
+class ResolveAreaArgs(BaseModel):
+    name_or_number: str
+
+
+class ResolveAreaResult(BaseModel):
+    id: int
+    name: str
+
+
+class FindBusinessArgs(BaseModel):
+    name_query: str
+    community_area: int | None = Field(None, ge=1, le=77)
+
+
+class BusinessCandidate(BaseModel):
+    business_id: str
+    category: WalkInCategory
+    address: str
+    location: H3
+    status_on_as_of: Literal["active", "ended"]
+
+
+class FindBusinessResult(BusinessCandidate):
+    """A single, unambiguous name match. Several or no fits come back as `AMBIGUOUS_MATCH`/`NO_MATCH` instead."""
+
+    ui: dict[str, Any] | None = None
 
 
 class PlannedOpening(BaseModel):
@@ -135,12 +180,22 @@ class StreetHistoryResult(BaseModel):
     recent_exits: list[dict] = Field(description="at most 20")
 
 
+DESCRIPTIONS_DIR = Path(__file__).parent / "descriptions"
+
+
 @dataclass(frozen=True)
 class ToolSpec:
+    """`description` is read from `descriptions/<name>.v<description_version>.txt` (#28): a wording change is a new file and a version bump."""
+
     name: str
-    description: str
+    description_version: int
     args: type[BaseModel]
     result: type[BaseModel]
+    description: str = field(init=False)
+
+    def __post_init__(self) -> None:
+        path = DESCRIPTIONS_DIR / f"{self.name}.v{self.description_version}.txt"
+        object.__setattr__(self, "description", path.read_text().strip())
 
 
 TOOLS: dict[str, ToolSpec] = {
@@ -148,34 +203,37 @@ TOOLS: dict[str, ToolSpec] = {
     for spec in (
         ToolSpec(
             name="resolve_location",
-            description="Turn a Chicago street address into its H3 location, census tract and Community Area.",
+            description_version=1,
             args=ResolveLocationArgs,
             result=ResolveLocationResult,
         ),
         ToolSpec(
+            name="resolve_area",
+            description_version=1,
+            args=ResolveAreaArgs,
+            result=ResolveAreaResult,
+        ),
+        ToolSpec(
+            name="find_business",
+            description_version=1,
+            args=FindBusinessArgs,
+            result=FindBusinessResult,
+        ),
+        ToolSpec(
             name="score_openings",
-            description=(
-                "Score 1 to 4 Planned Openings. Each opening is an H3 location and a Walk-in Category. "
-                "Returns the Survival Probability p, its interval, the Category Average, drivers and Lookalikes."
-            ),
+            description_version=1,
             args=ScoreOpeningsArgs,
             result=ScoreOpeningsResult,
         ),
         ToolSpec(
             name="scan_area",
-            description=(
-                "Score every cell of one Community Area for a Walk-in Category. "
-                "Returns counts, the Category Average and up to 10 highlighted cells, best first."
-            ),
+            description_version=1,
             args=ScanAreaArgs,
             result=ScanAreaResult,
         ),
         ToolSpec(
             name="street_history",
-            description=(
-                "Count Openings, Exits and lapses per year on one street between two house numbers, "
-                "optionally for one Walk-in Category, plus the businesses active on the as-of date."
-            ),
+            description_version=1,
             args=StreetHistoryArgs,
             result=StreetHistoryResult,
         ),

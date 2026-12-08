@@ -1,0 +1,1 @@
+Score 1 to 4 Planned Openings. Each opening is an H3 location and a Walk-in Category. Returns the Survival Probability p, its interval, the Category Average, drivers and Lookalikes.

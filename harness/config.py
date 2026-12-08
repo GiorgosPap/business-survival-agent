@@ -22,6 +22,8 @@ ROLES = ("tool_caller", "final_answer")
 ROUTING: Mapping[str, str] = MappingProxyType(
     {
         "resolve_location": "chicago-data-mcp",
+        "resolve_area": "chicago-data-mcp",
+        "find_business": "chicago-data-mcp",
         "score_openings": "models-mcp",
         "scan_area": "models-mcp",
         "street_history": "chicago-data-mcp",
