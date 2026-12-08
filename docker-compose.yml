@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpass}
+      POSTGRES_DB: chicago
+    ports:
+      - "5432:5432"
+    volumes:
+      # Schema and grants only, in that order; `docker-entrypoint-initdb.d` runs files
+      # alphabetically, hence the numbered names. fixtures.sql is test-only (tests/chicago_data_mcp_server)
+      # and is not loaded here: real data ingest is a follow-up, blocked on the Data & labels
+      # pipeline (#17), so this compose stack starts with an empty, real schema.
+      - ./chicago_data_mcp/sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./chicago_data_mcp/sql/grants.sql:/docker-entrypoint-initdb.d/02_grants.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d chicago"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  chicago-data-mcp:
+    build:
+      context: .
+      dockerfile: chicago_data_mcp/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://app_readonly:app_readonly@postgres:5432/chicago
+      GEOCODER_BASE_URL: https://geocoding.geo.census.gov/geocoder
+      HOST: 0.0.0.0
+      PORT: "8001"
+    ports:
+      - "8001:8001"

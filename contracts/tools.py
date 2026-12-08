@@ -8,6 +8,32 @@ CONTRACT_VERSION = "1.0.0"
 H3_PATTERN = r"^[0-9a-f]{15}$"
 H3 = Annotated[str, Field(pattern=H3_PATTERN)]
 
+WALK_IN_CATEGORIES: tuple[str, ...] = (
+    "cafes",
+    "restaurants",
+    "convenience",
+    "phones",
+    "clothing",
+    "personal_care",
+    "fitness",
+    "furniture_home",
+    "neighbourhood_services",
+    "general_merchandise",
+)
+
+WalkInCategory = Literal[
+    "cafes",
+    "restaurants",
+    "convenience",
+    "phones",
+    "clothing",
+    "personal_care",
+    "fitness",
+    "furniture_home",
+    "neighbourhood_services",
+    "general_merchandise",
+]
+
 
 class ResolveLocationArgs(BaseModel):
     address: str
@@ -23,6 +49,35 @@ class ResolveLocationResult(BaseModel):
     matched_address: str
     tract_2010: str
     community_area: CommunityArea
+    ui: dict[str, Any] | None = None
+
+
+class ResolveAreaArgs(BaseModel):
+    name_or_number: str
+
+
+class ResolveAreaResult(BaseModel):
+    id: int
+    name: str
+
+
+class FindBusinessArgs(BaseModel):
+    name_query: str
+    community_area: int | None = None
+
+
+class BusinessCandidate(BaseModel):
+    business_id: str
+    category: WalkInCategory
+    address: str
+    location: H3
+    status_on_as_of: Literal["active", "ended"]
+
+
+class FindBusinessResult(BusinessCandidate):
+    """A single, unambiguous name match. Several or no fits come back as `AMBIGUOUS_MATCH`/`NO_MATCH` instead."""
+
+    ui: dict[str, Any] | None = None
 
 
 class PlannedOpening(BaseModel):
@@ -151,6 +206,21 @@ TOOLS: dict[str, ToolSpec] = {
             description="Turn a Chicago street address into its H3 location, census tract and Community Area.",
             args=ResolveLocationArgs,
             result=ResolveLocationResult,
+        ),
+        ToolSpec(
+            name="resolve_area",
+            description="Turn a loosely-named or numbered Chicago Community Area into its official ID and name.",
+            args=ResolveAreaArgs,
+            result=ResolveAreaResult,
+        ),
+        ToolSpec(
+            name="find_business",
+            description=(
+                "Find a Business by name, optionally within one Community Area. "
+                "Returns an ID, category, address, H3 location and whether it was active on the as-of date."
+            ),
+            args=FindBusinessArgs,
+            result=FindBusinessResult,
         ),
         ToolSpec(
             name="score_openings",
