@@ -5,8 +5,7 @@ from datetime import date
 from contracts import ResolveAreaResult
 
 from chicago_data_mcp.db import Database
-
-SIMILARITY_THRESHOLD = 0.3
+from chicago_data_mcp.matching import SIMILARITY_THRESHOLD
 
 
 class AreaNotRecognised(Exception):

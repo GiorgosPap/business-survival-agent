@@ -2,6 +2,8 @@ from datetime import date
 
 from contracts import QueryContext
 
+from .conftest import call_without_query_context
+
 AS_OF = date(2025, 6, 30)
 
 
@@ -37,9 +39,7 @@ async def test_an_unrecognised_area_lists_the_3_closest_official_names(chicago_d
 
 
 async def test_a_call_without_a_query_context_is_rejected(chicago_data_mcp):
-    client = chicago_data_mcp._clients["chicago-data-mcp"]
-    async with client:
-        result = await client.call_tool_mcp("resolve_area", {"name_or_number": "22"}, meta={})
+    result = await call_without_query_context(chicago_data_mcp, "resolve_area", {"name_or_number": "22"})
 
     assert result.is_error
     assert result.structured_content["code"] == "INVALID_ARGUMENT"

@@ -9,8 +9,6 @@ import pytest
 import uvicorn
 
 from chicago_data_mcp.config import Settings
-from chicago_data_mcp.db import Database
-from chicago_data_mcp.geocoder import CensusGeocoder
 from chicago_data_mcp.server import build_app
 from harness.mcp import McpServers
 
@@ -64,6 +62,8 @@ async def chicago_data_mcp(readonly_database_url):
             await task
 
 
-@pytest.fixture
-def admin_database_url() -> str:
-    return ADMIN_DATABASE_URL
+async def call_without_query_context(servers: McpServers, tool: str, args: dict):
+    """Bypasses `McpServers.call`, which always attaches a QueryContext, to prove a server rejects a bare call."""
+    client = servers._clients["chicago-data-mcp"]
+    async with client:
+        return await client.call_tool_mcp(tool, args, meta={})

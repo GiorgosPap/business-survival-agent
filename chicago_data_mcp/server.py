@@ -28,7 +28,7 @@ from chicago_data_mcp.geocoder import AddressNotFound, CensusGeocoder, OutsideCh
 from chicago_data_mcp.location import TractNotMapped
 from chicago_data_mcp.location import resolve_location as resolve_location_domain
 from chicago_data_mcp.mcp_result import fail, ok
-from chicago_data_mcp.query_context import InvalidQueryContext, bind_query_context, latest_data_date
+from chicago_data_mcp.query_context import latest_data_date, require_query_context
 
 
 def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGeocoder | None = None) -> MCPServer:
@@ -46,10 +46,9 @@ def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGe
     server = MCPServer("chicago-data-mcp", version=CONTRACT_VERSION, lifespan=lifespan)
 
     async def handle_resolve_location(ctx: Context, address: str) -> CallToolResult:
-        try:
-            query = await bind_query_context(db, dict(ctx.request_context.meta or {}))
-        except InvalidQueryContext as e:
-            return fail(ToolError(code="INVALID_ARGUMENT", message=str(e), hint=e.hint))
+        query = await require_query_context(db, ctx)
+        if isinstance(query, CallToolResult):
+            return query
         try:
             result = await resolve_location_domain(db, geocoder, address, query.as_of)
         except OutsideChicago:
@@ -67,10 +66,9 @@ def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGe
         return ok(result)
 
     async def handle_resolve_area(ctx: Context, name_or_number: str) -> CallToolResult:
-        try:
-            query = await bind_query_context(db, dict(ctx.request_context.meta or {}))
-        except InvalidQueryContext as e:
-            return fail(ToolError(code="INVALID_ARGUMENT", message=str(e), hint=e.hint))
+        query = await require_query_context(db, ctx)
+        if isinstance(query, CallToolResult):
+            return query
         try:
             result = await resolve_area_domain(db, name_or_number, query.as_of)
         except AreaNotRecognised as e:
@@ -86,10 +84,9 @@ def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGe
     async def handle_find_business(
         ctx: Context, name_query: str, community_area: int | None = None
     ) -> CallToolResult:
-        try:
-            query = await bind_query_context(db, dict(ctx.request_context.meta or {}))
-        except InvalidQueryContext as e:
-            return fail(ToolError(code="INVALID_ARGUMENT", message=str(e), hint=e.hint))
+        query = await require_query_context(db, ctx)
+        if isinstance(query, CallToolResult):
+            return query
         try:
             result = await find_business_domain(db, name_query, community_area, query.as_of)
         except NoMatch:

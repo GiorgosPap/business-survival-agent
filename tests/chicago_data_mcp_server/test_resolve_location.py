@@ -2,6 +2,7 @@ from datetime import date
 
 from contracts import QueryContext
 
+from .conftest import call_without_query_context
 from .fake_geocoder import IN_CHICAGO_ADDRESS, OUTSIDE_CHICAGO_ADDRESS
 
 AS_OF = date(2025, 6, 30)
@@ -53,9 +54,7 @@ async def test_an_unmatched_address_is_rejected_with_a_hint(chicago_data_mcp):
 
 
 async def test_a_call_without_a_query_context_is_rejected(chicago_data_mcp):
-    client = chicago_data_mcp._clients["chicago-data-mcp"]
-    async with client:
-        result = await client.call_tool_mcp("resolve_location", {"address": IN_CHICAGO_ADDRESS}, meta={})
+    result = await call_without_query_context(chicago_data_mcp, "resolve_location", {"address": IN_CHICAGO_ADDRESS})
 
     assert result.is_error
     assert result.structured_content["code"] == "INVALID_ARGUMENT"

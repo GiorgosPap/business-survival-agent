@@ -5,8 +5,10 @@ from datetime import date
 from contracts import BusinessCandidate, FindBusinessResult
 
 from chicago_data_mcp.db import Database
+from chicago_data_mcp.matching import SIMILARITY_THRESHOLD
 
-SIMILARITY_THRESHOLD = 0.3
+# The spec (#28) only says several fits come back `AMBIGUOUS_MATCH`; it does not say how close a
+# second fit has to be to count. This margin is our own choice, not one the spec makes.
 AMBIGUITY_MARGIN = 0.1
 MAX_CANDIDATES = 5
 

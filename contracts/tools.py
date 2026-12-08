@@ -21,18 +21,7 @@ WALK_IN_CATEGORIES: tuple[str, ...] = (
     "general_merchandise",
 )
 
-WalkInCategory = Literal[
-    "cafes",
-    "restaurants",
-    "convenience",
-    "phones",
-    "clothing",
-    "personal_care",
-    "fitness",
-    "furniture_home",
-    "neighbourhood_services",
-    "general_merchandise",
-]
+WalkInCategory = Literal[*WALK_IN_CATEGORIES]
 
 
 class ResolveLocationArgs(BaseModel):
