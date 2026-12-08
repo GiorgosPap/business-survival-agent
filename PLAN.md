@@ -148,7 +148,7 @@ Offline: ingest → labels → point-in-time features → train + backtest → e
 - **Couldn't-finish reasons:** a budget limit, `invalid_answer`, `model_error`, `tool_unavailable`, `harness_error` (a bug in the harness itself, e.g. a tool with no route).
 - **Prompts:** Python constants in `agent/prompts.py`, rendered with `str.format`. Each prompt, and the tool descriptions as one set, has an 8-hex SHA-256 content hash, recorded on every trace and eval report row.
 - **Budget counting:** a LangChain callback counts tokens and tool calls into graph state.
-- **Number checker:** every figure in a claim is matched against the values at that claim's refs. It runs in **Evidentrace**: the harness attaches an `output_contract` + `verification_rules` to each trace, and custom comparators (`evidentrace_sdk.register_comparator`) hold the matching rules (what counts as a figure, units such as 61% vs `0.612`, rounding, derived figures). The agent never acts on the result: no repair, no dropped claims, no failed run. It only ships the trace; Evidentrace returns PASS/FAIL + evidence per rule ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/13), ADR 0004).
+- **Number checker:** every figure in a claim is matched against the values at that claim's refs. It runs in **Evidentrace**, against the trace the harness ships after each Run; the repo holds the matching rules (what counts as a figure, units such as 61% vs `0.612`, rounding, derived figures). The agent never acts on the result: no repair, no dropped claims, no failed run. It only ships the trace; Evidentrace returns PASS/FAIL + evidence per rule ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/13), ADR 0004).
 - OpenTelemetry tracing to Langfuse (self-hosted) for debugging; the same runs also go to Evidentrace, which judges whether the agent performs well (number checks first).
 - **Memory (multi-turn):** `thread_id` = the **Conversation**, `run_id` = one **Run**. Only earlier answers (explanation + card) carry over, never raw tool results; seen H3 IDs carry over; budgets stay per Run; claims cite only the current Run's results. Checkpointer: `MemorySaver` in v1 (lost on restart), `AsyncPostgresSaver` in v2. No crash-resume. Evals stay single-turn.
 - Structured output via `json_schema`, kept separate from tool calls.
@@ -257,7 +257,7 @@ business-survival-agent/
   data/        ingest → labels → features (as_of-safe), category mapping YAML
   baselines/   logreg, lightgbm
   contracts/   Pydantic tool schemas, error codes, QueryContext (→ JSON Schema → TS types)
-  harness/     registry, budgets, validation, tracing, Evidentrace contract + comparators
+  harness/     registry, budgets, validation, tracing, Evidentrace export + figure checks
   agent/       graph, prompts, schemas
   mcp/         chicago-data/ (py)  places/ (ts)  models/ (py)
   lookalikes/  index, search, retrieval eval
