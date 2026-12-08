@@ -27,6 +27,25 @@
       "title": "AnswerEvent",
       "type": "object"
     },
+    "FieldProblem": {
+      "description": "One argument that breaks the tool's contract: its path and the rule it breaks, never the value sent.",
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "problem": {
+          "title": "Problem",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "problem"
+      ],
+      "title": "FieldProblem",
+      "type": "object"
+    },
     "Phase": {
       "properties": {
         "t": {
@@ -240,6 +259,21 @@
           ],
           "default": null,
           "title": "Candidates"
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FieldProblem"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fields"
         }
       },
       "required": [

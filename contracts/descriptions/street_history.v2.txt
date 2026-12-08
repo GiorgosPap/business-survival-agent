@@ -1,0 +1,1 @@
+Count Openings, Exits and Lapses per year on one street between two house numbers, optionally for one Walk-in Category, plus the businesses active on the as-of date.

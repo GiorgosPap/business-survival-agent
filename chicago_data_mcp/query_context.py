@@ -11,7 +11,12 @@ from chicago_data_mcp.db import Database
 from chicago_data_mcp.mcp_result import ToolFailure
 
 
-def _invalid(message: str, hint: str) -> ToolFailure:
+# The LLM never sees the QueryContext (ADR 0003): these errors name the problem but never its values,
+# and tell the LLM it cannot fix it, since the harness binds the QueryContext, not the LLM.
+NOT_YOURS_TO_FIX = "The harness sets the QueryContext; do not retry or change your arguments."
+
+
+def _invalid(message: str, hint: str = NOT_YOURS_TO_FIX) -> ToolFailure:
     return ToolFailure(ToolError(code="INVALID_ARGUMENT", message=message, hint=hint))
 
 
@@ -28,20 +33,14 @@ async def bind_query_context(db: Database, meta: dict[str, Any] | None) -> Query
     """Every tool checks as_of freshness, even ones that ignore as_of (#28): one QueryContext is valid everywhere or nowhere."""
     raw = dict(meta or {}).get(QUERY_CONTEXT_META_KEY)
     if raw is None:
-        raise _invalid(
-            "missing QueryContext",
-            "Every call needs a QueryContext in `_meta`; the harness injects it, not you.",
-        )
+        raise _invalid("the call has no QueryContext")
     try:
         query = QueryContext.model_validate(raw)
     except ValidationError as e:
-        raise _invalid(f"malformed QueryContext: {e}", "Fix the QueryContext's as_of, exclude_business_ids and run_id.") from e
+        raise _invalid("the QueryContext is malformed") from e
     latest = await latest_data_date(db)
     if latest is None:
-        raise _invalid(NO_DATA_LOADED, "Load the licence data; no tool can answer until then.")
+        raise _invalid(NO_DATA_LOADED)
     if query.as_of > latest:
-        raise _invalid(
-            f"as_of {query.as_of} is after the latest loaded data date {latest}",
-            f"Use an as_of on or before {latest}.",
-        )
+        raise _invalid("the QueryContext's as_of is after the latest loaded data date")
     return query

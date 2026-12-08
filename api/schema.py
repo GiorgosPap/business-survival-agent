@@ -1,4 +1,4 @@
-"""Writes the JSON Schema of the event stream and the Answer, for the UI's generated TS types.
+"""Writes the JSON Schema of the event stream, the Answer and the tool contracts, for generated TS types.
 
     uv run python -m api.schema [out_dir]    (default: contracts/schema)
 """
@@ -9,14 +9,34 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
-from contracts import Event
+from contracts import CONTRACT_VERSION, TOOLS, Event, QueryContext, ToolError
 from harness import Answer
 
 SCHEMA_DIR = Path(__file__).resolve().parents[1] / "contracts" / "schema"
 
+
+
+def tools_schema() -> dict:
+    """Every tool's args and result, the QueryContext and the error payload (#28), for `places-mcp`'s TS types."""
+    return {
+        "contract_version": CONTRACT_VERSION,
+        "tools": {
+            name: {
+                "description_version": spec.description_version,
+                "args": spec.args.model_json_schema(),
+                "result": spec.result.model_json_schema(),
+            }
+            for name, spec in TOOLS.items()
+        },
+        "query_context": QueryContext.model_json_schema(),
+        "error": ToolError.model_json_schema(),
+    }
+
+
 SCHEMAS = {
     "event.schema.json": TypeAdapter(Event).json_schema(),
     "answer.schema.json": Answer.model_json_schema(),
+    "tools.schema.json": tools_schema(),
 }
 
 

@@ -147,7 +147,8 @@ async def test_a_community_area_outside_1_to_77_is_rejected_as_invalid_argument(
 
     assert not ok
     assert payload["code"] == "INVALID_ARGUMENT"
-    assert "community_area" in payload["message"]
+    assert [f["field"] for f in payload["fields"]] == ["community_area"]
+    assert "78" not in str(payload)
 
 
 async def test_the_name_query_never_appears_in_an_error(chicago_data_mcp):

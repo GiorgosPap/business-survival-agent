@@ -16,7 +16,7 @@ from mcp.server.mcpserver.exceptions import ResourceError
 from mcp_types import CallToolResult
 from pydantic import BaseModel, ValidationError
 
-from contracts import CONTRACT_VERSION, LATEST_DATA_DATE_URI, TOOLS, QueryContext, ToolError
+from contracts import CONTRACT_VERSION, LATEST_DATA_DATE_URI, TOOLS, QueryContext, ToolError, invalid_arguments
 
 from chicago_data_mcp.area import resolve_area
 from chicago_data_mcp.business import find_business
@@ -29,7 +29,7 @@ from chicago_data_mcp.query_context import NO_DATA_LOADED, bind_query_context, l
 
 logger = logging.getLogger(__name__)
 
-Run = Callable[[Any, QueryContext], Awaitable[BaseModel]]
+ToolRunner = Callable[[Any, QueryContext], Awaitable[BaseModel]]
 
 
 def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGeocoder | None = None) -> MCPServer:
@@ -47,12 +47,12 @@ def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGe
     server = MCPServer("chicago-data-mcp", version=CONTRACT_VERSION, lifespan=lifespan)
 
     _add_tool(server, db, "resolve_location", lambda args, query: resolve_location(db, geocoder, args.address, query.as_of))
-    _add_tool(server, db, "resolve_area", lambda args, query: resolve_area(db, args.name_or_number, query.as_of))
+    _add_tool(server, db, "resolve_area", lambda args, query: resolve_area(db, settings.matching, args.name_or_number, query.as_of))
     _add_tool(
         server,
         db,
         "find_business",
-        lambda args, query: find_business(db, args.name_query, args.community_area, query.as_of),
+        lambda args, query: find_business(db, settings.matching, args.name_query, args.community_area, query.as_of),
     )
 
     @server.resource(LATEST_DATA_DATE_URI)
@@ -65,7 +65,7 @@ def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGe
     return server
 
 
-def _add_tool(server: MCPServer, db: Database, name: str, run: Run) -> None:
+def _add_tool(server: MCPServer, db: Database, name: str, run: ToolRunner) -> None:
     """Registers `run` behind the one path every tool shares: QueryContext, contract args, then the error payload.
 
     The handler takes loose `Any` parameters so the SDK never rejects arguments itself: its
@@ -77,7 +77,10 @@ def _add_tool(server: MCPServer, db: Database, name: str, run: Run) -> None:
     async def handle(ctx: Context, **raw: Any) -> CallToolResult:
         try:
             query = await bind_query_context(db, ctx.request_context.meta)
-            args = _validate(spec.args, {k: v for k, v in raw.items() if v is not None})
+            try:
+                args = spec.args.model_validate({k: v for k, v in raw.items() if v is not None})
+            except ValidationError as e:
+                raise ToolFailure(invalid_arguments(name, e)) from e
             return to_mcp(await run(args, query))
         except ToolFailure as e:
             return to_mcp(e.error)
@@ -93,17 +96,3 @@ def _add_tool(server: MCPServer, db: Database, name: str, run: Run) -> None:
     handle.__signature__ = inspect.Signature(params, return_annotation=CallToolResult)
     server.add_tool(handle, name=name, description=spec.description)
 
-
-def _validate(model: type[BaseModel], raw: dict[str, Any]) -> BaseModel:
-    try:
-        return model.model_validate(raw)
-    except ValidationError as e:
-        # Field and rule only, never the rejected value: it is the LLM's free text.
-        problems = "; ".join(f"{'.'.join(map(str, err['loc']))}: {err['msg']}" for err in e.errors())
-        raise ToolFailure(
-            ToolError(
-                code="INVALID_ARGUMENT",
-                message=f"invalid arguments: {problems}",
-                hint="Fix the named arguments to match the tool's input schema and call again.",
-            )
-        ) from e

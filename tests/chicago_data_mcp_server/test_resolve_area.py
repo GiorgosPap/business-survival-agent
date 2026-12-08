@@ -46,6 +46,8 @@ async def test_an_as_of_after_the_latest_loaded_data_date_is_rejected(chicago_da
 
     assert not ok
     assert payload["code"] == "INVALID_ARGUMENT"
+    # The LLM never sees the QueryContext (ADR 0003), so neither date may leak into the error.
+    assert "2099" not in str(payload) and "2026" not in str(payload)
 
 
 async def test_a_missing_argument_is_rejected_as_invalid_argument(chicago_data_mcp):
@@ -53,5 +55,5 @@ async def test_a_missing_argument_is_rejected_as_invalid_argument(chicago_data_m
 
     assert not ok
     assert payload["code"] == "INVALID_ARGUMENT"
-    assert "name_or_number" in payload["message"]
+    assert [f["field"] for f in payload["fields"]] == ["name_or_number"]
     assert payload["hint"]

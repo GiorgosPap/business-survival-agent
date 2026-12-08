@@ -137,7 +137,7 @@ uv run uvicorn api.main:app --factory --port 8000
 
 The API keeps the Runs and the Conversations in memory. The API does not delete them. A restart deletes them.
 To continue a Conversation, send the `thread_id` from `run_started` with the next question.
-To write the JSON Schema of the events and the Answer, use `uv run python -m api.schema`.
+To write the JSON Schema of the events, the Answer and the tool contracts, use `uv run python -m api.schema`.
 
 ### Run the tests
 
