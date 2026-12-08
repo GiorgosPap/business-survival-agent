@@ -12,12 +12,12 @@ from langgraph.runtime import Runtime
 from pydantic import ValidationError
 
 from agent import prompts
-from agent.narrative import Narrative
+from agent.explanation import Explanation
 from contracts import ToolCall, ToolError, ToolOk, ToolResult
 from harness import guards
 from harness.context import RunCtx, State
 from harness.pointers import MISSING, resolve
-from harness.result import Answer, LedgerEntry, failed
+from harness.result import Answer, ToolCallRecord, failed
 from harness.retries import tool_glitch
 
 HARNESS = "harness"
@@ -38,9 +38,9 @@ async def bind_context(state: State, runtime: Runtime[RunCtx]) -> State:
             HumanMessage(state["question"]),
         ],
         "results": {},
-        "ledger": [],
-        "narrative": None,
-        "narrative_error": None,
+        "tool_call_records": [],
+        "explanation": None,
+        "explanation_error": None,
         "answer": None,
         "failure": None,
     }
@@ -49,7 +49,7 @@ async def bind_context(state: State, runtime: Runtime[RunCtx]) -> State:
 async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
     ctx = runtime.context
     results = dict(state["results"])
-    ledger = list(state["ledger"])
+    tool_call_records = list(state["tool_call_records"])
     issued = state.get("results_issued", 0)
     seen = set(state.get("seen_h3", ()))
     replies = []
@@ -58,7 +58,7 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
         return {
             "messages": replies,
             "results": results,
-            "ledger": ledger,
+            "tool_call_records": tool_call_records,
             "results_issued": issued,
             "seen_h3": seen,
             "usage": ctx.budget.usage(),
@@ -90,7 +90,7 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
                     ctx.events.emit(ToolResult, id=result_id, ms=ms, ok=ToolOk(result=llm_part, ui=payload.get("ui")))
                 else:
                     ctx.events.emit(ToolResult, id=result_id, ms=ms, error=ToolError.model_validate(payload))
-                entry = LedgerEntry(
+                entry = ToolCallRecord(
                     id=result_id,
                     server=server,
                     tool=call["name"],
@@ -100,7 +100,7 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
                     ms=ms,
                     retried=glitch and attempt == 0,
                 )
-                ledger.append(entry.model_dump())
+                tool_call_records.append(entry.model_dump())
                 if not glitch:
                     break
             if glitch:
@@ -112,7 +112,7 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
             else:
                 content = {"tool_result": result_id, "error": llm_part}
             replies.append(ToolMessage(content=json.dumps(content), tool_call_id=call["id"]))
-            if not ok and payload.get("code") == "INVALID_ARGUMENT" and _invalid_count(ledger, call["name"]) > 1:
+            if not ok and payload.get("code") == "INVALID_ARGUMENT" and _invalid_count(tool_call_records, call["name"]) > 1:
                 detail = [f"second INVALID_ARGUMENT for {call['name']}: {llm_part}"]
                 return out(**failed("model_error", detail))
     except Exception as e:
@@ -121,32 +121,32 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
     return out()
 
 
-def _invalid_count(ledger: list[dict], tool: str) -> int:
-    return sum(e["tool"] == tool and e["error_code"] == "INVALID_ARGUMENT" for e in ledger)
+def _invalid_count(tool_call_records: list[dict], tool: str) -> int:
+    return sum(e["tool"] == tool and e["error_code"] == "INVALID_ARGUMENT" for e in tool_call_records)
 
 
 async def validate(state: State, runtime: Runtime[RunCtx]) -> State:
     runtime.context.events.phase("checking")
-    if state.get("narrative_error"):
-        return _invalid([f"narrative does not parse: {state['narrative_error']}"])
-    narrative = Narrative.model_validate(state["narrative"])
+    if state.get("explanation_error"):
+        return _invalid([f"explanation does not parse: {state['explanation_error']}"])
+    explanation = Explanation.model_validate(state["explanation"])
     problems = []
-    if not narrative.headline.text.strip():
+    if not explanation.headline.text.strip():
         problems.append("headline is empty")
-    if len(narrative.claims) > prompts.MAX_CLAIMS:
-        problems.append(f"{len(narrative.claims)} claims, at most {prompts.MAX_CLAIMS} allowed")
-    if len(narrative.follow_ups) > prompts.MAX_FOLLOW_UPS:
-        problems.append(f"{len(narrative.follow_ups)} follow-ups, at most {prompts.MAX_FOLLOW_UPS} allowed")
-    problems += [f"claim {i} has no ref" for i, claim in enumerate(narrative.claims) if not claim.refs]
-    problems += _ref_problems(narrative, state["results"])
-    if narrative.kind == "refusal":
-        needed = _REFUSAL_NEEDS.get(narrative.refusal_reason)
-        if narrative.refusal_reason is None:
+    if len(explanation.claims) > prompts.MAX_CLAIMS:
+        problems.append(f"{len(explanation.claims)} claims, at most {prompts.MAX_CLAIMS} allowed")
+    if len(explanation.follow_ups) > prompts.MAX_FOLLOW_UPS:
+        problems.append(f"{len(explanation.follow_ups)} follow-ups, at most {prompts.MAX_FOLLOW_UPS} allowed")
+    problems += [f"claim {i} has no ref" for i, claim in enumerate(explanation.claims) if not claim.refs]
+    problems += _ref_problems(explanation, state["results"])
+    if explanation.kind == "refusal":
+        needed = _REFUSAL_NEEDS.get(explanation.refusal_reason)
+        if explanation.refusal_reason is None:
             problems.append("kind refusal needs a refusal_reason")
-        elif needed and not any(e["error_code"] == needed for e in state["ledger"]):
-            problems.append(f"refusal_reason {narrative.refusal_reason} needs a {needed} tool error in this Run")
-    elif _source(narrative.kind, state["results"]) is None:
-        problems.append(f"kind {narrative.kind} does not fit: {_KINDS[narrative.kind].needs}")
+        elif needed and not any(e["error_code"] == needed for e in state["tool_call_records"]):
+            problems.append(f"refusal_reason {explanation.refusal_reason} needs a {needed} tool error in this Run")
+    elif _source(explanation.kind, state["results"]) is None:
+        problems.append(f"kind {explanation.kind} does not fit: {_KINDS[explanation.kind].needs}")
     return _invalid(problems) if problems else {}
 
 
@@ -221,9 +221,9 @@ def _fits(kind: str, result: dict[str, Any]) -> bool:
         return False
 
 
-def _ref_problems(narrative: Narrative, results: dict[str, dict[str, Any]]) -> list[str]:
+def _ref_problems(explanation: Explanation, results: dict[str, dict[str, Any]]) -> list[str]:
     problems = []
-    for where, claim in [("headline", narrative.headline), *((f"claim {i}", c) for i, c in enumerate(narrative.claims))]:
+    for where, claim in [("headline", explanation.headline), *((f"claim {i}", c) for i, c in enumerate(explanation.claims))]:
         for ref in claim.refs:
             if ref.tool_result not in results:
                 problems.append(f"{where} cites {ref.tool_result}, not a tool result of this Run")
@@ -238,21 +238,21 @@ def _invalid(problems: list[str]) -> State:
 
 async def assemble(state: State, runtime: Runtime[RunCtx]) -> State:
     ctx = runtime.context
-    narrative = Narrative.model_validate(state["narrative"])
+    explanation = Explanation.model_validate(state["explanation"])
     answer = {
-        "kind": narrative.kind,
+        "kind": explanation.kind,
         "run_id": ctx.query.run_id,
         "question": state["question"],
         "as_of": ctx.query.as_of,
-        "narrative": narrative.model_dump(),
+        "explanation": explanation.model_dump(),
     }
     try:
-        if narrative.kind == "refusal":
-            answer["refusal"] = {"reason": narrative.refusal_reason}
+        if explanation.kind == "refusal":
+            answer["refusal"] = {"reason": explanation.refusal_reason}
         else:
-            kind = _KINDS[narrative.kind]
-            source = _source(narrative.kind, state["results"])
-            answer[narrative.kind] = kind.card(source)
+            kind = _KINDS[explanation.kind]
+            source = _source(explanation.kind, state["results"])
+            answer[explanation.kind] = kind.card(source)
             live = ["as_of_today"] if kind.as_of_today and ctx.as_of_defaulted else []
             answer["caveats"] = [*live, *kind.caveats(source)]
         Answer.model_validate(answer)

@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage
 from fakes import (
     CAFE_SITE,
     ScriptedChatModel,
-    narrative,
+    explanation,
     reply,
     resolve_location_result,
     score_openings_result,
@@ -19,7 +19,7 @@ from fakes import (
 AS_OF = date(2025, 6, 30)
 QUESTION = "Would a café survive at 1200 N Milwaukee Ave?"
 SCORE_CAFE = {"openings": [{"location": CAFE_SITE, "category": "cafes"}]}
-REFUSAL = narrative(
+REFUSAL = explanation(
     kind="refusal", headline="I could not score that site", refs=[], claims=[], refusal_reason="out_of_scope"
 )
 
@@ -41,7 +41,7 @@ async def test_an_h3_id_no_earlier_result_returned_is_rejected_without_calling_t
     [shown] = tool_messages(model)
     assert shown["error"]["code"] == "INVALID_ARGUMENT"
     assert CAFE_SITE in shown["error"]["hint"]
-    [entry] = result.ledger
+    [entry] = result.tool_call_records
     assert (entry.tool, entry.ok, entry.error_code) == ("score_openings", False, "INVALID_ARGUMENT")
 
 
@@ -53,7 +53,7 @@ async def test_an_unknown_tool_is_rejected_with_a_hint_naming_the_real_tools(mak
     [shown] = tool_messages(model)
     assert shown["error"]["code"] == "INVALID_ARGUMENT"
     assert "score_openings" in shown["error"]["hint"]
-    [entry] = result.ledger
+    [entry] = result.tool_call_records
     assert (entry.server, entry.ok, entry.error_code) == ("harness", False, "INVALID_ARGUMENT")
 
 
@@ -83,7 +83,7 @@ async def test_a_second_invalid_argument_for_the_same_tool_ends_the_run_as_model
     assert result.failure.reason == "model_error"
     assert (events[-1].type, events[-1].reason) == ("run_failed", "model_error")
     assert any("score_openings" in d for d in result.failure.detail)
-    assert [e.error_code for e in result.ledger] == ["INVALID_ARGUMENT", "INVALID_ARGUMENT"]
+    assert [e.error_code for e in result.tool_call_records] == ["INVALID_ARGUMENT", "INVALID_ARGUMENT"]
     assert len(model.calls) == 2
 
 
@@ -113,7 +113,7 @@ async def test_a_server_sent_invalid_argument_reaches_the_llm_with_its_hint(make
 
     [shown] = tool_messages(model)
     assert shown["error"] == sent
-    [entry] = result.ledger
+    [entry] = result.tool_call_records
     assert (entry.server, entry.error_code) == ("chicago-data-mcp", "INVALID_ARGUMENT")
 
 
@@ -127,11 +127,11 @@ async def test_several_tool_calls_in_one_message_run_one_by_one_in_order(make_ha
             {"id": "c2", "name": "score_openings", "args": SCORE_CAFE},
         ],
     )
-    model = ScriptedChatModel.of(both, reply(), narrative(refs=[{"tool_result": "tr_02", "path": "/openings/0/p"}]))
+    model = ScriptedChatModel.of(both, reply(), explanation(refs=[{"tool_result": "tr_02", "path": "/openings/0/p"}]))
 
     result = await make_harness(model).run(QUESTION, as_of=AS_OF)
 
-    assert [(e.id, e.tool, e.ok) for e in result.ledger] == [
+    assert [(e.id, e.tool, e.ok) for e in result.tool_call_records] == [
         ("tr_01", "resolve_location", True),
         ("tr_02", "score_openings", True),
     ]

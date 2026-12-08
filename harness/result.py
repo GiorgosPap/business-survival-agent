@@ -3,11 +3,11 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, model_validator
 
-from agent.narrative import AnswerKind, Narrative, RefusalReason
+from agent.explanation import AnswerKind, Explanation, RefusalReason
 from contracts import ErrorCode, FailureReason, ScanAreaResult, ScoredPlannedOpening, YearCounts
 
 
-class LedgerEntry(BaseModel):
+class ToolCallRecord(BaseModel):
     id: str
     server: str
     tool: str
@@ -53,13 +53,13 @@ class Refusal(BaseModel):
 
 
 class Answer(BaseModel):
-    """The card: the LLM's narrative plus figures copied from tool results, never from the narrative."""
+    """The card: the LLM's explanation plus figures copied from tool results, never from the explanation."""
 
     kind: AnswerKind
     run_id: str
     question: str
     as_of: date
-    narrative: Narrative
+    explanation: Explanation
     caveats: list[CaveatCode] = []
     prediction: ScoredPlannedOpening | None = None
     comparison: Comparison | None = None
@@ -73,7 +73,7 @@ class RunResult(BaseModel):
     thread_id: str
     answer: Answer | None = None
     failure: Failure | None = None
-    ledger: list[LedgerEntry]
+    tool_call_records: list[ToolCallRecord]
     usage: Usage
     prompt_hashes: dict[str, str]
     models: dict[str, str]

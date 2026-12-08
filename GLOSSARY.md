@@ -104,6 +104,18 @@ _Avoid_: Turn, session, request
 A chain of **Runs** where each later Run sees the earlier answers, but not their raw tool results.
 _Avoid_: Thread, chat, session
 
+**Explanation**:
+The only part of an answer the LLM writes: a headline, claims and follow-ups. Each claim cites the tool results it rests on. The harness copies the figures the UI shows big from tool results, not from the **Explanation**.
+_Avoid_: Narrative, LLM output, response
+
+**Tool Call Record**:
+One row per tool call in a **Run**: the `tr_NN` ID, server, tool, arguments, success or error code, time taken and whether it was retried.
+_Avoid_: Ledger, ledger entry, tool log
+
+**QueryContext**:
+What the harness attaches to every MCP tool call in a **Run**: the **As-of Date**, the Businesses to exclude in backtest mode, and the run ID. MCP servers read it; the LLM never sees it, so it cannot move the date or unhide a Business.
+_Avoid_: Agent context, tool arguments
+
 **Business Survival Agent**:
 The single assistant that answers user questions about **Planned Openings**, using the model's **Survival Probability**, **Neighbours**, **Busyness** and **Lookalikes** as evidence.
 _Avoid_: Site analyst, business predictor, surveyor

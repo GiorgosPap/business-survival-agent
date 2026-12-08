@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from langchain_core.exceptions import OutputParserException
 
-from fakes import CAFE_SITE, ScriptedChatModel, narrative, reply, resolve_location_result, tool_call
+from fakes import CAFE_SITE, ScriptedChatModel, explanation, reply, resolve_location_result, tool_call
 from harness.config import ROUTING
 
 AS_OF = date(2025, 6, 30)
@@ -29,7 +29,7 @@ async def run_collecting(harness):
 
 def prediction_script(final=None) -> ScriptedChatModel:
     return ScriptedChatModel.of(
-        RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), final or narrative(refs=[REF])
+        RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), final or explanation(refs=[REF])
     )
 
 
@@ -78,7 +78,7 @@ async def test_a_result_of_an_unexpected_shape_ends_the_run_as_invalid_answer(ma
     models_mcp.reply("score_openings", {"scores": [0.6]})
 
     result = await run_collecting(
-        make_harness(prediction_script(narrative(refs=[{"tool_result": "tr_02", "path": "/scores/0"}])))
+        make_harness(prediction_script(explanation(refs=[{"tool_result": "tr_02", "path": "/scores/0"}])))
     )
 
     assert result.failure.reason == "invalid_answer"
@@ -92,7 +92,7 @@ async def test_a_card_that_does_not_build_ends_the_run_as_invalid_answer(make_ha
     assert result.failure.reason == "invalid_answer"
 
 
-async def test_a_narrative_the_parser_rejects_ends_the_run_as_invalid_answer(make_harness, models_mcp):
+async def test_a_explanation_the_parser_rejects_ends_the_run_as_invalid_answer(make_harness, models_mcp):
     models_mcp.reply("score_openings", {"openings": [{"p": 0.6}], "too_close_to_call": []})
     model = ScriptedChatModel.of(
         RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), OutputParserException("not JSON")

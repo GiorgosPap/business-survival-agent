@@ -137,7 +137,7 @@ def _harness_error(error: Exception) -> dict:
 
 
 def _run_result(state: dict, **fields: Any) -> RunResult:
-    fields["ledger"] = state.get("ledger", [])
+    fields["tool_call_records"] = state.get("tool_call_records", [])
     try:
         return RunResult(answer=state.get("answer"), failure=state.get("failure"), **fields)
     except ValidationError as e:

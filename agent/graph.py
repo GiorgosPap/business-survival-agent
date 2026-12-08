@@ -13,7 +13,7 @@ from langgraph.runtime import Runtime
 from pydantic import ValidationError
 
 from agent import prompts
-from agent.narrative import Narrative
+from agent.explanation import Explanation
 from contracts import TOOLS
 from harness import nodes
 from harness.context import RunCtx, State
@@ -44,17 +44,17 @@ async def final_answer(state: State, runtime: Runtime[RunCtx]) -> State:
     if "failure" in (spent := runtime.context.budget.check()):
         return spent
     runtime.context.events.phase("writing")
-    model = runtime.context.models["final_answer"].with_structured_output(Narrative, method="json_schema")
+    model = runtime.context.models["final_answer"].with_structured_output(Explanation, method="json_schema")
     usage = runtime.context.budget.usage
     try:
-        narrative = await with_model_retry(model).ainvoke(
+        explanation = await with_model_retry(model).ainvoke(
             [*state["messages"], HumanMessage(prompts.final_answer())], {"metadata": {"role": "final_answer"}}
         )
     except (ValidationError, OutputParserException) as e:
-        return {"narrative_error": str(e), "usage": usage()}
+        return {"explanation_error": str(e), "usage": usage()}
     except Exception as e:
         return {**model_error(e), "usage": usage()}
-    return {"narrative": narrative.model_dump(), "usage": usage()}
+    return {"explanation": explanation.model_dump(), "usage": usage()}
 
 
 def _after_tool_caller(state: State) -> str:

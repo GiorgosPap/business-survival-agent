@@ -5,7 +5,7 @@ import pytest
 from fakes import (
     CAFE_SITE,
     ScriptedChatModel,
-    narrative,
+    explanation,
     reply,
     resolve_location_result,
     score_openings_result,
@@ -53,7 +53,7 @@ async def test_the_13th_tool_call_ends_the_run_as_tool_calls_with_no_answer(make
 
     assert result.answer is None
     assert result.failure.reason == "tool_calls"
-    assert len(result.ledger) == 12
+    assert len(result.tool_call_records) == 12
     assert result.usage.tool_calls == 13
 
 
@@ -79,7 +79,7 @@ async def test_a_run_past_100k_tokens_ends_as_tokens_with_no_answer(make_harness
     assert result.answer is None
     assert result.failure.reason == "tokens"
     assert result.usage.tokens == 120_000
-    assert len(result.ledger) == 2
+    assert len(result.tool_call_records) == 2
 
 
 HOSTED = "anthropic:claude-test"
@@ -100,7 +100,7 @@ async def test_a_hosted_run_past_50_cents_ends_as_cost_with_no_answer(make_harne
     assert result.answer is None
     assert result.failure.reason == "cost"
     assert result.usage.cost_usd == pytest.approx(0.60)
-    assert len(result.ledger) == 2
+    assert len(result.tool_call_records) == 2
 
 
 async def test_an_ollama_model_costs_nothing_even_when_a_price_is_listed(make_harness, models_mcp):
@@ -121,7 +121,7 @@ async def test_a_finished_local_run_reports_its_usage_at_no_cost(make_harness, m
         tool_call("resolve_location", RESOLVE_CAFE, "c0"),
         tool_call("score_openings", SCORE_CAFE),
         reply(),
-        narrative(refs=[{"tool_result": "tr_02", "path": "/openings/0/p"}]),
+        explanation(refs=[{"tool_result": "tr_02", "path": "/openings/0/p"}]),
     )
 
     result = await make_harness(model, clock=SteppingClock(step_s=1)).run(QUESTION, as_of=AS_OF)
@@ -138,12 +138,12 @@ async def test_a_call_the_harness_rejects_still_counts_as_a_tool_call(make_harne
         tool_call("resolve_location", RESOLVE_CAFE, "c1"),
         tool_call("score_openings", SCORE_CAFE, "c2"),
         reply(),
-        narrative(refs=[{"tool_result": "tr_03", "path": "/openings/0/p"}]),
+        explanation(refs=[{"tool_result": "tr_03", "path": "/openings/0/p"}]),
     )
 
     result = await make_harness(model).run(QUESTION, as_of=AS_OF)
 
     assert result.failure is None
-    rejected, _, _ = result.ledger
+    rejected, _, _ = result.tool_call_records
     assert (rejected.server, rejected.error_code) == ("harness", "INVALID_ARGUMENT")
     assert result.usage.tool_calls == 3

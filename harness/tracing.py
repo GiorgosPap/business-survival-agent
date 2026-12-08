@@ -21,7 +21,7 @@ def default_langfuse() -> Langfuse | None:
 
 
 def h3_latlng(value: Any) -> dict[str, tuple[float, float]]:
-    """Every H3 ID in a JSON value, decoded to (lat, lng), so a trace shows places, not only IDs (ADR 0003)."""
+    """Every H3 ID in a JSON value, decoded to (lat, lng), so a trace shows places, not only IDs."""
     return {cell: h3.cell_to_latlng(cell) for cell in h3_ids(value) if h3.is_valid_cell(cell)}
 
 

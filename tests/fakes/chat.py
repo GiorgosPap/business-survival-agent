@@ -51,7 +51,7 @@ def reply(text: str = "") -> AIMessage:
     return AIMessage(content=text, usage_metadata=USAGE)
 
 
-def narrative(
+def explanation(
     kind: str = "prediction",
     headline: str = "Likely to survive",
     claims: Iterable[dict] | None = None,
@@ -59,7 +59,7 @@ def narrative(
     refs: Iterable[dict] = ({"tool_result": "tr_01", "path": "/openings/0/p"},),
     refusal_reason: str | None = None,
 ) -> AIMessage:
-    """The final_answer model's reply: a narrative as JSON text."""
+    """The final_answer model's reply: a explanation as JSON text."""
     if claims is None:
         claims = [{"text": "The model gives 61%.", "refs": list(refs)}]
     body = {

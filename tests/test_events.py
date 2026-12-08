@@ -8,7 +8,7 @@ from fakes import (
     CAFE_SITE,
     UI_MARKER,
     ScriptedChatModel,
-    narrative,
+    explanation,
     reply,
     resolve_location_result,
     score_openings_result,
@@ -29,7 +29,7 @@ def cafe_address(chicago_data_mcp):
 
 def prediction_script(*final) -> ScriptedChatModel:
     return ScriptedChatModel.of(
-        RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), *(final or (narrative(refs=[REF]),))
+        RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), *(final or (explanation(refs=[REF]),))
     )
 
 
@@ -89,7 +89,7 @@ async def test_tool_result_carries_the_ui_part_the_model_never_saw(make_harness,
 async def test_a_tool_error_reaches_the_stream_with_its_code(make_harness, models_mcp):
     models_mcp.reply("score_openings", tool_error("UNSUPPORTED_CATEGORY", hint="try cafes"))
     model = ScriptedChatModel.of(
-        RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), narrative(kind="refusal", refs=[])
+        RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), explanation(kind="refusal", refs=[])
     )
 
     _, events = await run_collecting(make_harness(model))
@@ -102,7 +102,7 @@ async def test_a_tool_error_reaches_the_stream_with_its_code(make_harness, model
 async def test_the_ui_part_of_a_tool_error_never_reaches_the_llm(make_harness, models_mcp):
     models_mcp.reply("score_openings", {**tool_error("UNSUPPORTED_CATEGORY"), "ui": {"name": UI_MARKER}})
     model = ScriptedChatModel.of(
-        RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), narrative(kind="refusal", refs=[])
+        RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), explanation(kind="refusal", refs=[])
     )
 
     await run_collecting(make_harness(model))
@@ -114,7 +114,7 @@ async def test_the_ui_part_of_a_tool_error_never_reaches_the_llm(make_harness, m
 async def test_a_run_that_cannot_finish_ends_with_one_run_failed_and_no_answer(make_harness, models_mcp):
     models_mcp.reply("score_openings", score_openings_result())
 
-    result, events = await run_collecting(make_harness(prediction_script(narrative(headline=" "))))
+    result, events = await run_collecting(make_harness(prediction_script(explanation(headline=" "))))
 
     terminal = [e for e in events if e.type in ("answer", "run_failed")]
     assert [e.type for e in terminal] == ["run_failed"]

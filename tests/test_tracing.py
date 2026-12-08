@@ -7,7 +7,7 @@ from fakes import (
     CAFE_SITE,
     UI_MARKER,
     ScriptedChatModel,
-    narrative,
+    explanation,
     reply,
     resolve_location_result,
     score_openings_result,
@@ -30,7 +30,7 @@ def prediction_script(*final) -> ScriptedChatModel:
         tool_call("resolve_location", {"address": "1200 N Milwaukee Ave"}, "c0"),
         tool_call("score_openings", SCORE_CAFE),
         reply(),
-        *(final or (narrative(refs=[REF]),)),
+        *(final or (explanation(refs=[REF]),)),
     )
 
 
@@ -88,7 +88,7 @@ async def test_the_trace_metadata_says_what_produced_the_run_and_how_it_ended(ma
 async def test_a_couldnt_finish_run_names_its_failure_reason_as_the_outcome(make_harness, models_mcp, langfuse):
     models_mcp.reply("score_openings", score_openings_result())
 
-    await make_harness(prediction_script(narrative(headline=" ")), langfuse=langfuse.client).run(
+    await make_harness(prediction_script(explanation(headline=" ")), langfuse=langfuse.client).run(
         "Would a café survive here?", as_of=AS_OF
     )
 

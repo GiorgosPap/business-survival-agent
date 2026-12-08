@@ -16,7 +16,7 @@ class Claim(BaseModel):
     refs: list[Ref] = []
 
 
-class Narrative(BaseModel):
+class Explanation(BaseModel):
     """The only part of an answer the LLM writes.
 
     Limits (≤8 claims, ≤3 follow-ups, ≥1 ref per claim) are checked by `validate`, not here,

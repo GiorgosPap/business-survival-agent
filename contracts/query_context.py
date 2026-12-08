@@ -7,7 +7,7 @@ LATEST_DATA_DATE_URI = "meta://latest_data_date"
 
 
 class QueryContext(BaseModel):
-    """Bound once per Run by the harness; sent in the MCP request `_meta`, never as a tool argument (ADR 0003)."""
+    """Bound once per Run by the harness; sent in the MCP request `_meta`, never as a tool argument, so the LLM cannot change it."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 

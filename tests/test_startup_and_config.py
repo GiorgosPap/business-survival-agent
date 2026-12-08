@@ -10,7 +10,7 @@ from fakes import (
     CAFE_SITE,
     ScriptedChatModel,
     StubServer,
-    narrative,
+    explanation,
     reply,
     resolve_location_result,
     score_openings_result,
@@ -24,7 +24,7 @@ ONE_RUN = (
     tool_call("resolve_location", {"address": "1200 N Milwaukee Ave"}, "c0"),
     tool_call("score_openings", SCORE_CAFE),
     reply(),
-    narrative(refs=[{"tool_result": "tr_02", "path": "/openings/0/p"}]),
+    explanation(refs=[{"tool_result": "tr_02", "path": "/openings/0/p"}]),
 )
 
 

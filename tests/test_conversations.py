@@ -4,7 +4,7 @@ from datetime import date
 from fakes import (
     CAFE_SITE,
     ScriptedChatModel,
-    narrative,
+    explanation,
     reply,
     resolve_location_result,
     score_openings_result,
@@ -14,7 +14,7 @@ from fakes import (
 from harness import Limits
 
 AS_OF = date(2025, 6, 30)
-REFUSAL = narrative(kind="refusal", headline="I could not score that site")
+REFUSAL = explanation(kind="refusal", headline="I could not score that site")
 FIRST = "Would a café survive at 1200 N Milwaukee Ave?"
 FOLLOW_UP = "What about a restaurant here instead?"
 RESTAURANT = {"openings": [{"location": CAFE_SITE, "category": "restaurants"}]}
@@ -25,13 +25,13 @@ def first_turn() -> list:
         tool_call("resolve_location", {"address": "1200 N Milwaukee Ave"}, "c1"),
         tool_call("score_openings", {"openings": [{"location": CAFE_SITE, "category": "cafes"}]}, "c2"),
         reply(),
-        narrative(headline="A café here is likely to survive", refs=[{"tool_result": "tr_02", "path": "/openings/0/p"}]),
+        explanation(headline="A café here is likely to survive", refs=[{"tool_result": "tr_02", "path": "/openings/0/p"}]),
     ]
 
 
 def follow_up_turn(**kw) -> list:
     kw.setdefault("refs", [{"tool_result": "tr_03", "path": "/openings/0/p"}])
-    return [tool_call("score_openings", RESTAURANT, "c3"), reply(), narrative(headline="A restaurant fares worse", **kw)]
+    return [tool_call("score_openings", RESTAURANT, "c3"), reply(), explanation(headline="A restaurant fares worse", **kw)]
 
 
 def script_servers(chicago_data_mcp, models_mcp) -> None:
@@ -53,8 +53,8 @@ async def test_a_follow_up_reuses_the_earlier_site_without_looking_it_up_again(
     second = await harness.run(FOLLOW_UP, as_of=AS_OF, thread_id="t1")
 
     assert len(chicago_data_mcp.calls) == 1
-    assert [e.tool for e in second.ledger] == ["score_openings"]
-    assert second.ledger[0].ok
+    assert [e.tool for e in second.tool_call_records] == ["score_openings"]
+    assert second.tool_call_records[0].ok
     assert second.answer.prediction.category == "restaurants"
     assert second.answer.prediction.location == CAFE_SITE
     assert (first.thread_id, second.thread_id) == ("t1", "t1")
@@ -130,7 +130,7 @@ async def test_a_run_without_a_thread_id_starts_a_new_conversation(make_harness,
 
     assert first.thread_id != second.thread_id
     assert "A café here is likely to survive" not in json.dumps(model.calls[4]["messages"], ensure_ascii=False)
-    assert second.ledger[0].error_code == "INVALID_ARGUMENT"
+    assert second.tool_call_records[0].error_code == "INVALID_ARGUMENT"
     assert len(models_mcp.calls) == 1
 
 
@@ -143,14 +143,14 @@ async def test_a_follow_up_with_two_calls_cannot_cite_the_earlier_runs_tr_02(
         tool_call("resolve_location", {"address": "1200 N Milwaukee Ave"}, "c3"),
         tool_call("score_openings", RESTAURANT, "c4"),
         reply(),
-        narrative(headline="A restaurant fares worse", refs=turn_1_score),
+        explanation(headline="A restaurant fares worse", refs=turn_1_score),
     ]
     harness = make_harness(ScriptedChatModel.of(*first_turn(), *turn_2))
 
     await harness.run(FIRST, as_of=AS_OF, thread_id="t1")
     second = await harness.run(FOLLOW_UP, as_of=AS_OF, thread_id="t1")
 
-    assert [e.id for e in second.ledger] == ["tr_03", "tr_04"]
+    assert [e.id for e in second.tool_call_records] == ["tr_03", "tr_04"]
     assert second.answer is None
     assert second.failure.reason == "invalid_answer"
     assert any("tr_02" in d for d in second.failure.detail)
@@ -165,5 +165,5 @@ async def test_a_run_without_a_thread_id_keeps_nothing_after_it_ends(make_harnes
     second = await harness.run(FOLLOW_UP, as_of=AS_OF, thread_id=first.thread_id)
 
     assert "A café here is likely to survive" not in json.dumps(model.calls[4]["messages"], ensure_ascii=False)
-    assert [e.id for e in second.ledger] == ["tr_01"]
-    assert second.ledger[0].error_code == "INVALID_ARGUMENT"
+    assert [e.id for e in second.tool_call_records] == ["tr_01"]
+    assert second.tool_call_records[0].error_code == "INVALID_ARGUMENT"

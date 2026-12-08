@@ -32,11 +32,11 @@ class State(TypedDict, total=False):
     earlier_answers: Annotated[list[dict[str, Any]], operator.add]
     messages: Annotated[list[AnyMessage], add_messages]
     results: dict[str, dict[str, Any]]
-    ledger: list[dict[str, Any]]
+    tool_call_records: list[dict[str, Any]]
     results_issued: int
     seen_h3: set[str]
-    narrative: dict[str, Any] | None
-    narrative_error: str | None
+    explanation: dict[str, Any] | None
+    explanation_error: str | None
     answer: dict[str, Any] | None
     failure: dict[str, Any] | None
     usage: dict[str, Any]

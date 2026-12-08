@@ -7,7 +7,7 @@ from fakes import (
     CELL_A,
     CELL_B,
     ScriptedChatModel,
-    narrative,
+    explanation,
     reply,
     resolve_location_result,
     scan_area_result,
@@ -32,7 +32,7 @@ def resolvable_sites(chicago_data_mcp):
 
 
 def script(*steps) -> ScriptedChatModel:
-    """Tool calls as (name, args), then the final narrative."""
+    """Tool calls as (name, args), then the final explanation."""
     *calls, final = steps
     msgs = [tool_call(name, args, call_id=f"c{i}") for i, (name, args) in enumerate(calls)]
     return ScriptedChatModel.of(*msgs, reply(), final)
@@ -50,7 +50,7 @@ def script(*steps) -> ScriptedChatModel:
 async def test_a_ref_that_does_not_resolve_in_this_run_is_invalid_answer(make_harness, models_mcp, ref, problem):
     models_mcp.reply("score_openings", score_openings_result())
 
-    result = await make_harness(script(RESOLVE, ("score_openings", SCORE_CAFE), narrative(refs=[ref]))).run(
+    result = await make_harness(script(RESOLVE, ("score_openings", SCORE_CAFE), explanation(refs=[ref]))).run(
         "Would a café survive here?", as_of=AS_OF
     )
 
@@ -65,12 +65,12 @@ TWO_SITES = score_openings_result(scored_planned_opening(), scored_planned_openi
 @pytest.mark.parametrize(
     ("stub_reply", "final"),
     [
-        (TWO_SITES, narrative(kind="prediction", refs=[SCORED_REF])),
-        (score_openings_result(), narrative(kind="comparison", refs=[SCORED_REF])),
-        (score_openings_result(), narrative(kind="area_search", refs=[SCORED_REF])),
-        (score_openings_result(), narrative(kind="history", refs=[SCORED_REF])),
-        (score_openings_result(), narrative(kind="refusal", refs=[SCORED_REF])),
-        (tool_error("OUTSIDE_CHICAGO"), narrative(kind="prediction", refs=[], claims=[])),
+        (TWO_SITES, explanation(kind="prediction", refs=[SCORED_REF])),
+        (score_openings_result(), explanation(kind="comparison", refs=[SCORED_REF])),
+        (score_openings_result(), explanation(kind="area_search", refs=[SCORED_REF])),
+        (score_openings_result(), explanation(kind="history", refs=[SCORED_REF])),
+        (score_openings_result(), explanation(kind="refusal", refs=[SCORED_REF])),
+        (tool_error("OUTSIDE_CHICAGO"), explanation(kind="prediction", refs=[], claims=[])),
     ],
     ids=["prediction-of-2", "comparison-of-1", "area-without-scan", "history-without-street", "refusal-no-reason",
          "prediction-on-error"],
@@ -100,7 +100,7 @@ async def test_a_comparison_card_copies_the_sites_and_too_close_pairs(make_harne
     )
 
     result = await make_harness(
-        script(RESOLVE, RESOLVE_SECOND, ("score_openings", SCORE_TWO), narrative(kind="comparison", refs=[TWO_REF]))
+        script(RESOLVE, RESOLVE_SECOND, ("score_openings", SCORE_TWO), explanation(kind="comparison", refs=[TWO_REF]))
     ).run("Which of these two sites is better for a café?", as_of=AS_OF)
 
     comparison = result.answer.comparison
@@ -117,7 +117,7 @@ async def test_an_area_search_card_copies_counts_cells_and_the_category_average(
     result = await make_harness(
         script(
             ("scan_area", {"community_area_id": 22, "category": "cafes"}),
-            narrative(kind="area_search", refs=[{"tool_result": "tr_01", "path": "/highlighted/0/p"}]),
+            explanation(kind="area_search", refs=[{"tool_result": "tr_01", "path": "/highlighted/0/p"}]),
         )
     ).run("Where in Logan Square would a café do best?", as_of=AS_OF)
 
@@ -134,7 +134,7 @@ async def test_a_history_card_copies_the_counts_per_year(make_harness, chicago_d
     result = await make_harness(
         script(
             ("street_history", {"street": "N Milwaukee Ave", "from_number": 1200, "to_number": 1400}),
-            narrative(kind="history", refs=[{"tool_result": "tr_01", "path": "/by_year/1/exits"}]),
+            explanation(kind="history", refs=[{"tool_result": "tr_01", "path": "/by_year/1/exits"}]),
         )
     ).run("What happened to shops on this block?", as_of=AS_OF)
 
@@ -144,12 +144,12 @@ async def test_a_history_card_copies_the_counts_per_year(make_harness, chicago_d
 
 
 async def test_a_refusal_card_carries_the_reason_code_the_llm_picked(make_harness):
-    final = narrative(kind="refusal", refs=[], claims=[], refusal_reason="out_of_scope")
+    final = explanation(kind="refusal", refs=[], claims=[], refusal_reason="out_of_scope")
 
     result = await make_harness(script(final)).run("What rent should I pay?", as_of=AS_OF)
 
     assert result.answer.refusal.reason == "out_of_scope"
-    assert result.ledger == []
+    assert result.tool_call_records == []
 
 
 async def test_a_prediction_for_a_given_as_of_date_flags_seen_in_training_but_not_as_of_today(
@@ -159,7 +159,7 @@ async def test_a_prediction_for_a_given_as_of_date_flags_seen_in_training_but_no
     planned["seen_in_training"] = True
     models_mcp.reply("score_openings", score_openings_result(planned))
 
-    result = await make_harness(script(RESOLVE, ("score_openings", SCORE_CAFE), narrative(refs=[SCORED_REF]))).run(
+    result = await make_harness(script(RESOLVE, ("score_openings", SCORE_CAFE), explanation(refs=[SCORED_REF]))).run(
         "Would a café have survived here?", as_of=AS_OF
     )
 
@@ -169,7 +169,7 @@ async def test_a_prediction_for_a_given_as_of_date_flags_seen_in_training_but_no
 async def test_a_live_prediction_carries_as_of_today(make_harness, models_mcp):
     models_mcp.reply("score_openings", score_openings_result())
 
-    result = await make_harness(script(RESOLVE, ("score_openings", SCORE_CAFE), narrative(refs=[SCORED_REF]))).run(
+    result = await make_harness(script(RESOLVE, ("score_openings", SCORE_CAFE), explanation(refs=[SCORED_REF]))).run(
         "Would a café survive here?"
     )
 
@@ -182,7 +182,7 @@ async def test_an_area_search_for_a_given_as_of_date_has_no_caveats(make_harness
     result = await make_harness(
         script(
             ("scan_area", {"community_area_id": 22, "category": "cafes"}),
-            narrative(kind="area_search", refs=[{"tool_result": "tr_01", "path": "/highlighted/0/p"}]),
+            explanation(kind="area_search", refs=[{"tool_result": "tr_01", "path": "/highlighted/0/p"}]),
         )
     ).run("Where in Logan Square would a café have done best?", as_of=AS_OF)
 
@@ -195,7 +195,7 @@ async def test_a_history_card_has_no_caveats(make_harness, chicago_data_mcp):
     result = await make_harness(
         script(
             ("street_history", {"street": "N Milwaukee Ave", "from_number": 1200, "to_number": 1400}),
-            narrative(kind="history", refs=[{"tool_result": "tr_01", "path": "/active_on_as_of"}]),
+            explanation(kind="history", refs=[{"tool_result": "tr_01", "path": "/active_on_as_of"}]),
         )
     ).run("What happened to shops on this block?", as_of=AS_OF)
 
@@ -209,7 +209,7 @@ async def test_a_refusal_for_a_reason_a_tool_error_of_this_run_backs_is_answered
     make_harness, models_mcp, reason, code
 ):
     models_mcp.reply("score_openings", tool_error(code))
-    final = narrative(kind="refusal", refs=[], claims=[], refusal_reason=reason)
+    final = explanation(kind="refusal", refs=[], claims=[], refusal_reason=reason)
 
     result = await make_harness(script(RESOLVE, ("score_openings", SCORE_CAFE), final)).run("Any question", as_of=AS_OF)
 
@@ -229,7 +229,7 @@ async def test_a_refusal_for_a_reason_no_tool_error_of_this_run_backs_is_invalid
     make_harness, models_mcp, reason, code
 ):
     models_mcp.reply("score_openings", tool_error(code) if code else score_openings_result())
-    final = narrative(kind="refusal", refs=[], claims=[], refusal_reason=reason)
+    final = explanation(kind="refusal", refs=[], claims=[], refusal_reason=reason)
 
     result = await make_harness(script(RESOLVE, ("score_openings", SCORE_CAFE), final)).run("Any question", as_of=AS_OF)
 

@@ -48,9 +48,9 @@ bind_context ─► tool_caller ⇄ tools ─► final_answer ─► validate �
 2. `tool_caller` is the agent. It selects a tool or stops.
 3. `tools` is the harness. It sends each call to the correct server. It gives the result back to the agent.
 4. `tool_caller` and `tools` loop until the agent stops.
-5. `final_answer` is the agent. It writes the narrative: one headline, claims and follow-ups.
-6. `validate` checks the narrative. If the check fails, the Run stops with `invalid_answer`.
-7. `assemble` makes the card from the narrative and the tool results.
+5. `final_answer` is the agent. It writes the explanation: one headline, claims and follow-ups.
+6. `validate` checks the explanation. If the check fails, the Run stops with `invalid_answer`.
+7. `assemble` makes the card from the explanation and the tool results.
 
 ### Where the As-of Date is bound
 
@@ -70,7 +70,7 @@ For the reasons, see [ADR 0001](docs/adr/0001-as-of-date-by-recording-date.md) a
 A small local model can copy a number incorrectly.
 For this reason, the LLM writes only words.
 
-- The agent writes the narrative. Each claim refers to a tool-result ID (`tr_NN`) and a JSON pointer.
+- The agent writes the explanation. Each claim refers to a tool-result ID (`tr_NN`) and a JSON pointer.
 - `assemble` copies each number from the tool results into the card. Examples: the Survival Probability, its interval, the drivers and the Lookalikes.
 - `models-mcp` is the only part that calculates the Survival Probability.
 - The harness removes the `ui` part of each tool result before the LLM sees it.

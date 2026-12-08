@@ -1,5 +1,5 @@
 from harness.config import Config, Limits
-from harness.result import Answer, Failure, LedgerEntry, RunResult, Usage
+from harness.result import Answer, Failure, ToolCallRecord, RunResult, Usage
 from harness.run import ContractMismatch, Harness
 
 __all__ = [
@@ -8,7 +8,7 @@ __all__ = [
     "ContractMismatch",
     "Failure",
     "Harness",
-    "LedgerEntry",
+    "ToolCallRecord",
     "Limits",
     "RunResult",
     "Usage",

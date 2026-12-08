@@ -18,7 +18,7 @@ TOOL_CALLER = (
 )
 
 FINAL_ANSWER = (
-    "Write the answer narrative as JSON: a headline, at most {max_claims} claims and at most "
+    "Write the answer explanation as JSON: a headline, at most {max_claims} claims and at most "
     "{max_follow_ups} follow-ups. Every claim cites at least one tool result ID (tr_NN) "
     "and a JSON pointer into that result."
 )

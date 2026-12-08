@@ -9,7 +9,7 @@ from fakes import (
     CAFE_SITE,
     ScriptedChatModel,
     StubServer,
-    narrative,
+    explanation,
     reply,
     resolve_location_result,
     score_openings_result,
@@ -31,7 +31,7 @@ def cafe_address(chicago_data_mcp):
 
 
 def cites(result_id: str):
-    return narrative(refs=[{"tool_result": result_id, "path": "/openings/0/p"}])
+    return explanation(refs=[{"tool_result": result_id, "path": "/openings/0/p"}])
 
 
 async def started_then_models_mcp_down(chicago_data_mcp, model) -> Harness:
@@ -68,7 +68,7 @@ async def test_an_internal_error_is_retried_once_and_the_retry_gives_a_normal_an
     assert result.failure is None
     assert result.answer.prediction.p == 0.612
     assert len(models_mcp.calls_to("score_openings")) == 2
-    _, failed, retry = result.ledger
+    _, failed, retry = result.tool_call_records
     assert (failed.id, failed.ok, failed.error_code, failed.retried) == ("tr_02", False, "INTERNAL", True)
     assert (retry.id, retry.ok, retry.retried) == ("tr_03", True, False)
     assert retry.args == failed.args == SCORE_CAFE
@@ -84,7 +84,7 @@ async def test_an_internal_error_twice_ends_the_run_as_tool_unavailable(make_har
     assert result.answer is None
     assert result.failure.reason == "tool_unavailable"
     assert len(models_mcp.calls_to("score_openings")) == 2
-    assert [(e.id, e.ok, e.error_code) for e in result.ledger[1:]] == [
+    assert [(e.id, e.ok, e.error_code) for e in result.tool_call_records[1:]] == [
         ("tr_02", False, "INTERNAL"),
         ("tr_03", False, "INTERNAL"),
     ]
@@ -93,12 +93,12 @@ async def test_an_internal_error_twice_ends_the_run_as_tool_unavailable(make_har
 
 async def test_a_domain_error_is_passed_to_the_model_and_not_retried(make_harness, models_mcp):
     models_mcp.reply("score_openings", tool_error("OUTSIDE_CHICAGO"))
-    model = ScriptedChatModel.of(RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), narrative(kind="refusal"))
+    model = ScriptedChatModel.of(RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), explanation(kind="refusal"))
 
     result = await make_harness(model).run(QUESTION, as_of=AS_OF)
 
     assert len(models_mcp.calls_to("score_openings")) == 1
-    _, entry = result.ledger
+    _, entry = result.tool_call_records
     assert (entry.error_code, entry.retried) == ("OUTSIDE_CHICAGO", False)
     assert "OUTSIDE_CHICAGO" in model.seen_text
 
@@ -111,7 +111,7 @@ async def test_an_unreachable_server_is_retried_once_then_ends_the_run_as_tool_u
 
     assert result.answer is None
     assert result.failure.reason == "tool_unavailable"
-    assert [(e.id, e.server, e.ok, e.retried) for e in result.ledger] == [
+    assert [(e.id, e.server, e.ok, e.retried) for e in result.tool_call_records] == [
         ("tr_01", "chicago-data-mcp", True, False),
         ("tr_02", "models-mcp", False, True),
         ("tr_03", "models-mcp", False, False),

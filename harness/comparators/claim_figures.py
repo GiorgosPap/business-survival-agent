@@ -1,7 +1,7 @@
-def match(intent_text, fact_values, *, property_filter=None, rule=None):
+def match(claims):
     """Every figure in a claim's text must come from the values its refs cite.
 
-    `fact_values` holds one `{"text", "facts"}` item per claim; `facts` are the cited values.
+    `claims` holds one `{"text", "facts"}` item per claim; `facts` are the cited values.
     - A figure is a written number: "61%", "61.2 percent", "9 points", "4,210". Digits inside a word
       or ID ("H3", "tr_01") are not figures.
     - Units: a percent or a point is 1/100 of a cited value on the 0-1 scale, or equal to one on the
@@ -68,7 +68,7 @@ def match(intent_text, fact_values, *, property_filter=None, rule=None):
 
     problems = []
     checked = 0
-    for index, claim in enumerate(fact_values):
+    for index, claim in enumerate(claims):
         if not isinstance(claim, dict):
             continue
         facts = numbers(claim.get("facts"))
