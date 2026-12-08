@@ -60,11 +60,11 @@ async def test_a_call_without_a_query_context_is_rejected(chicago_data_mcp):
     assert result.structured_content["code"] == "INVALID_ARGUMENT"
 
 
-async def test_an_as_of_after_the_latest_loaded_data_date_is_rejected(chicago_data_mcp):
+async def test_an_as_of_after_the_latest_loaded_data_date_is_still_accepted(chicago_data_mcp):
+    # resolve_location ignores as_of (#28 Implementation Decisions), so there's nothing to check it against.
     ok, payload = await chicago_data_mcp.call(
         "chicago-data-mcp", "resolve_location", {"address": IN_CHICAGO_ADDRESS}, qc(as_of=date(2099, 1, 1))
     )
 
-    assert not ok
-    assert payload["code"] == "INVALID_ARGUMENT"
-    assert "2026-01-01" in payload["hint"]
+    assert ok
+    assert payload["community_area"] == {"id": 22, "name": "Logan Square"}

@@ -24,7 +24,9 @@ async def latest_data_date(db: Database) -> date:
     return row["latest"]
 
 
-async def bind_query_context(db: Database, meta: dict[str, Any] | None) -> QueryContext:
+async def bind_query_context(
+    db: Database, meta: dict[str, Any] | None, *, check_as_of_freshness: bool = True
+) -> QueryContext:
     raw = dict(meta or {}).get(QUERY_CONTEXT_META_KEY)
     if raw is None:
         raise InvalidQueryContext(
@@ -35,18 +37,28 @@ async def bind_query_context(db: Database, meta: dict[str, Any] | None) -> Query
         query = QueryContext.model_validate(raw)
     except ValidationError as e:
         raise InvalidQueryContext(f"malformed QueryContext: {e}", "Fix the QueryContext's as_of, exclude_business_ids and run_id.") from e
-    latest = await latest_data_date(db)
-    if query.as_of > latest:
-        raise InvalidQueryContext(
-            f"as_of {query.as_of} is after the latest loaded data date {latest}",
-            f"Use an as_of on or before {latest}.",
-        )
+    if check_as_of_freshness:
+        latest = await latest_data_date(db)
+        if query.as_of > latest:
+            raise InvalidQueryContext(
+                f"as_of {query.as_of} is after the latest loaded data date {latest}",
+                f"Use an as_of on or before {latest}.",
+            )
     return query
 
 
-async def require_query_context(db: Database, ctx: Context) -> QueryContext | CallToolResult:
-    """Every handler's first line: use the result as a `QueryContext`, or return it straight through on failure."""
+async def require_query_context(
+    db: Database, ctx: Context, *, check_as_of_freshness: bool = True
+) -> QueryContext | CallToolResult:
+    """Every handler's first line: use the result as a `QueryContext`, or return it straight through on failure.
+
+    `check_as_of_freshness=False` for tools that ignore `as_of` (#28 Implementation Decisions:
+    resolve_location and resolve_area ignore it but still require the QueryContext) — there's
+    nothing to validate the freshness of a value the tool never reads.
+    """
     try:
-        return await bind_query_context(db, dict(ctx.request_context.meta or {}))
+        return await bind_query_context(
+            db, dict(ctx.request_context.meta or {}), check_as_of_freshness=check_as_of_freshness
+        )
     except InvalidQueryContext as e:
         return fail(ToolError(code="INVALID_ARGUMENT", message=str(e), hint=e.hint))

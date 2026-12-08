@@ -46,7 +46,7 @@ def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGe
     server = MCPServer("chicago-data-mcp", version=CONTRACT_VERSION, lifespan=lifespan)
 
     async def handle_resolve_location(ctx: Context, address: str) -> CallToolResult:
-        query = await require_query_context(db, ctx)
+        query = await require_query_context(db, ctx, check_as_of_freshness=False)
         if isinstance(query, CallToolResult):
             return query
         try:
@@ -66,7 +66,7 @@ def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGe
         return ok(result)
 
     async def handle_resolve_area(ctx: Context, name_or_number: str) -> CallToolResult:
-        query = await require_query_context(db, ctx)
+        query = await require_query_context(db, ctx, check_as_of_freshness=False)
         if isinstance(query, CallToolResult):
             return query
         try:
@@ -77,6 +77,7 @@ def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGe
                     code="AREA_NOT_RECOGNISED",
                     message=f"{name_or_number!r} does not match an official Community Area",
                     hint=f"The closest official names are: {', '.join(e.closest)}.",
+                    candidates=[{"name": name} for name in e.closest],
                 )
             )
         return ok(result)
