@@ -50,7 +50,7 @@ export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
               value={draft}
               onChange={(e) => setDraft(e.currentTarget.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) submit(e);
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
               }}
             />
             <Button type="submit" disabled={running || !draft.trim()}>

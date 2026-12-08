@@ -42,16 +42,20 @@ function toCard(answer: Answer): Card {
   return { kind: "prediction", headline, percent: percent(p), likelyRange: [percent(interval[0]), percent(interval[1])] };
 }
 
-// A phase has no end event: its line ticks when the next line starts or the Run ends.
-const finishPhases = (steps: Step[]) =>
-  steps.map((s) => (s.status === "running" && s.key in PHASE_LABELS ? { ...s, status: "done" as const } : s));
+const settle = (steps: Step[], status: StepStatus, only: (s: Step) => boolean = () => true) =>
+  steps.map((s) => (s.status === "running" && only(s) ? { ...s, status } : s));
 
-const finishAll = (steps: Step[]) =>
-  steps.map((s) => (s.status === "running" ? { ...s, status: "done" as const } : s));
+// A phase has no end event: its line ticks when the next line starts or the Run ends.
+const startLine = (steps: Step[], line: Omit<Step, "status">): Step[] => [
+  ...settle(steps, "done", (s) => s.key in PHASE_LABELS),
+  { ...line, status: "running" },
+];
 
 export function runReducer(view: RunView, action: RunAction): RunView {
   if (action.type === "asked") return { ...initialRun, status: "running", question: action.question };
-  if (action.type === "unreachable") return { ...view, status: "failed", problem: action.message };
+  if (action.type === "unreachable") {
+    return { ...view, status: "failed", steps: settle(view.steps, "error"), problem: action.message };
+  }
   const event = action.event;
   switch (event.type) {
     case "run_started":
@@ -59,12 +63,12 @@ export function runReducer(view: RunView, action: RunAction): RunView {
     case "phase":
       return {
         ...view,
-        steps: [...finishPhases(view.steps), { key: event.phase, label: PHASE_LABELS[event.phase], status: "running" }],
+        steps: startLine(view.steps, { key: event.phase, label: PHASE_LABELS[event.phase] }),
       };
     case "tool_call":
       return {
         ...view,
-        steps: [...finishPhases(view.steps), { key: event.id, label: toolLabel(event.tool, event.args), status: "running" }],
+        steps: startLine(view.steps, { key: event.id, label: toolLabel(event.tool, event.args) }),
       };
     case "tool_result":
       return {
@@ -73,9 +77,9 @@ export function runReducer(view: RunView, action: RunAction): RunView {
       };
     case "answer":
       // The contract types the Answer loosely (contracts/ cannot import the Harness); answer.schema.json has its shape.
-      return { ...view, status: "answered", steps: finishAll(view.steps), card: toCard(event.answer as unknown as Answer) };
+      return { ...view, status: "answered", steps: settle(view.steps, "done"), card: toCard(event.answer as unknown as Answer) };
     case "run_failed":
-      // Plain-language reasons and ✗ lines come with #63.
-      return { ...view, status: "failed" };
+      // Plain-language reasons per line come with #63.
+      return { ...view, status: "failed", steps: settle(view.steps, "error") };
   }
 }

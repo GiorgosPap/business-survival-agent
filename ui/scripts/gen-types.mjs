@@ -2,7 +2,7 @@
 //   npm run gen:types            writes src/contracts/*.ts
 //   npm run gen:types -- --check  fails if they are out of date
 import { readFile, writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { compile } from "json-schema-to-typescript";
 
 const SCHEMA_DIR = new URL("../../contracts/schema/", import.meta.url);
@@ -50,7 +50,7 @@ export async function generate() {
   return out;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const check = process.argv.includes("--check");
   const stale = [];
   for (const [tsFile, source] of Object.entries(await generate())) {

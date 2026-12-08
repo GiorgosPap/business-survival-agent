@@ -49,7 +49,16 @@ describe("a Run the API could not start or follow", () => {
     });
     expect(view.status).toBe("failed");
     expect(view.problem).toBe("Could not reach the agent.");
-    expect(view.steps).toHaveLength(2);
+    expect(lines(view)).toEqual([
+      ["Understanding your question", "done"],
+      ["Finding 1200 N Milwaukee Ave", "error"],
+    ]);
+  });
+
+  it("leaves no line spinning when the Harness reports it could not finish", () => {
+    const view = play([...PREDICTION_RUN.slice(0, 7), { t: 60000, type: "run_failed", reason: "time" }]);
+    expect(view.status).toBe("failed");
+    expect(lines(view).slice(-1)).toEqual([["Writing the answer", "error"]]);
   });
 });
 
