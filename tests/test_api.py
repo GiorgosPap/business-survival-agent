@@ -1,11 +1,14 @@
+import asyncio
 import json
+from datetime import date
 
 import httpx
 import pytest
 from pydantic import TypeAdapter
 
 from api import create_app
-from contracts import Event
+from api.schema import SCHEMA_DIR, SCHEMAS, render
+from contracts import Event, RunStarted
 from fakes import (
     CAFE_SITE,
     ScriptedChatModel,
@@ -108,6 +111,33 @@ async def test_a_follow_up_with_the_reported_thread_id_continues_the_conversatio
     assert [e.tool for e in second if e.type == "tool_call"] == ["score_openings"]
     assert second[-1].type == "answer"
     assert len(chicago_data_mcp.calls) == 1
+
+
+class DiesAfterStarting:
+    """A Harness whose Run breaks after `run_started`, before it can send `answer` or `run_failed`."""
+
+    async def start(self) -> None:
+        pass
+
+    async def run(self, question, *, thread_id, on_event):
+        on_event(RunStarted(t=0, run_id="r1", thread_id=thread_id, question=question, as_of=date(2025, 3, 31)))
+        await asyncio.sleep(0)
+        raise RuntimeError("trace export blew up")
+
+
+async def test_a_run_that_breaks_after_starting_still_ends_its_stream():
+    app = create_app(DiesAfterStarting())
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api") as client:
+        run_id = (await client.post("/runs", json={"question": QUESTION})).json()["run_id"]
+        events = sse_events((await asyncio.wait_for(client.get(f"/runs/{run_id}/events"), 5)).text)
+
+    assert [e.type for e in events] == ["run_started", "run_failed"]
+    assert events[-1].reason == "harness_error"
+
+
+def test_the_committed_json_schemas_match_the_contracts():
+    for name, schema in SCHEMAS.items():
+        assert (SCHEMA_DIR / name).read_text() == render(schema), f"{name} is stale: run `uv run python -m api.schema`"
 
 
 async def test_an_unknown_run_is_not_found(make_client):
