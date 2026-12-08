@@ -1,0 +1,363 @@
+{
+  "$defs": {
+    "AnswerEvent": {
+      "properties": {
+        "t": {
+          "description": "ms since run_started",
+          "title": "T",
+          "type": "integer"
+        },
+        "type": {
+          "const": "answer",
+          "default": "answer",
+          "title": "Type",
+          "type": "string"
+        },
+        "answer": {
+          "additionalProperties": true,
+          "description": "the Answer (#11) as JSON",
+          "title": "Answer",
+          "type": "object"
+        }
+      },
+      "required": [
+        "t",
+        "answer"
+      ],
+      "title": "AnswerEvent",
+      "type": "object"
+    },
+    "Phase": {
+      "properties": {
+        "t": {
+          "description": "ms since run_started",
+          "title": "T",
+          "type": "integer"
+        },
+        "type": {
+          "const": "phase",
+          "default": "phase",
+          "title": "Type",
+          "type": "string"
+        },
+        "phase": {
+          "enum": [
+            "planning",
+            "writing",
+            "checking"
+          ],
+          "title": "Phase",
+          "type": "string"
+        }
+      },
+      "required": [
+        "t",
+        "phase"
+      ],
+      "title": "Phase",
+      "type": "object"
+    },
+    "RunFailed": {
+      "properties": {
+        "t": {
+          "description": "ms since run_started",
+          "title": "T",
+          "type": "integer"
+        },
+        "type": {
+          "const": "run_failed",
+          "default": "run_failed",
+          "title": "Type",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "tool_calls",
+            "time",
+            "tokens",
+            "cost",
+            "invalid_answer",
+            "model_error",
+            "tool_unavailable",
+            "harness_error"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        }
+      },
+      "required": [
+        "t",
+        "reason"
+      ],
+      "title": "RunFailed",
+      "type": "object"
+    },
+    "RunStarted": {
+      "properties": {
+        "t": {
+          "description": "ms since run_started",
+          "title": "T",
+          "type": "integer"
+        },
+        "type": {
+          "const": "run_started",
+          "default": "run_started",
+          "title": "Type",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "thread_id": {
+          "title": "Thread Id",
+          "type": "string"
+        },
+        "question": {
+          "title": "Question",
+          "type": "string"
+        },
+        "as_of": {
+          "format": "date",
+          "title": "As Of",
+          "type": "string"
+        }
+      },
+      "required": [
+        "t",
+        "run_id",
+        "thread_id",
+        "question",
+        "as_of"
+      ],
+      "title": "RunStarted",
+      "type": "object"
+    },
+    "ToolCall": {
+      "properties": {
+        "t": {
+          "description": "ms since run_started",
+          "title": "T",
+          "type": "integer"
+        },
+        "type": {
+          "const": "tool_call",
+          "default": "tool_call",
+          "title": "Type",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "server": {
+          "title": "Server",
+          "type": "string"
+        },
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        },
+        "args": {
+          "additionalProperties": true,
+          "title": "Args",
+          "type": "object"
+        }
+      },
+      "required": [
+        "t",
+        "id",
+        "server",
+        "tool",
+        "args"
+      ],
+      "title": "ToolCall",
+      "type": "object"
+    },
+    "ToolError": {
+      "description": "The one error payload of every tool (#28): an MCP result with isError=true.",
+      "properties": {
+        "code": {
+          "enum": [
+            "OUTSIDE_CHICAGO",
+            "ADDRESS_NOT_FOUND",
+            "AREA_NOT_RECOGNISED",
+            "UNSUPPORTED_CATEGORY",
+            "NO_MATCH",
+            "AMBIGUOUS_MATCH",
+            "INVALID_ARGUMENT",
+            "INTERNAL"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "hint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hint"
+        },
+        "candidates": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Candidates"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ToolError",
+      "type": "object"
+    },
+    "ToolOk": {
+      "properties": {
+        "result": {
+          "additionalProperties": true,
+          "title": "Result",
+          "type": "object"
+        },
+        "ui": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ui"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "title": "ToolOk",
+      "type": "object"
+    },
+    "ToolResult": {
+      "properties": {
+        "t": {
+          "description": "ms since run_started",
+          "title": "T",
+          "type": "integer"
+        },
+        "type": {
+          "const": "tool_result",
+          "default": "tool_result",
+          "title": "Type",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "ms": {
+          "title": "Ms",
+          "type": "integer"
+        },
+        "ok": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ToolOk"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ToolError"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "t",
+        "id",
+        "ms"
+      ],
+      "title": "ToolResult",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "answer": "#/$defs/AnswerEvent",
+      "phase": "#/$defs/Phase",
+      "run_failed": "#/$defs/RunFailed",
+      "run_started": "#/$defs/RunStarted",
+      "tool_call": "#/$defs/ToolCall",
+      "tool_result": "#/$defs/ToolResult"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/RunStarted"
+    },
+    {
+      "$ref": "#/$defs/Phase"
+    },
+    {
+      "$ref": "#/$defs/ToolCall"
+    },
+    {
+      "$ref": "#/$defs/ToolResult"
+    },
+    {
+      "$ref": "#/$defs/AnswerEvent"
+    },
+    {
+      "$ref": "#/$defs/RunFailed"
+    }
+  ]
+}
