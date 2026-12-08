@@ -16,7 +16,7 @@ The project has three parts. Each part has one job.
 |---|---|---|
 | **Agent** | Decides. It selects the next tool and writes the words of the answer. | `agent/` |
 | **Harness** | Controls. It checks each step, sets the limits and makes the card. | `harness/`, `contracts/` |
-| **MCP servers** | Calculate. They read the data and run the model. | planned (`mcp/`) |
+| **MCP servers** | Calculate. They read the data and run the model. | `chicago_data_mcp/` (3 of 8 tools); `places-mcp`, `models-mcp` and the other 5 tools are planned |
 
 The name *Business Survival Agent* means all three parts together.
 In this section, *agent* means only the LLM and its prompts.
@@ -102,9 +102,9 @@ The tests run it with a fake chat model and stub MCP servers.
 
 | Built (harness) | Planned |
 |---|---|
-| The graph and the entry point `Harness.run(...)`. Each Run gives one `answer` or one `run_failed`. | The three real MCP servers ([#28](https://github.com/GiorgosPap/business-survival-agent/issues/28)) |
-| QueryContext in `_meta` on each call. Default As-of Date: the latest loaded data date. | The Busyness tools on `places-mcp` ([#28](https://github.com/GiorgosPap/business-survival-agent/issues/28)) |
-| `ui` removal. `tr_NN` IDs that are unique in a Conversation. | |
+| The graph and the entry point `Harness.run(...)`. Each Run gives one `answer` or one `run_failed`. | `get_neighbourhood`, `get_busyness` and `street_history` — they wait on the Data & labels and Features & baselines pipelines |
+| QueryContext in `_meta` on each call. Default As-of Date: the latest loaded data date. | `score_openings` and `scan_area` — they wait on a trained model |
+| `ui` removal. `tr_NN` IDs that are unique in a Conversation. | `places-mcp` (the Busyness server) |
 | The H3 ID check (the seen set) and the contract check before a call | |
 | Schema, ref and kind checks in `validate` | |
 | Cards for the five answer kinds in `assemble`, with caveat codes | |
@@ -113,6 +113,13 @@ The tests run it with a fake chat model and stub MCP servers.
 | Models per role in config | |
 | The Runs API (`api/`): `POST /runs`, the SSE event stream, and the events of each Run in memory | |
 | The Ask page in `ui/`: the question box, the step list and the prediction verdict ([#69](https://github.com/GiorgosPap/business-survival-agent/issues/69)) | The other parts of the UI ([#29](https://github.com/GiorgosPap/business-survival-agent/issues/29)) |
+
+| Built (chicago-data-mcp, [#28](https://github.com/GiorgosPap/business-survival-agent/issues/28)) | Planned |
+|---|---|
+| `resolve_location`, `resolve_area`, `find_business` | `street_history` ([#58](https://github.com/GiorgosPap/business-survival-agent/issues/58)), `get_neighbourhood` ([#59](https://github.com/GiorgosPap/business-survival-agent/issues/59)) |
+| The read-only Postgres role; EXECUTE only on the `*_as_of` SQL functions | `models-mcp`: `score_openings`, `scan_area` ([#60](https://github.com/GiorgosPap/business-survival-agent/issues/60)) |
+| The Census Geocoder client | `places-mcp`: `get_busyness` ([#61](https://github.com/GiorgosPap/business-survival-agent/issues/61)) |
+| `docker compose up`; a small hand-built fixture database for tests | Real data: the Data & labels ingest pipeline ([#17](https://github.com/GiorgosPap/business-survival-agent/issues/17)) still has to load it |
 
 ### Run the API
 
@@ -158,3 +165,21 @@ You do not need Ollama or a database.
 ```
 uv run pytest
 ```
+
+The `chicago-data-mcp` tests are the exception: they need a real Postgres.
+Set `TEST_DATABASE_URL` to an admin connection; the tests reset its schema and load
+`chicago_data_mcp/sql/` fresh each run.
+
+```
+docker run -d -p 55432:5432 -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=chicago postgis/postgis:16-3.4
+TEST_DATABASE_URL=postgresql://postgres:devpass@127.0.0.1:55432/chicago uv run pytest tests/chicago_data_mcp_server
+```
+
+### Run chicago-data-mcp
+
+```
+docker compose up
+```
+
+This starts Postgres with the real schema and the read-only role, and `chicago-data-mcp`
+on `:8001`. It starts with no Business data: that load is a follow-up ([#17](https://github.com/GiorgosPap/business-survival-agent/issues/17)).

@@ -1,0 +1,1 @@
+Score every cell of one Community Area for a Walk-in Category. Returns counts, the Category Average and up to 10 highlighted cells, best first.

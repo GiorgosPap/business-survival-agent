@@ -3,6 +3,23 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: devpass
+          POSTGRES_DB: chicago
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d chicago"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      # chicago-data-mcp's contract tests reset the schema and load it fresh from
+      # chicago_data_mcp/sql (#28); this is the admin connection they do that with.
+      TEST_DATABASE_URL: postgresql://postgres:devpass@127.0.0.1:5432/chicago
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
