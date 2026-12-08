@@ -145,14 +145,14 @@ Offline: ingest → labels → point-in-time features → train + backtest → e
 - **Graph:** `bind_context → tool_caller ⇄ tools → final_answer → validate → assemble → END`; a budget hit at any node goes to couldn't-finish ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/20)).
 - **Validation, no repair in v1:** `validate` checks the schema, that every ref resolves, and that the kind fits. Any failure ends the run as couldn't-finish (`invalid_answer`). Whether repair comes back is decided from the invalid-answer rate in the first M4 eval report (more than ~5% → add one repair round).
 - **Tool-error recovery:** one error shape for all. A bad LLM call (unknown tool, args that fail the contract, an unseen H3 ID) gets an `INVALID_ARGUMENT` tool error from the harness with one repair. Ollama 5xx/timeout: one retry (`.with_retry()`), then `model_error`. Unreachable MCP server: one retry, then `tool_unavailable`.
-- **Couldn't-finish reasons:** a budget limit, `invalid_answer`, `model_error`, `tool_unavailable`.
+- **Couldn't-finish reasons:** a budget limit, `invalid_answer`, `model_error`, `tool_unavailable`, `harness_error` (a bug in the harness itself, e.g. a tool with no route).
 - **Prompts:** Python constants in `agent/prompts.py`, rendered with `str.format`. Each prompt, and the tool descriptions as one set, has an 8-hex SHA-256 content hash, recorded on every trace and eval report row.
 - **Budget counting:** a LangChain callback counts tokens and tool calls into graph state.
-- **Number checker:** every figure in a claim is matched against the values at that claim's refs. It runs in **Evidentrace**: the harness attaches an `output_contract` + `verification_rules` to each trace, and custom comparators (`evidentrace_sdk.register_comparator`) hold the matching rules (what counts as a figure, units such as 61% vs `0.612`, rounding, derived figures). The agent never acts on the result: no repair, no dropped claims, no failed run. It only ships the trace; Evidentrace returns PASS/FAIL + evidence per rule ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/13), ADR 0004).
+- **Number checker:** every figure in a claim is matched against the values at that claim's refs. It runs in **Evidentrace**, against the trace the harness ships after each Run; the repo holds the matching rules (what counts as a figure, units such as 61% vs `0.612`, rounding, derived figures). The agent never acts on the result: no repair, no dropped claims, no failed run. It only ships the trace; Evidentrace returns PASS/FAIL + evidence per rule ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/13), ADR 0004).
 - OpenTelemetry tracing to Langfuse (self-hosted) for debugging; the same runs also go to Evidentrace, which judges whether the agent performs well (number checks first).
-- **Memory (multi-turn):** `thread_id` = the **Conversation**, `run_id` = one **Run**. Only earlier answers (narrative + card) carry over, never raw tool results; seen H3 IDs carry over; budgets stay per Run; claims cite only the current Run's results. Checkpointer: `MemorySaver` in v1 (lost on restart), `AsyncPostgresSaver` in v2. No crash-resume. Evals stay single-turn.
+- **Memory (multi-turn):** `thread_id` = the **Conversation**, `run_id` = one **Run**. Only earlier answers (explanation + card) carry over, never raw tool results; seen H3 IDs carry over; budgets stay per Run; claims cite only the current Run's results. Checkpointer: `MemorySaver` in v1 (lost on restart), `AsyncPostgresSaver` in v2. No crash-resume. Evals stay single-turn.
 - Structured output via `json_schema`, kept separate from tool calls.
-- **Answer schema:** the LLM writes only the `narrative` (a headline, ≤8 claims, ≤3 follow-ups); each claim cites ≥1 tool-result ID + JSON pointer. Claims carry no `topic` ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/24)). The harness copies every number, flag, driver, Lookalike and cell from tool results. Answer kinds: prediction, comparison, area search, history and refusal (templated). Couldn't-finish is not an answer: it reaches the UI as a `run_failed` event ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/25)). Caveats are codes; the UI owns the wording ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/11)).
+- **Answer schema:** the LLM writes only the `explanation` (a headline, ≤8 claims, ≤3 follow-ups); each claim cites ≥1 tool-result ID + JSON pointer. Claims carry no `topic` ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/24)). The harness copies every number, flag, driver, Lookalike and cell from tool results. Answer kinds: prediction, comparison, area search, history and refusal (templated). Couldn't-finish is not an answer: it reaches the UI as a `run_failed` event ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/25)). Caveats are codes; the UI owns the wording ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/11)).
 - **No approval step in v1:** dropped in the UI spec; the replay demo cannot use it ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/25)).
 
 ### 5.2 Models (easy to switch)
@@ -176,7 +176,7 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 - It says what the data shows (counts, dates, outcomes) and never invents causes.
 - It answers only about Chicago and the 10 **Walk-in Categories**. Revenue, rent and profit are out of scope.
 - It explains that it judges the site as of today and cannot foresee how the area will change.
-- **Prompts:** one agent with two prompts. `TOOL_CALLER` holds these rules, the 10 categories with the plain words each covers (e.g. bakery, deli → `cafes_bakeries_delis`), and one recipe line per use case (e.g. compare → `resolve_location` ×N → one `score_openings`). `FINAL_ANSWER` holds the narrative rules (cite refs, pick a `topic`, say *that* not *why*) and the refusal reason codes (`unsupported_category`, `outside_chicago`, `out_of_scope`). No few-shot examples unless eval failures call for them.
+- **Prompts:** one agent with two prompts. `TOOL_CALLER` holds these rules, the 10 categories with the plain words each covers (e.g. bakery, deli → `cafes_bakeries_delis`), and one recipe line per use case (e.g. compare → `resolve_location` ×N → one `score_openings`). `FINAL_ANSWER` holds the explanation rules (cite refs, pick a `topic`, say *that* not *why*) and the refusal reason codes (`unsupported_category`, `outside_chicago`, `out_of_scope`). No few-shot examples unless eval failures call for them.
 
 ### 5.4 Lookalike search
 
@@ -257,7 +257,7 @@ business-survival-agent/
   data/        ingest → labels → features (as_of-safe), category mapping YAML
   baselines/   logreg, lightgbm
   contracts/   Pydantic tool schemas, error codes, QueryContext (→ JSON Schema → TS types)
-  harness/     registry, budgets, validation, tracing, Evidentrace contract + comparators
+  harness/     registry, budgets, validation, tracing, Evidentrace export + figure checks
   agent/       graph, prompts, schemas
   mcp/         chicago-data/ (py)  places/ (ts)  models/ (py)
   lookalikes/  index, search, retrieval eval

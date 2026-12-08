@@ -1,0 +1,144 @@
+import uuid
+from collections.abc import Callable, Iterable
+from datetime import date
+from typing import Any
+
+from pydantic import ValidationError
+
+from agent.prompts import PROMPT_HASHES
+from contracts import CONTRACT_VERSION, AnswerEvent, QueryContext, RunFailed, RunStarted
+from harness.budget import Budget
+from harness.config import Config
+from harness.context import RunCtx
+from harness import evidentrace
+from harness.events import EventStream
+from harness.mcp import McpServers
+from harness.result import RunResult, failed
+from harness.tracing import RunTrace
+
+
+class ContractMismatch(RuntimeError):
+    """A server was built from another contract version than the harness."""
+
+
+class Harness:
+    def __init__(self, config: Config) -> None:
+        # agent.graph imports harness nodes, so a top-level import breaks `import agent.graph` run first.
+        from agent.graph import build_graph
+
+        self._config = config
+        self._servers = McpServers(config.servers)
+        self._routing = dict(config.routing)
+        self._model_names = {role: m.model for role, m in config.models.items()}
+        self._models = {role: config.model_factory(m) for role, m in config.models.items()}
+        self._graph = build_graph()
+        self._limits = config.limits
+        self._clock = config.clock
+        self._latest_data_date: date | None = None
+        self._langfuse = config.langfuse()
+        self._shipper = config.evidentrace()
+
+    async def start(self) -> None:
+        """Checks every server's contract version and reads the latest data date. Runs once."""
+        if self._latest_data_date is not None:
+            return
+        versions = await self._servers.contract_versions()
+        wrong = {name: v for name, v in versions.items() if v != CONTRACT_VERSION}
+        if wrong:
+            found = ", ".join(f"{name} is {v}" for name, v in wrong.items())
+            raise ContractMismatch(f"harness expects contract {CONTRACT_VERSION}; {found}")
+        self._latest_data_date = await self._servers.latest_data_date(self._config.data_date_server)
+
+    async def run(
+        self,
+        question: str,
+        *,
+        as_of: date | None = None,
+        exclude_business_ids: Iterable[str] = (),
+        thread_id: str | None = None,
+        on_event: Callable[[Any], None] | None = None,
+    ) -> RunResult:
+        """One Run: an answer or a couldn't-finish, returned as a value.
+
+        With no `as_of`, the As-of Date is the latest loaded data date, never today.
+        With no `thread_id`, the Run is a Conversation of its own and nothing of it is kept afterwards.
+        """
+        await self.start()
+        as_of_defaulted = as_of is None
+        as_of = as_of or self._latest_data_date
+        single_turn = thread_id is None
+        thread_id = thread_id or uuid.uuid4().hex
+        query = QueryContext(as_of=as_of, exclude_business_ids=list(exclude_business_ids), run_id=uuid.uuid4().hex)
+        events = EventStream(on_event)
+        events.emit(RunStarted, run_id=query.run_id, thread_id=thread_id, question=question, as_of=as_of)
+        budget = Budget(self._limits, self._clock, self._model_names)
+        trace = RunTrace(self._langfuse)
+        ctx = RunCtx(
+            query=query,
+            as_of_defaulted=as_of_defaulted,
+            servers=self._servers,
+            routing=self._routing,
+            models=self._models,
+            events=events,
+            budget=budget,
+            trace=trace,
+        )
+        metadata = {
+            "run_id": query.run_id,
+            "thread_id": thread_id,
+            "as_of": as_of.isoformat(),
+            "prompt_hashes": PROMPT_HASHES,
+            "models": self._model_names,
+        }
+        graph_config = {"configurable": {"thread_id": thread_id}, "callbacks": [budget, *trace.callbacks()]}
+        with trace.run(question=question, metadata=metadata, session_id=thread_id):
+            try:
+                state = await self._graph.ainvoke({"question": question}, graph_config, context=ctx)
+            except Exception as e:
+                state = (await self._graph.aget_state(graph_config)).values
+                state = {**state, "answer": None, **_harness_error(e)}
+            result = _run_result(
+                state,
+                run_id=query.run_id,
+                thread_id=thread_id,
+                usage=budget.usage(),
+                prompt_hashes=PROMPT_HASHES,
+                models=self._model_names,
+                trace_id=trace.trace_id,
+            )
+            if single_turn:
+                await self._graph.checkpointer.adelete_thread(thread_id)
+            outcome = result.answer.kind if result.answer else result.failure.reason
+            trace.finish(
+                output=result.model_dump(mode="json", include={"answer", "failure"}),
+                metadata={"outcome": outcome, "usage": result.usage.model_dump()},
+            )
+        evidentrace.ship(
+            self._shipper,
+            evidentrace.run_trace(
+                question=question,
+                run_id=query.run_id,
+                thread_id=thread_id,
+                state={**state, "answer": result.answer and state.get("answer")},
+                outcome=outcome,
+                final_output=result.model_dump(mode="json", include={"answer", "failure"}),
+                metadata={**metadata, "usage": result.usage.model_dump()},
+            ),
+        )
+        if result.answer:
+            events.emit(AnswerEvent, answer=result.answer.model_dump(mode="json"))
+        else:
+            events.emit(RunFailed, reason=result.failure.reason, detail=result.failure.detail)
+        return result
+
+
+def _harness_error(error: Exception) -> dict:
+    return failed("harness_error", [f"{type(error).__name__}: {error}"])
+
+
+def _run_result(state: dict, **fields: Any) -> RunResult:
+    fields["tool_call_records"] = state.get("tool_call_records", [])
+    try:
+        return RunResult(answer=state.get("answer"), failure=state.get("failure"), **fields)
+    except ValidationError as e:
+        return RunResult(**_harness_error(e), **fields)

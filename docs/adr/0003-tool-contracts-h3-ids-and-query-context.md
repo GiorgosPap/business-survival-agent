@@ -1,6 +1,6 @@
 # Tools pass locations as H3 IDs, and the harness injects a QueryContext
 
-Every MCP tool takes and returns locations as an H3 cell ID: resolution 15 (~1 m) for an exact point, resolution 9 for an area-scan cell scored at its centre. The harness rejects any location ID that no earlier tool returned in the run, so a mis-copied or invented place is never scored. The **As-of Date**, the Business IDs to exclude (backtest mode) and the run ID travel in a `QueryContext` that the harness injects into every call. The LLM never sees it, and servers reject calls without it, with no default to today.
+Every MCP tool takes and returns locations as an H3 cell ID: resolution 15 (~1 m) for an exact point, resolution 9 for an area-scan cell scored at its centre. The harness rejects any location ID that no earlier tool returned in this Run or an earlier Run of the same Conversation (#34, #41), so a mis-copied or invented place is never scored. The **As-of Date**, the Business IDs to exclude (backtest mode) and the run ID travel in a `QueryContext` that the harness injects into every call. The LLM never sees it, and servers reject calls without it, with no default to today.
 
 H3 is only a handle. It is never a model feature (see the spatial-unit decision in PLAN.md §3.4).
 
