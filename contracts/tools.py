@@ -58,7 +58,9 @@ class FindBusinessArgs(BaseModel):
 
 class BusinessCandidate(BaseModel):
     business_id: str
-    category: WalkInCategory
+    category: str = Field(
+        description="A Walk-in Category ID, or the Business's own activity when it is in none of them"
+    )
     address: str
     location: H3
     status_on_as_of: Literal["active", "ended"]

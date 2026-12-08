@@ -41,8 +41,10 @@ CREATE INDEX businesses_trading_name_trgm ON businesses USING gin (trading_name 
 CREATE INDEX businesses_legal_name_trgm ON businesses USING gin (legal_name gin_trgm_ops);
 CREATE INDEX community_areas_name_trgm ON community_areas USING gin (name gin_trgm_ops);
 
+-- The first as_of that sees every loaded record: the day after the newest recording, because
+-- only facts recorded strictly before as_of count (ADR 0001). NULL while no Business is loaded.
 CREATE FUNCTION latest_data_date() RETURNS DATE AS $$
-    SELECT max(recorded_on) FROM businesses;
+    SELECT max(recorded_on) + 1 FROM businesses;
 $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
 
 -- `as_of` is accepted, not used: the Community Area list and the number/name mapping do not

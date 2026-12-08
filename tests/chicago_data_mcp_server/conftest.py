@@ -20,7 +20,7 @@ from .fake_geocoder import serve_fake_geocoder
 SQL_DIR = Path(__file__).resolve().parents[2] / "chicago_data_mcp" / "sql"
 ADMIN_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "postgresql://postgres:devpass@127.0.0.1:55432/chicago")
 EARLY_AS_OF = date(2025, 6, 30)
-LATEST_DATA_DATE = date(2026, 1, 1)
+LATEST_DATA_DATE = date(2026, 1, 2)
 
 
 def qc(as_of: date = EARLY_AS_OF) -> QueryContext:

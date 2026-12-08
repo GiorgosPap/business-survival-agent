@@ -15,7 +15,11 @@ def _invalid(message: str, hint: str) -> ToolFailure:
     return ToolFailure(ToolError(code="INVALID_ARGUMENT", message=message, hint=hint))
 
 
-async def latest_data_date(db: Database) -> date:
+NO_DATA_LOADED = "no Business data is loaded yet, so no as_of can be served"
+
+
+async def latest_data_date(db: Database) -> date | None:
+    """None while the database holds no Business."""
     [row] = await db.fetch("SELECT latest_data_date() AS latest")
     return row["latest"]
 
@@ -33,6 +37,8 @@ async def bind_query_context(db: Database, meta: dict[str, Any] | None) -> Query
     except ValidationError as e:
         raise _invalid(f"malformed QueryContext: {e}", "Fix the QueryContext's as_of, exclude_business_ids and run_id.") from e
     latest = await latest_data_date(db)
+    if latest is None:
+        raise _invalid(NO_DATA_LOADED, "Load the licence data; no tool can answer until then.")
     if query.as_of > latest:
         raise _invalid(
             f"as_of {query.as_of} is after the latest loaded data date {latest}",

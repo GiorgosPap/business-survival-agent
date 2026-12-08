@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
 from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ResourceError
 from mcp_types import CallToolResult
 from pydantic import BaseModel, ValidationError
 
@@ -24,7 +25,7 @@ from chicago_data_mcp.db import Database
 from chicago_data_mcp.geocoder import CensusGeocoder
 from chicago_data_mcp.location import resolve_location
 from chicago_data_mcp.mcp_result import ToolFailure, to_mcp
-from chicago_data_mcp.query_context import bind_query_context, latest_data_date
+from chicago_data_mcp.query_context import NO_DATA_LOADED, bind_query_context, latest_data_date
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,10 @@ def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGe
 
     @server.resource(LATEST_DATA_DATE_URI)
     async def read_latest_data_date() -> str:
-        return (await latest_data_date(db)).isoformat()
+        latest = await latest_data_date(db)
+        if latest is None:
+            raise ResourceError(NO_DATA_LOADED)
+        return latest.isoformat()
 
     return server
 
