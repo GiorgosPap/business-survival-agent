@@ -104,7 +104,7 @@ The tests run it with a fake chat model and stub MCP servers.
 |---|---|
 | The graph and the entry point `Harness.run(...)`. Each Run gives one `answer` or one `run_failed`. | The three real MCP servers ([#28](https://github.com/GiorgosPap/business-survival-agent/issues/28)) |
 | QueryContext in `_meta` on each call. Default As-of Date: the latest loaded data date. | The Busyness tools on `places-mcp` ([#28](https://github.com/GiorgosPap/business-survival-agent/issues/28)) |
-| `ui` removal. `tr_NN` IDs that are unique in a Conversation. | The UI ([#29](https://github.com/GiorgosPap/business-survival-agent/issues/29)) |
+| `ui` removal. `tr_NN` IDs that are unique in a Conversation. | |
 | The H3 ID check (the seen set) and the contract check before a call | |
 | Schema, ref and kind checks in `validate` | |
 | Cards for the five answer kinds in `assemble`, with caveat codes | |
@@ -112,6 +112,7 @@ The tests run it with a fake chat model and stub MCP servers.
 | Langfuse and Evidentrace traces. The `contract_version` check at start-up. | |
 | Models per role in config | |
 | The Runs API (`api/`): `POST /runs`, the SSE event stream, and the events of each Run in memory | |
+| The Ask page in `ui/`: the question box, the step list and the prediction verdict ([#69](https://github.com/GiorgosPap/business-survival-agent/issues/69)) | The other parts of the UI ([#29](https://github.com/GiorgosPap/business-survival-agent/issues/29)) |
 
 ### Run the API
 
@@ -131,6 +132,23 @@ uv run uvicorn api.main:app --factory --port 8000
 The API keeps the Runs and the Conversations in memory. The API does not delete them. A restart deletes them.
 To continue a Conversation, send the `thread_id` from `run_started` with the next question.
 To write the JSON Schema of the events and the Answer, use `uv run python -m api.schema`.
+
+### Run the UI
+
+The UI is a React app in `ui/`. It needs Node 22 (see `ui/.nvmrc`).
+The UI sends `/api/...` requests to the API on port 8000. Start the API first.
+
+```
+cd ui
+npm install
+npm run dev
+```
+
+The TS types of the events and the Answer come from `contracts/schema/`. Do not edit them.
+When the schema changes, write the types again with `npm run gen:types`.
+A test fails when the types and the schema are not the same.
+
+To run the UI tests, use `npm test`. To do a check of the types, use `npm run typecheck`.
 
 ### Run the tests
 
