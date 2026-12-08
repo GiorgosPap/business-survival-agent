@@ -6,29 +6,29 @@ on the Features & baselines field lists (#18).
 """
 
 import contextlib
-from collections.abc import AsyncIterator
+import inspect
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Any
 
 from mcp.server.mcpserver import Context, MCPServer
 from mcp_types import CallToolResult
+from pydantic import BaseModel, ValidationError
 
-from contracts import (
-    CONTRACT_VERSION,
-    LATEST_DATA_DATE_URI,
-    TOOLS,
-    ToolError,
-)
+from contracts import CONTRACT_VERSION, LATEST_DATA_DATE_URI, TOOLS, QueryContext, ToolError
 
-from chicago_data_mcp.area import AreaNotRecognised
-from chicago_data_mcp.area import resolve_area as resolve_area_domain
-from chicago_data_mcp.business import AmbiguousMatch, NoMatch
-from chicago_data_mcp.business import find_business as find_business_domain
+from chicago_data_mcp.area import resolve_area
+from chicago_data_mcp.business import find_business
 from chicago_data_mcp.config import Settings
 from chicago_data_mcp.db import Database
-from chicago_data_mcp.geocoder import AddressNotFound, CensusGeocoder, OutsideChicago
-from chicago_data_mcp.location import TractNotMapped
-from chicago_data_mcp.location import resolve_location as resolve_location_domain
-from chicago_data_mcp.mcp_result import fail, ok
-from chicago_data_mcp.query_context import latest_data_date, require_query_context
+from chicago_data_mcp.geocoder import CensusGeocoder
+from chicago_data_mcp.location import resolve_location
+from chicago_data_mcp.mcp_result import ToolFailure, to_mcp
+from chicago_data_mcp.query_context import bind_query_context, latest_data_date
+
+logger = logging.getLogger(__name__)
+
+Run = Callable[[Any, QueryContext], Awaitable[BaseModel]]
 
 
 def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGeocoder | None = None) -> MCPServer:
@@ -45,76 +45,61 @@ def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGe
 
     server = MCPServer("chicago-data-mcp", version=CONTRACT_VERSION, lifespan=lifespan)
 
-    async def handle_resolve_location(ctx: Context, address: str) -> CallToolResult:
-        query = await require_query_context(db, ctx, check_as_of_freshness=False)
-        if isinstance(query, CallToolResult):
-            return query
-        try:
-            result = await resolve_location_domain(db, geocoder, address, query.as_of)
-        except OutsideChicago:
-            return fail(ToolError(code="OUTSIDE_CHICAGO", message=f"{address!r} is outside Chicago"))
-        except AddressNotFound:
-            return fail(
-                ToolError(
-                    code="ADDRESS_NOT_FOUND",
-                    message=f"no geocoder match for {address!r}",
-                    hint="Ask the user to rephrase the address, e.g. with a ZIP code.",
-                )
-            )
-        except TractNotMapped as e:
-            return fail(ToolError(code="INTERNAL", message=f"tract {e} has no Community Area mapping"))
-        return ok(result)
-
-    async def handle_resolve_area(ctx: Context, name_or_number: str) -> CallToolResult:
-        query = await require_query_context(db, ctx, check_as_of_freshness=False)
-        if isinstance(query, CallToolResult):
-            return query
-        try:
-            result = await resolve_area_domain(db, name_or_number, query.as_of)
-        except AreaNotRecognised as e:
-            return fail(
-                ToolError(
-                    code="AREA_NOT_RECOGNISED",
-                    message=f"{name_or_number!r} does not match an official Community Area",
-                    hint=f"The closest official names are: {', '.join(e.closest)}.",
-                    candidates=[{"name": name} for name in e.closest],
-                )
-            )
-        return ok(result)
-
-    async def handle_find_business(
-        ctx: Context, name_query: str, community_area: int | None = None
-    ) -> CallToolResult:
-        query = await require_query_context(db, ctx)
-        if isinstance(query, CallToolResult):
-            return query
-        try:
-            result = await find_business_domain(db, name_query, community_area, query.as_of)
-        except NoMatch:
-            return fail(
-                ToolError(
-                    code="NO_MATCH",
-                    message=f"no business matches {name_query!r}",
-                    hint="Ask the user for the exact name, or drop the Community Area filter.",
-                )
-            )
-        except AmbiguousMatch as e:
-            return fail(
-                ToolError(
-                    code="AMBIGUOUS_MATCH",
-                    message=f"{len(e.candidates)} businesses fit {name_query!r}",
-                    hint="Ask the user which business they meant.",
-                    candidates=[c.model_dump(mode="json") for c in e.candidates],
-                )
-            )
-        return ok(result)
-
-    server.add_tool(handle_resolve_location, name="resolve_location", description=TOOLS["resolve_location"].description)
-    server.add_tool(handle_resolve_area, name="resolve_area", description=TOOLS["resolve_area"].description)
-    server.add_tool(handle_find_business, name="find_business", description=TOOLS["find_business"].description)
+    _add_tool(server, db, "resolve_location", lambda args, query: resolve_location(db, geocoder, args.address, query.as_of))
+    _add_tool(server, db, "resolve_area", lambda args, query: resolve_area(db, args.name_or_number, query.as_of))
+    _add_tool(
+        server,
+        db,
+        "find_business",
+        lambda args, query: find_business(db, args.name_query, args.community_area, query.as_of),
+    )
 
     @server.resource(LATEST_DATA_DATE_URI)
     async def read_latest_data_date() -> str:
         return (await latest_data_date(db)).isoformat()
 
     return server
+
+
+def _add_tool(server: MCPServer, db: Database, name: str, run: Run) -> None:
+    """Registers `run` behind the one path every tool shares: QueryContext, contract args, then the error payload.
+
+    The handler takes loose `Any` parameters so the SDK never rejects arguments itself: its
+    rejection is a bare text result the harness can only read as `INTERNAL`, never the
+    `INVALID_ARGUMENT` the LLM can repair (#28). The contract's `*Args` model checks them instead.
+    """
+    spec = TOOLS[name]
+
+    async def handle(ctx: Context, **raw: Any) -> CallToolResult:
+        try:
+            query = await bind_query_context(db, ctx.request_context.meta)
+            args = _validate(spec.args, {k: v for k, v in raw.items() if v is not None})
+            return to_mcp(await run(args, query))
+        except ToolFailure as e:
+            return to_mcp(e.error)
+        except Exception:
+            logger.exception("tool %s failed unexpectedly", name)
+            return to_mcp(ToolError(code="INTERNAL", message=f"{name} failed unexpectedly"))
+
+    params = [inspect.Parameter("ctx", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=Context)]
+    params += [
+        inspect.Parameter(field, inspect.Parameter.KEYWORD_ONLY, annotation=Any, default=None)
+        for field in spec.args.model_fields
+    ]
+    handle.__signature__ = inspect.Signature(params, return_annotation=CallToolResult)
+    server.add_tool(handle, name=name, description=spec.description)
+
+
+def _validate(model: type[BaseModel], raw: dict[str, Any]) -> BaseModel:
+    try:
+        return model.model_validate(raw)
+    except ValidationError as e:
+        # Field and rule only, never the rejected value: it is the LLM's free text.
+        problems = "; ".join(f"{'.'.join(map(str, err['loc']))}: {err['msg']}" for err in e.errors())
+        raise ToolFailure(
+            ToolError(
+                code="INVALID_ARGUMENT",
+                message=f"invalid arguments: {problems}",
+                hint="Fix the named arguments to match the tool's input schema and call again.",
+            )
+        ) from e

@@ -1,12 +1,15 @@
 import asyncio
 import os
 import socket
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
 import pytest
 import uvicorn
+
+from contracts import QueryContext
 
 from chicago_data_mcp.config import Settings
 from chicago_data_mcp.server import build_app
@@ -16,7 +19,12 @@ from .fake_geocoder import serve_fake_geocoder
 
 SQL_DIR = Path(__file__).resolve().parents[2] / "chicago_data_mcp" / "sql"
 ADMIN_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "postgresql://postgres:devpass@127.0.0.1:55432/chicago")
-LATEST_DATA_DATE = "2026-01-01"
+EARLY_AS_OF = date(2025, 6, 30)
+LATEST_DATA_DATE = date(2026, 1, 1)
+
+
+def qc(as_of: date = EARLY_AS_OF) -> QueryContext:
+    return QueryContext(as_of=as_of, run_id="r1")
 
 
 def _as_role(url: str, user: str, password: str) -> str:

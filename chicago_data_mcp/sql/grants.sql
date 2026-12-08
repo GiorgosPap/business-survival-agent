@@ -12,6 +12,10 @@ $$;
 GRANT CONNECT ON DATABASE chicago TO app_readonly;
 GRANT USAGE ON SCHEMA public TO app_readonly;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM app_readonly;
+-- Postgres grants EXECUTE on every new function to PUBLIC by default, pg_trgm's included;
+-- take that back so the grants below are the role's only callable functions.
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION latest_data_date() TO app_readonly;
 GRANT EXECUTE ON FUNCTION resolve_area_as_of(TEXT, DATE) TO app_readonly;
 GRANT EXECUTE ON FUNCTION community_area_for_tract_as_of(TEXT, DATE) TO app_readonly;

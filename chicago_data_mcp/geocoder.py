@@ -3,14 +3,9 @@
 from dataclasses import dataclass
 
 import httpx
+from contracts import ToolError
 
-
-class AddressNotFound(Exception):
-    pass
-
-
-class OutsideChicago(Exception):
-    pass
+from chicago_data_mcp.mcp_result import ToolFailure
 
 
 @dataclass(frozen=True)
@@ -41,13 +36,21 @@ class CensusGeocoder:
         response.raise_for_status()
         matches = response.json()["result"]["addressMatches"]
         if not matches:
-            raise AddressNotFound(address)
+            raise ToolFailure(
+                ToolError(
+                    code="ADDRESS_NOT_FOUND",
+                    message="the geocoder found no match for the address given",
+                    hint="Ask the user to rephrase the address, e.g. with a ZIP code.",
+                )
+            )
         match = matches[0]
         geographies = match["geographies"]
         places = geographies.get("Incorporated Places", [])
         if not any(place.get("NAME") == "Chicago" for place in places):
-            raise OutsideChicago(address)
+            raise ToolFailure(ToolError(code="OUTSIDE_CHICAGO", message="the address given is outside Chicago"))
         tracts = geographies.get("Census Tracts", [])
+        if not tracts:
+            raise ToolFailure(ToolError(code="INTERNAL", message="the geocoder match has no census tract"))
         coordinates = match["coordinates"]
         return GeocodedAddress(
             matched_address=match["matchedAddress"],

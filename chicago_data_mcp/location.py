@@ -3,16 +3,13 @@
 from datetime import date
 
 import h3
-from contracts import CommunityArea, ResolveLocationResult
+from contracts import CommunityArea, ResolveLocationResult, ToolError
 
 from chicago_data_mcp.db import Database
 from chicago_data_mcp.geocoder import CensusGeocoder
+from chicago_data_mcp.mcp_result import ToolFailure
 
 H3_RESOLUTION = 15
-
-
-class TractNotMapped(Exception):
-    pass
 
 
 async def resolve_location(
@@ -24,7 +21,9 @@ async def resolve_location(
         (geocoded.tract_2010, as_of),
     )
     if not rows:
-        raise TractNotMapped(geocoded.tract_2010)
+        raise ToolFailure(
+            ToolError(code="INTERNAL", message=f"tract {geocoded.tract_2010} has no Community Area mapping")
+        )
     cell = h3.latlng_to_cell(geocoded.lat, geocoded.lng, H3_RESOLUTION)
     return ResolveLocationResult(
         location=cell,

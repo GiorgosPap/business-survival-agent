@@ -1,16 +1,6 @@
 from datetime import date
 
-from contracts import QueryContext
-
-from .conftest import call_without_query_context
-
-EARLY_AS_OF = date(2025, 6, 30)
-LATE_AS_OF = date(2026, 1, 1)
-
-
-def qc(as_of: date = EARLY_AS_OF) -> QueryContext:
-    return QueryContext(as_of=as_of, run_id="r1")
-
+from .conftest import LATEST_DATA_DATE, call_without_query_context, qc
 
 async def test_an_unambiguous_name_resolves_to_an_id_and_a_location(chicago_data_mcp):
     ok, payload = await chicago_data_mcp.call(
@@ -30,8 +20,18 @@ async def test_names_never_appear_in_the_result(chicago_data_mcp):
     )
 
     assert ok
-    assert "legal_name" not in payload and "trading_name" not in payload
-    assert "Joe" not in str(payload)
+    llm_part = {k: v for k, v in payload.items() if k != "ui"}
+    assert "legal_name" not in llm_part and "trading_name" not in llm_part
+    assert "Joe" not in str(llm_part)
+
+
+async def test_the_trading_name_goes_only_in_ui(chicago_data_mcp):
+    ok, payload = await chicago_data_mcp.call(
+        "chicago-data-mcp", "find_business", {"name_query": "Joe's Phones"}, qc()
+    )
+
+    assert ok
+    assert payload["ui"] == {"name": "Joe's Phones"}
 
 
 async def test_several_fits_come_back_as_ambiguous_with_candidates(chicago_data_mcp):
@@ -69,22 +69,27 @@ async def test_no_fit_is_rejected_with_a_hint(chicago_data_mcp):
     assert payload["hint"]
 
 
-async def test_a_business_recorded_after_as_of_is_invisible(chicago_data_mcp):
+async def test_a_business_recorded_on_the_as_of_date_is_invisible(chicago_data_mcp):
+    # Only facts recorded before as_of count (ADR 0001); Future Cafe is recorded on LATEST_DATA_DATE.
     ok, payload = await chicago_data_mcp.call(
-        "chicago-data-mcp", "find_business", {"name_query": "Future Cafe"}, qc()
+        "chicago-data-mcp", "find_business", {"name_query": "Future Cafe"}, qc(as_of=LATEST_DATA_DATE)
     )
 
     assert not ok
     assert payload["code"] == "NO_MATCH"
 
 
-async def test_a_business_visible_once_as_of_passes_its_recording_date(chicago_data_mcp):
-    ok, payload = await chicago_data_mcp.call(
-        "chicago-data-mcp", "find_business", {"name_query": "Future Cafe"}, qc(as_of=date(2026, 1, 1))
+async def test_a_business_becomes_visible_the_day_after_its_recording_date(chicago_data_mcp):
+    on_the_day, _ = await chicago_data_mcp.call(
+        "chicago-data-mcp", "find_business", {"name_query": "Humboldt Bakery"}, qc(as_of=date(2025, 7, 1))
+    )
+    day_after, payload = await chicago_data_mcp.call(
+        "chicago-data-mcp", "find_business", {"name_query": "Humboldt Bakery"}, qc(as_of=date(2025, 7, 2))
     )
 
-    assert ok
-    assert payload["business_id"] == "biz-future-cafe"
+    assert not on_the_day
+    assert day_after
+    assert payload["business_id"] == "biz-humboldt-bakery"
 
 
 async def test_a_backdated_ending_recorded_after_as_of_still_reads_active(chicago_data_mcp):
@@ -96,9 +101,18 @@ async def test_a_backdated_ending_recorded_after_as_of_still_reads_active(chicag
     assert payload["status_on_as_of"] == "active"
 
 
-async def test_the_ending_appears_once_as_of_passes_its_recording_date(chicago_data_mcp):
+async def test_an_ending_recorded_on_the_as_of_date_still_reads_active(chicago_data_mcp):
     ok, payload = await chicago_data_mcp.call(
-        "chicago-data-mcp", "find_business", {"name_query": "Logan Diner"}, qc(as_of=LATE_AS_OF)
+        "chicago-data-mcp", "find_business", {"name_query": "Logan Diner"}, qc(as_of=date(2025, 12, 1))
+    )
+
+    assert ok
+    assert payload["status_on_as_of"] == "active"
+
+
+async def test_the_ending_appears_the_day_after_its_recording_date(chicago_data_mcp):
+    ok, payload = await chicago_data_mcp.call(
+        "chicago-data-mcp", "find_business", {"name_query": "Logan Diner"}, qc(as_of=date(2025, 12, 2))
     )
 
     assert ok
@@ -110,3 +124,23 @@ async def test_a_call_without_a_query_context_is_rejected(chicago_data_mcp):
 
     assert result.is_error
     assert result.structured_content["code"] == "INVALID_ARGUMENT"
+
+
+async def test_a_community_area_outside_1_to_77_is_rejected_as_invalid_argument(chicago_data_mcp):
+    ok, payload = await chicago_data_mcp.call(
+        "chicago-data-mcp", "find_business", {"name_query": "Joe's Phones", "community_area": 78}, qc()
+    )
+
+    assert not ok
+    assert payload["code"] == "INVALID_ARGUMENT"
+    assert "community_area" in payload["message"]
+
+
+async def test_the_name_query_never_appears_in_an_error(chicago_data_mcp):
+    for name_query in ("Zzyzx Nonexistent Business", "Starbrew Coffee"):
+        ok, payload = await chicago_data_mcp.call(
+            "chicago-data-mcp", "find_business", {"name_query": name_query}, qc()
+        )
+
+        assert not ok
+        assert name_query not in payload["message"] + payload["hint"]

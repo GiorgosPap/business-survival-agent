@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
@@ -52,7 +53,7 @@ class ResolveAreaResult(BaseModel):
 
 class FindBusinessArgs(BaseModel):
     name_query: str
-    community_area: int | None = None
+    community_area: int | None = Field(None, ge=1, le=77)
 
 
 class BusinessCandidate(BaseModel):
@@ -179,12 +180,22 @@ class StreetHistoryResult(BaseModel):
     recent_exits: list[dict] = Field(description="at most 20")
 
 
+DESCRIPTIONS_DIR = Path(__file__).parent / "descriptions"
+
+
 @dataclass(frozen=True)
 class ToolSpec:
+    """`description` is read from `descriptions/<name>.v<description_version>.txt` (#28): a wording change is a new file and a version bump."""
+
     name: str
-    description: str
+    description_version: int
     args: type[BaseModel]
     result: type[BaseModel]
+    description: str = field(init=False)
+
+    def __post_init__(self) -> None:
+        path = DESCRIPTIONS_DIR / f"{self.name}.v{self.description_version}.txt"
+        object.__setattr__(self, "description", path.read_text().strip())
 
 
 TOOLS: dict[str, ToolSpec] = {
@@ -192,49 +203,37 @@ TOOLS: dict[str, ToolSpec] = {
     for spec in (
         ToolSpec(
             name="resolve_location",
-            description="Turn a Chicago street address into its H3 location, census tract and Community Area.",
+            description_version=1,
             args=ResolveLocationArgs,
             result=ResolveLocationResult,
         ),
         ToolSpec(
             name="resolve_area",
-            description="Turn a loosely-named or numbered Chicago Community Area into its official ID and name.",
+            description_version=1,
             args=ResolveAreaArgs,
             result=ResolveAreaResult,
         ),
         ToolSpec(
             name="find_business",
-            description=(
-                "Find a Business by name, optionally within one Community Area. "
-                "Returns an ID, category, address, H3 location and whether it was active on the as-of date."
-            ),
+            description_version=1,
             args=FindBusinessArgs,
             result=FindBusinessResult,
         ),
         ToolSpec(
             name="score_openings",
-            description=(
-                "Score 1 to 4 Planned Openings. Each opening is an H3 location and a Walk-in Category. "
-                "Returns the Survival Probability p, its interval, the Category Average, drivers and Lookalikes."
-            ),
+            description_version=1,
             args=ScoreOpeningsArgs,
             result=ScoreOpeningsResult,
         ),
         ToolSpec(
             name="scan_area",
-            description=(
-                "Score every cell of one Community Area for a Walk-in Category. "
-                "Returns counts, the Category Average and up to 10 highlighted cells, best first."
-            ),
+            description_version=1,
             args=ScanAreaArgs,
             result=ScanAreaResult,
         ),
         ToolSpec(
             name="street_history",
-            description=(
-                "Count Openings, Exits and lapses per year on one street between two house numbers, "
-                "optionally for one Walk-in Category, plus the businesses active on the as-of date."
-            ),
+            description_version=1,
             args=StreetHistoryArgs,
             result=StreetHistoryResult,
         ),

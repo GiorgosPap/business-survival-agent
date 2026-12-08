@@ -21,10 +21,13 @@ VALUES
     ('biz-joes-phones', 'Joseph Verdi LLC', 'Joe''s Phones', 'phones', '2200 N Milwaukee Ave', '8f2664ca1c98342', 22, '2019-01-01', NULL),
     -- Close enough in name to Joe's Phones to make a bare "Joe's Phone" query ambiguous.
     ('biz-joes-phone-repair', 'JPR Inc', 'Joe''s Phone Repair', 'phones', '2210 N Milwaukee Ave', '8f2664ca1c9d85e', 22, '2020-01-01', NULL),
-    -- Recorded after every as_of used in tests: must never appear (ADR 0001).
+    -- Recorded on the latest data date, the latest as_of allowed: since only facts recorded
+    -- before as_of count (ADR 0001), it must never appear.
     ('biz-future-cafe', 'Future Holdings LLC', 'Future Cafe', 'cafes', '1200 N Western Ave', '8f2664cae54a656', 23, '2026-01-01', NULL),
-    -- Its ending is recorded only after the early test as_of, so it must still read 'active' then,
-    -- and 'ended' once as_of passes the recording date (the backdated-ending edge case).
+    -- Recorded on 2025-07-01: invisible on that as_of, visible from the next day.
+    ('biz-humboldt-bakery', 'Humboldt Bakery LLC', 'Humboldt Bakery', 'restaurants', '1300 N California Ave', '8f2664cae54a700', 23, '2025-07-01', NULL),
+    -- Its ending is recorded on 2025-12-01, after the early test as_of, so it must still read 'active'
+    -- then and on 2025-12-01 itself, and 'ended' from the next day (the backdated-ending edge case).
     ('biz-logan-diner', 'Logan Diner Inc', 'Logan Diner', 'restaurants', '2400 N Milwaukee Ave', '8f2664ca1c9e95e', 22, '2015-01-01', '2025-12-01'),
     -- Unambiguous alone, but name-ambiguous with Bright Lights Cafe below unless filtered by Community Area.
     ('biz-bright-light-cafe', 'Bright Light Cafe LLC', 'Bright Light Cafe', 'cafes', '3400 N Broadway', '8f2664c16310c1b', 6, '2018-01-01', NULL),

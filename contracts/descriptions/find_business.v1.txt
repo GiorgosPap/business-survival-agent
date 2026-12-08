@@ -1,0 +1,1 @@
+Find a Business by name, optionally within one Community Area. Returns an ID, category, address, H3 location and whether it was active on the as-of date.

@@ -23,8 +23,8 @@ CREATE TABLE tract_community_area (
 -- One row per Business (#28 Glossary): a licence account at a site. `recorded_on` is when this
 -- row became visible in the portal; `ended_recorded_on` is when an ending (expiry or revocation)
 -- was recorded, which can trail the ending's effective date. Both drive the As-of Date (ADR 0001):
--- a Business recorded after `as_of` must be invisible, and a backdated ending recorded after
--- `as_of` must still read as still active.
+-- only what was recorded strictly before `as_of` counts, so a Business recorded on or after `as_of`
+-- is invisible, and a backdated ending recorded on or after `as_of` still reads as active.
 CREATE TABLE businesses (
     business_id TEXT PRIMARY KEY,
     legal_name TEXT NOT NULL,
@@ -71,15 +71,16 @@ $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
 -- is shadowed by the `businesses.community_area_id` column in a plain SQL function, which would
 -- silently turn the filter into a no-op.
 CREATE FUNCTION find_business_as_of(name_query TEXT, p_community_area_id INT, as_of DATE)
-RETURNS TABLE (business_id TEXT, category TEXT, address TEXT, location_h3 TEXT, status_on_as_of TEXT, score REAL) AS $$
+RETURNS TABLE (business_id TEXT, category TEXT, address TEXT, location_h3 TEXT, status_on_as_of TEXT, trading_name TEXT, score REAL) AS $$
     SELECT businesses.business_id, businesses.category, businesses.address, businesses.location_h3,
         CASE
-            WHEN businesses.ended_recorded_on IS NOT NULL AND businesses.ended_recorded_on <= as_of THEN 'ended'
+            WHEN businesses.ended_recorded_on IS NOT NULL AND businesses.ended_recorded_on < as_of THEN 'ended'
             ELSE 'active'
         END AS status_on_as_of,
+        businesses.trading_name,
         GREATEST(similarity(businesses.trading_name, name_query), similarity(businesses.legal_name, name_query)) AS score
     FROM businesses
-    WHERE businesses.recorded_on <= as_of
+    WHERE businesses.recorded_on < as_of
         AND (p_community_area_id IS NULL OR businesses.community_area_id = p_community_area_id)
     ORDER BY score DESC
     LIMIT 5;
