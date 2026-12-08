@@ -1,5 +1,7 @@
 import asyncio
 import json
+import uuid
+from collections.abc import Awaitable, Callable
 from datetime import date
 
 import httpx
@@ -24,10 +26,10 @@ REF = {"tool_result": "tr_02", "path": "/openings/0/p"}
 EVENTS = TypeAdapter(list[Event])
 
 
-def prediction_turn(call_ids=("c1", "c2")) -> list:
+def prediction_turn() -> list:
     return [
-        tool_call("resolve_location", {"address": "1200 N Milwaukee Ave"}, call_ids[0]),
-        tool_call("score_openings", {"openings": [{"location": CAFE_SITE, "category": "cafes"}]}, call_ids[1]),
+        tool_call("resolve_location", {"address": "1200 N Milwaukee Ave"}, "c1"),
+        tool_call("score_openings", {"openings": [{"location": CAFE_SITE, "category": "cafes"}]}, "c2"),
         reply(),
         explanation(refs=[REF]),
     ]
@@ -39,13 +41,23 @@ def cafe_servers(chicago_data_mcp, models_mcp):
     models_mcp.reply("score_openings", score_openings_result(), score_openings_result())
 
 
+def client_for(harness) -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(harness)), base_url="http://api")
+
+
 @pytest.fixture
 def make_client(make_harness):
-    def make(*script) -> httpx.AsyncClient:
-        app = create_app(make_harness(ScriptedChatModel.of(*script)))
-        return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api")
+    return lambda *script: client_for(make_harness(ScriptedChatModel.of(*script)))
 
-    return make
+
+async def post_run(client: httpx.AsyncClient, question: str = QUESTION, thread_id: str | None = None) -> str:
+    posted = await client.post("/runs", json={"question": question, "thread_id": thread_id})
+    assert posted.status_code == 201, posted.text
+    return posted.json()["run_id"]
+
+
+async def read_stream(client: httpx.AsyncClient, run_id: str, **headers: str) -> httpx.Response:
+    return await asyncio.wait_for(client.get(f"/runs/{run_id}/events", headers=headers), 5)
 
 
 def sse_events(body: str) -> list:
@@ -60,9 +72,8 @@ def sse_events(body: str) -> list:
 
 async def test_a_posted_run_streams_its_events_in_order(make_client):
     async with make_client(*prediction_turn()) as client:
-        posted = await client.post("/runs", json={"question": QUESTION})
-        run_id = posted.json()["run_id"]
-        stream = await client.get(f"/runs/{run_id}/events")
+        run_id = await post_run(client)
+        stream = await read_stream(client, run_id)
 
     assert stream.headers["content-type"].startswith("text/event-stream")
     events = sse_events(stream.text)
@@ -81,10 +92,22 @@ async def test_a_posted_run_streams_its_events_in_order(make_client):
     assert events[-1].answer["kind"] == "prediction"
 
 
+async def test_a_reconnect_resumes_after_the_last_event_it_saw(make_client):
+    async with make_client(*prediction_turn()) as client:
+        run_id = await post_run(client)
+        whole = sse_events((await read_stream(client, run_id)).text)
+        resumed = sse_events((await read_stream(client, run_id, **{"Last-Event-ID": "5"})).text)
+        after_the_end = await read_stream(client, run_id, **{"Last-Event-ID": str(len(whole) - 1)})
+
+    assert resumed == whole[6:]
+    # 204 is how SSE tells EventSource to stop reconnecting.
+    assert after_the_end.status_code == 204
+
+
 async def test_a_finished_run_reads_back_as_the_same_event_list(make_client):
     async with make_client(*prediction_turn()) as client:
-        run_id = (await client.post("/runs", json={"question": QUESTION})).json()["run_id"]
-        streamed = sse_events((await client.get(f"/runs/{run_id}/events")).text)
+        run_id = await post_run(client)
+        streamed = sse_events((await read_stream(client, run_id)).text)
         saved = await client.get(f"/runs/{run_id}")
 
     assert saved.status_code == 200
@@ -98,13 +121,11 @@ async def test_a_follow_up_with_the_reported_thread_id_continues_the_conversatio
         explanation(refs=[{"tool_result": "tr_03", "path": "/openings/0/p"}]),
     ]
     async with make_client(*prediction_turn(), *follow_up) as client:
-        first_id = (await client.post("/runs", json={"question": QUESTION})).json()["run_id"]
-        first = sse_events((await client.get(f"/runs/{first_id}/events")).text)
+        first_id = await post_run(client)
+        first = sse_events((await read_stream(client, first_id)).text)
         thread_id = first[0].thread_id
-        second_id = (
-            await client.post("/runs", json={"question": "What about a restaurant?", "thread_id": thread_id})
-        ).json()["run_id"]
-        second = sse_events((await client.get(f"/runs/{second_id}/events")).text)
+        second_id = await post_run(client, "What about a restaurant?", thread_id)
+        second = sse_events((await read_stream(client, second_id)).text)
 
     assert second_id != first_id
     assert second[0].thread_id == thread_id
@@ -113,26 +134,42 @@ async def test_a_follow_up_with_the_reported_thread_id_continues_the_conversatio
     assert len(chicago_data_mcp.calls) == 1
 
 
-class DiesAfterStarting:
-    """A Harness whose Run breaks after `run_started`, before it can send `answer` or `run_failed`."""
+class StartsThen:
+    """A Harness whose Run sends `run_started`, then does `then()` and nothing else."""
+
+    def __init__(self, then: Callable[[], Awaitable[None]]) -> None:
+        self._then = then
 
     async def start(self) -> None:
         pass
 
     async def run(self, question, *, thread_id, on_event):
-        on_event(RunStarted(t=0, run_id="r1", thread_id=thread_id, question=question, as_of=date(2025, 3, 31)))
-        await asyncio.sleep(0)
-        raise RuntimeError("trace export blew up")
+        run_id = uuid.uuid4().hex
+        on_event(RunStarted(t=0, run_id=run_id, thread_id=thread_id, question=question, as_of=date(2025, 3, 31)))
+        await self._then()
 
 
 async def test_a_run_that_breaks_after_starting_still_ends_its_stream():
-    app = create_app(DiesAfterStarting())
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api") as client:
-        run_id = (await client.post("/runs", json={"question": QUESTION})).json()["run_id"]
-        events = sse_events((await asyncio.wait_for(client.get(f"/runs/{run_id}/events"), 5)).text)
+    async def crash() -> None:
+        raise RuntimeError("trace export blew up")
+
+    async with client_for(StartsThen(crash)) as client:
+        events = sse_events((await read_stream(client, await post_run(client))).text)
 
     assert [e.type for e in events] == ["run_started", "run_failed"]
-    assert events[-1].reason == "harness_error"
+    assert (events[-1].reason, events[-1].detail) == ("harness_error", ["RuntimeError: trace export blew up"])
+
+
+async def test_a_conversation_runs_one_question_at_a_time():
+    release = asyncio.Event()
+    async with client_for(StartsThen(release.wait)) as client:
+        await post_run(client, thread_id="t1")
+        busy = await client.post("/runs", json={"question": "And a bakery?", "thread_id": "t1"})
+        other_thread = await client.post("/runs", json={"question": "And a bakery?", "thread_id": "t2"})
+        release.set()
+
+    assert busy.status_code == 409
+    assert other_thread.status_code == 201
 
 
 def test_the_committed_json_schemas_match_the_contracts():
