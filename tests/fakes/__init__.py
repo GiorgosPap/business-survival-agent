@@ -8,7 +8,7 @@ from fakes.results import (
     resolve_location_result,
     scan_area_result,
     score_openings_result,
-    scored_opening,
+    scored_planned_opening,
     street_history_result,
     tool_error,
 )
@@ -26,7 +26,7 @@ __all__ = [
     "resolve_location_result",
     "scan_area_result",
     "score_openings_result",
-    "scored_opening",
+    "scored_planned_opening",
     "serve",
     "street_history_result",
     "tool_call",

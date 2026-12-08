@@ -16,6 +16,7 @@ from typing import Any, Protocol
 from agent.narrative import Narrative
 from harness.comparators import claim_figures
 from harness.pointers import resolve
+from harness.result import Answer
 
 log = logging.getLogger(__name__)
 
@@ -29,6 +30,8 @@ OUTPUT_CONTRACT = {
         "claims": {"source": "checked_answer", "path": "claims[*]", "discover": {"enabled": False}},
     },
     "fields": {},
+    # The engine resolves only sources, collections and fields; it keeps this for readers of the trace.
+    "answer_schema": Answer.model_json_schema(mode="serialization"),
 }
 
 # The engine skips a rule whose intent is empty, so the question stands in as the intent.

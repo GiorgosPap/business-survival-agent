@@ -12,6 +12,7 @@ from fakes import (
     tool_call,
 )
 from harness import Limits
+from harness.config import ROLES, RoleModel
 
 AS_OF = date(2025, 6, 30)
 SCORE_CAFE = {"openings": [{"location": CAFE_SITE, "category": "cafes"}]}
@@ -81,16 +82,37 @@ async def test_a_run_past_100k_tokens_ends_as_tokens_with_no_answer(make_harness
     assert len(result.ledger) == 2
 
 
+HOSTED = "anthropic:claude-test"
+
+
+def every_role(model: str) -> dict[str, RoleModel]:
+    return {role: RoleModel(model) for role in ROLES}
+
+
 async def test_a_hosted_run_past_50_cents_ends_as_cost_with_no_answer(make_harness, models_mcp):
     models_mcp.reply("score_openings", score_openings_result())
-    hosted = Limits(usd_per_mtok={"tool_caller": 10.0, "final_answer": 10.0})
+    priced = Limits(usd_per_mtok={HOSTED: 10.0})
 
-    result = await make_harness(looping_model(tokens_per_call=20_000), limits=hosted).run(QUESTION, as_of=AS_OF)
+    result = await make_harness(
+        looping_model(tokens_per_call=20_000), limits=priced, models=every_role(HOSTED)
+    ).run(QUESTION, as_of=AS_OF)
 
     assert result.answer is None
     assert result.failure.reason == "cost"
     assert result.usage.cost_usd == pytest.approx(0.60)
     assert len(result.ledger) == 2
+
+
+async def test_an_ollama_model_costs_nothing_even_when_a_price_is_listed(make_harness, models_mcp):
+    models_mcp.reply("score_openings", score_openings_result())
+    local = "ollama:qwen-test"
+
+    result = await make_harness(
+        looping_model(tokens_per_call=20_000), limits=Limits(usd_per_mtok={local: 10.0}), models=every_role(local)
+    ).run(QUESTION, as_of=AS_OF)
+
+    assert result.failure.reason == "tokens"
+    assert result.usage.cost_usd == 0.0
 
 
 async def test_a_finished_local_run_reports_its_usage_at_no_cost(make_harness, models_mcp):

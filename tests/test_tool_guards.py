@@ -11,7 +11,7 @@ from fakes import (
     reply,
     resolve_location_result,
     score_openings_result,
-    scored_opening,
+    scored_planned_opening,
     tool_call,
     tool_error,
 )
@@ -119,7 +119,7 @@ async def test_a_server_sent_invalid_argument_reaches_the_llm_with_its_hint(make
 
 async def test_several_tool_calls_in_one_message_run_one_by_one_in_order(make_harness, chicago_data_mcp, models_mcp):
     chicago_data_mcp.reply("resolve_location", resolve_location_result())
-    models_mcp.reply("score_openings", score_openings_result(scored_opening()))
+    models_mcp.reply("score_openings", score_openings_result(scored_planned_opening()))
     both = AIMessage(
         content="",
         tool_calls=[

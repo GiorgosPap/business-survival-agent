@@ -33,21 +33,45 @@ def prediction_script(final=None) -> ScriptedChatModel:
     )
 
 
-async def test_an_error_payload_outside_the_contract_ends_the_run_as_tool_unavailable(make_harness, models_mcp):
+async def test_an_error_payload_outside_the_contract_ends_the_run_as_harness_error(make_harness, models_mcp):
     models_mcp.reply("score_openings", {"code": "TEAPOT"})
 
     result = await run_collecting(make_harness(prediction_script()))
 
-    assert result.failure.reason == "tool_unavailable"
+    assert result.failure.reason == "harness_error"
 
 
-async def test_a_tool_with_no_route_ends_the_run_as_tool_unavailable(make_harness, models_mcp):
+async def test_a_tool_with_no_route_ends_the_run_as_harness_error(make_harness, models_mcp):
     routing = {k: v for k, v in ROUTING.items() if k != "score_openings"}
 
     result = await run_collecting(make_harness(prediction_script(), routing=routing))
 
-    assert result.failure.reason == "tool_unavailable"
+    assert result.failure.reason == "harness_error"
     assert models_mcp.calls == []
+
+
+async def test_a_reply_that_is_not_json_ends_the_run_as_tool_unavailable_after_one_retry(make_harness, models_mcp):
+    models_mcp.reply("score_openings", "<html>502 Bad Gateway</html>")
+
+    result = await run_collecting(make_harness(prediction_script()))
+
+    assert result.failure.reason == "tool_unavailable"
+    assert len(models_mcp.calls_to("score_openings")) == 2
+
+
+async def test_an_unexpected_exception_inside_the_graph_ends_the_run_as_harness_error(make_harness):
+    events = []
+
+    def on_event(event):
+        if event.type == "phase":
+            raise RuntimeError("listener bug")
+        events.append(event)
+
+    result = await make_harness(prediction_script()).run("Would a café survive here?", as_of=AS_OF, on_event=on_event)
+
+    assert result.failure.reason == "harness_error"
+    assert "RuntimeError: listener bug" in result.failure.detail[0]
+    assert (events[-1].type, events[-1].reason) == ("run_failed", "harness_error")
 
 
 async def test_a_result_of_an_unexpected_shape_ends_the_run_as_invalid_answer(make_harness, models_mcp):

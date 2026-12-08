@@ -13,7 +13,7 @@ from harness.context import RunCtx
 from harness import evidentrace
 from harness.events import EventStream
 from harness.mcp import McpServers
-from harness.result import RunResult
+from harness.result import RunResult, failed
 from harness.tracing import RunTrace
 
 
@@ -61,15 +61,17 @@ class Harness:
         """One Run: an answer or a couldn't-finish, returned as a value.
 
         With no `as_of`, the As-of Date is the latest loaded data date, never today.
+        With no `thread_id`, the Run is a Conversation of its own and nothing of it is kept afterwards.
         """
         await self.start()
         as_of_defaulted = as_of is None
         as_of = as_of or self._latest_data_date
+        single_turn = thread_id is None
         thread_id = thread_id or uuid.uuid4().hex
         query = QueryContext(as_of=as_of, exclude_business_ids=list(exclude_business_ids), run_id=uuid.uuid4().hex)
         events = EventStream(on_event)
         events.emit(RunStarted, run_id=query.run_id, thread_id=thread_id, question=question, as_of=as_of)
-        budget = Budget(self._limits, self._clock)
+        budget = Budget(self._limits, self._clock, self._model_names)
         trace = RunTrace(self._langfuse)
         ctx = RunCtx(
             query=query,
@@ -93,9 +95,8 @@ class Harness:
             try:
                 state = await self._graph.ainvoke({"question": question}, graph_config, context=ctx)
             except Exception as e:
-                # A result shape no check foresaw must still end as one couldn't-finish, not an exception.
                 state = (await self._graph.aget_state(graph_config)).values
-                state = {**state, "answer": None, "failure": _invalid_answer(e)}
+                state = {**state, "answer": None, **_harness_error(e)}
             result = _run_result(
                 state,
                 run_id=query.run_id,
@@ -105,6 +106,8 @@ class Harness:
                 models=self._model_names,
                 trace_id=trace.trace_id,
             )
+            if single_turn:
+                await self._graph.checkpointer.adelete_thread(thread_id)
             outcome = result.answer.kind if result.answer else result.failure.reason
             trace.finish(
                 output=result.model_dump(mode="json", include={"answer", "failure"}),
@@ -129,8 +132,8 @@ class Harness:
         return result
 
 
-def _invalid_answer(error: Exception) -> dict:
-    return {"reason": "invalid_answer", "detail": [f"{type(error).__name__}: {error}"]}
+def _harness_error(error: Exception) -> dict:
+    return failed("harness_error", [f"{type(error).__name__}: {error}"])
 
 
 def _run_result(state: dict, **fields: Any) -> RunResult:
@@ -138,4 +141,4 @@ def _run_result(state: dict, **fields: Any) -> RunResult:
     try:
         return RunResult(answer=state.get("answer"), failure=state.get("failure"), **fields)
     except ValidationError as e:
-        return RunResult(failure=_invalid_answer(e), **fields)
+        return RunResult(**_harness_error(e), **fields)

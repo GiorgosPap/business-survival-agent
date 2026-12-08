@@ -25,13 +25,13 @@ class ResolveLocationResult(BaseModel):
     community_area: CommunityArea
 
 
-class Opening(BaseModel):
+class PlannedOpening(BaseModel):
     location: H3
     category: str
 
 
 class ScoreOpeningsArgs(BaseModel):
-    openings: list[Opening] = Field(min_length=1, max_length=4)
+    openings: list[PlannedOpening] = Field(min_length=1, max_length=4)
 
 
 class CategoryAverage(BaseModel):
@@ -73,7 +73,7 @@ class LookalikesBlock(BaseModel):
     error: Literal["NO_MATCH", "INTERNAL"] | None = None
 
 
-class ScoredOpening(BaseModel):
+class ScoredPlannedOpening(BaseModel):
     location: H3
     category: str
     p: float
@@ -88,7 +88,7 @@ class ScoredOpening(BaseModel):
 class ScoreOpeningsResult(BaseModel):
     """The LLM part of a `score_openings` result; the `ui` part is split off by the harness."""
 
-    openings: list[ScoredOpening]
+    openings: list[ScoredPlannedOpening]
     too_close_to_call: list[tuple[int, int]]
     model_version: str
     calibration_year: int

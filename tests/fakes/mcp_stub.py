@@ -25,7 +25,8 @@ class StubCall:
 class StubServer:
     """An in-process MCP server (streamable HTTP) that returns canned replies and records each call.
 
-    A reply holding a `code` key is sent as a tool error (isError=true). The last reply of a tool repeats.
+    A reply holding a `code` key is sent as a tool error (isError=true); a str reply is sent as raw,
+    unstructured text. The last reply of a tool repeats.
     """
 
     name: str
@@ -37,13 +38,13 @@ class StubServer:
     url: str = ""
     _replies: dict[str, list[dict]] = field(default_factory=dict)
 
-    def reply(self, tool: str, *replies: dict) -> None:
+    def reply(self, tool: str, *replies: dict | str) -> None:
         self._replies[tool] = list(replies)
 
     def calls_to(self, tool: str) -> list[StubCall]:
         return [c for c in self.calls if c.tool == tool]
 
-    def _next_reply(self, tool: str) -> dict:
+    def _next_reply(self, tool: str) -> dict | str:
         queue = self._replies.get(tool)
         if not queue:
             raise AssertionError(f"stub {self.name}: no reply scripted for {tool}")
@@ -69,6 +70,8 @@ class StubServer:
         async def handle(ctx: Context, **args: Any) -> CallToolResult:
             self.calls.append(StubCall(tool, args, dict(ctx.request_context.meta or {})))
             item = self._next_reply(tool)
+            if isinstance(item, str):
+                return CallToolResult(content=[TextContent(type="text", text=item)])
             return CallToolResult(
                 content=[TextContent(type="text", text=json.dumps(item))],
                 structured_content=item,

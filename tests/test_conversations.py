@@ -8,7 +8,7 @@ from fakes import (
     reply,
     resolve_location_result,
     score_openings_result,
-    scored_opening,
+    scored_planned_opening,
     tool_call,
 )
 from harness import Limits
@@ -38,8 +38,8 @@ def script_servers(chicago_data_mcp, models_mcp) -> None:
     chicago_data_mcp.reply("resolve_location", resolve_location_result())
     models_mcp.reply(
         "score_openings",
-        score_openings_result(scored_opening()),
-        score_openings_result(scored_opening(category="restaurants", p=0.41)),
+        score_openings_result(scored_planned_opening()),
+        score_openings_result(scored_planned_opening(category="restaurants", p=0.41)),
     )
 
 
@@ -154,3 +154,16 @@ async def test_a_follow_up_with_two_calls_cannot_cite_the_earlier_runs_tr_02(
     assert second.answer is None
     assert second.failure.reason == "invalid_answer"
     assert any("tr_02" in d for d in second.failure.detail)
+
+
+async def test_a_run_without_a_thread_id_keeps_nothing_after_it_ends(make_harness, chicago_data_mcp, models_mcp):
+    script_servers(chicago_data_mcp, models_mcp)
+    model = ScriptedChatModel.of(*first_turn(), tool_call("score_openings", RESTAURANT, "c3"), reply(), REFUSAL)
+    harness = make_harness(model)
+
+    first = await harness.run(FIRST, as_of=AS_OF)
+    second = await harness.run(FOLLOW_UP, as_of=AS_OF, thread_id=first.thread_id)
+
+    assert "A café here is likely to survive" not in json.dumps(model.calls[4]["messages"], ensure_ascii=False)
+    assert [e.id for e in second.ledger] == ["tr_01"]
+    assert second.ledger[0].error_code == "INVALID_ARGUMENT"

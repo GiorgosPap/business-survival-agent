@@ -12,7 +12,6 @@ _H3 = re.compile(H3_PATTERN)
 
 
 def h3_ids(value: Any) -> set[str]:
-    """Every H3 ID anywhere in a JSON value."""
     if isinstance(value, str):
         return {value} if _H3.match(value) else set()
     if isinstance(value, dict):

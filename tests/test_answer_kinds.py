@@ -12,7 +12,7 @@ from fakes import (
     resolve_location_result,
     scan_area_result,
     score_openings_result,
-    scored_opening,
+    scored_planned_opening,
     street_history_result,
     tool_call,
     tool_error,
@@ -59,7 +59,7 @@ async def test_a_ref_that_does_not_resolve_in_this_run_is_invalid_answer(make_ha
     assert any(problem in d for d in result.failure.detail)
 
 
-TWO_SITES = score_openings_result(scored_opening(), scored_opening(location="8f2664c1a4d1a1b", p=0.48))
+TWO_SITES = score_openings_result(scored_planned_opening(), scored_planned_opening(location="8f2664c1a4d1a1b", p=0.48))
 
 
 @pytest.mark.parametrize(
@@ -93,8 +93,8 @@ async def test_a_comparison_card_copies_the_sites_and_too_close_pairs(make_harne
     models_mcp.reply(
         "score_openings",
         score_openings_result(
-            scored_opening(p=0.48, interval=(0.41, 0.55)),
-            scored_opening(location=SECOND_SITE, p=0.612),
+            scored_planned_opening(p=0.48, interval=(0.41, 0.55)),
+            scored_planned_opening(location=SECOND_SITE, p=0.612),
             too_close_to_call=[(0, 1)],
         ),
     )
@@ -155,9 +155,9 @@ async def test_a_refusal_card_carries_the_reason_code_the_llm_picked(make_harnes
 async def test_a_prediction_for_a_given_as_of_date_flags_seen_in_training_but_not_as_of_today(
     make_harness, models_mcp
 ):
-    opening = scored_opening()
-    opening["seen_in_training"] = True
-    models_mcp.reply("score_openings", score_openings_result(opening))
+    planned = scored_planned_opening()
+    planned["seen_in_training"] = True
+    models_mcp.reply("score_openings", score_openings_result(planned))
 
     result = await make_harness(script(RESOLVE, ("score_openings", SCORE_CAFE), narrative(refs=[SCORED_REF]))).run(
         "Would a café have survived here?", as_of=AS_OF
@@ -200,3 +200,39 @@ async def test_a_history_card_has_no_caveats(make_harness, chicago_data_mcp):
     ).run("What happened to shops on this block?", as_of=AS_OF)
 
     assert result.answer.caveats == []
+
+
+@pytest.mark.parametrize(
+    ("reason", "code"), [("outside_chicago", "OUTSIDE_CHICAGO"), ("unsupported_category", "UNSUPPORTED_CATEGORY")]
+)
+async def test_a_refusal_for_a_reason_a_tool_error_of_this_run_backs_is_answered(
+    make_harness, models_mcp, reason, code
+):
+    models_mcp.reply("score_openings", tool_error(code))
+    final = narrative(kind="refusal", refs=[], claims=[], refusal_reason=reason)
+
+    result = await make_harness(script(RESOLVE, ("score_openings", SCORE_CAFE), final)).run("Any question", as_of=AS_OF)
+
+    assert result.answer.refusal.reason == reason
+
+
+@pytest.mark.parametrize(
+    ("reason", "code"),
+    [
+        ("outside_chicago", None),
+        ("outside_chicago", "UNSUPPORTED_CATEGORY"),
+        ("unsupported_category", "OUTSIDE_CHICAGO"),
+    ],
+    ids=["outside-no-error", "outside-on-category-error", "category-on-outside-error"],
+)
+async def test_a_refusal_for_a_reason_no_tool_error_of_this_run_backs_is_invalid_answer(
+    make_harness, models_mcp, reason, code
+):
+    models_mcp.reply("score_openings", tool_error(code) if code else score_openings_result())
+    final = narrative(kind="refusal", refs=[], claims=[], refusal_reason=reason)
+
+    result = await make_harness(script(RESOLVE, ("score_openings", SCORE_CAFE), final)).run("Any question", as_of=AS_OF)
+
+    assert result.answer is None
+    assert result.failure.reason == "invalid_answer"
+    assert any(reason in d for d in result.failure.detail)

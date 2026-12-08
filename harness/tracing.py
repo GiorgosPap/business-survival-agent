@@ -64,6 +64,7 @@ class RunTrace:
         if self._langfuse is None:
             return
         self._langfuse.update_current_span(output=output)
+        # Entering sets the attributes on the active root span; no child span is left to propagate them to.
         with propagate_attributes(metadata=metadata):
             pass
 

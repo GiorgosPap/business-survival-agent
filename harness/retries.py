@@ -4,6 +4,8 @@ import httpx
 import ollama
 from langchain_core.runnables import Runnable
 
+from harness.result import failed
+
 MODEL_RETRY_WAIT_S = 2.0
 
 
@@ -14,7 +16,6 @@ def _model_glitch(error: BaseException) -> bool:
 
 
 def with_model_retry(runnable: Runnable) -> Runnable:
-    """Ollama 5xx or timeout: one retry after 2 s."""
     return runnable.with_retry(
         retry_if_exception_type=_model_glitch,
         stop_after_attempt=2,
@@ -23,9 +24,8 @@ def with_model_retry(runnable: Runnable) -> Runnable:
 
 
 def tool_glitch(payload: dict) -> bool:
-    """`INTERNAL` from a server, or the server unreachable."""
     return payload.get("code") == "INTERNAL"
 
 
 def model_error(error: Exception) -> dict:
-    return {"failure": {"reason": "model_error", "detail": f"{type(error).__name__}: {error}"}}
+    return failed("model_error", f"{type(error).__name__}: {error}")

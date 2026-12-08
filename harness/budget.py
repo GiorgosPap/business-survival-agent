@@ -6,6 +6,7 @@ from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.outputs import LLMResult
 
 from harness.config import Limits
+from harness.result import failed
 
 
 class Budget(AsyncCallbackHandler):
@@ -14,8 +15,9 @@ class Budget(AsyncCallbackHandler):
     Tool calls count when the model asks for them, so calls the harness rejects count too.
     """
 
-    def __init__(self, limits: Limits, clock: Callable[[], float]) -> None:
+    def __init__(self, limits: Limits, clock: Callable[[], float], models: dict[str, str]) -> None:
         self._limits = limits
+        self._models = models
         self._clock = clock
         self._started = clock()
         self._roles: dict[UUID, str | None] = {}
@@ -29,7 +31,7 @@ class Budget(AsyncCallbackHandler):
         self._roles[run_id] = (metadata or {}).get("role")
 
     async def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: Any) -> None:
-        price = self._limits.usd_per_mtok.get(self._roles.pop(run_id, None), 0.0)
+        price = self._limits.price(self._models.get(self._roles.pop(run_id, None), ""))
         for generation in (g for gens in response.generations for g in gens):
             message = getattr(generation, "message", None)
             usage = getattr(message, "usage_metadata", None) or {}
@@ -64,5 +66,5 @@ class Budget(AsyncCallbackHandler):
         for reason, limit in limits.items():
             if used[reason] > limit:
                 detail = f"used {used[reason]:g}, limit {limit:g}"
-                return {"usage": usage, "failure": {"reason": reason, "detail": detail}}
+                return {"usage": usage, **failed(reason, detail)}
         return {"usage": usage}

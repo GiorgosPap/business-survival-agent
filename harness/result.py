@@ -4,7 +4,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, model_validator
 
 from agent.narrative import AnswerKind, Narrative, RefusalReason
-from contracts import ErrorCode, FailureReason, ScanAreaResult, ScoredOpening, YearCounts
+from contracts import ErrorCode, FailureReason, ScanAreaResult, ScoredPlannedOpening, YearCounts
 
 
 class LedgerEntry(BaseModel):
@@ -30,8 +30,13 @@ class Failure(BaseModel):
     detail: str | list[str] | None = None
 
 
+def failed(reason: FailureReason, detail: str | list[str] | None = None) -> dict:
+    """The graph-state update that ends a Run as a couldn't-finish."""
+    return {"failure": Failure(reason=reason, detail=detail).model_dump()}
+
+
 class Comparison(BaseModel):
-    openings: list[ScoredOpening]
+    openings: list[ScoredPlannedOpening]
     too_close_to_call: list[tuple[int, int]]
 
 
@@ -56,7 +61,7 @@ class Answer(BaseModel):
     as_of: date
     narrative: Narrative
     caveats: list[CaveatCode] = []
-    prediction: ScoredOpening | None = None
+    prediction: ScoredPlannedOpening | None = None
     comparison: Comparison | None = None
     area_search: ScanAreaResult | None = None
     history: History | None = None

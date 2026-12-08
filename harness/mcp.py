@@ -23,6 +23,7 @@ class McpServers:
         versions = {}
         for name, client in self._clients.items():
             async with client:
+                # #28 publishes the contract version as the server version in the MCP handshake.
                 versions[name] = client.server_info.version
         return versions
 
@@ -46,5 +47,8 @@ class McpServers:
             return False, {"code": "INTERNAL", "message": f"{server} unreachable: {type(e).__name__}"}
         payload = result.structured_content
         if payload is None:
-            payload = json.loads(result.content[0].text)
+            try:
+                payload = json.loads(result.content[0].text)
+            except (IndexError, AttributeError, json.JSONDecodeError):
+                return False, {"code": "INTERNAL", "message": f"{server} sent a reply that is not JSON"}
         return not result.is_error, payload

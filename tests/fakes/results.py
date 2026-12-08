@@ -9,7 +9,7 @@ UI_MARKER = "UI-ONLY Kopi Café, 1200 N Milwaukee Ave"
 CELL_A, CELL_B = "89264c1a4d3ffff", "89264c1a4d7ffff"
 
 
-def scored_opening(
+def scored_planned_opening(
     location: str = CAFE_SITE,
     category: str = "cafes",
     p: float = 0.612,
@@ -36,7 +36,7 @@ def score_openings_result(
 ) -> dict[str, Any]:
     """A full `score_openings` result: the LLM part plus a `ui` part holding UI_MARKER."""
     body = {
-        "openings": list(openings) or [scored_opening()],
+        "openings": list(openings) or [scored_planned_opening()],
         "too_close_to_call": [list(pair) for pair in too_close_to_call],
         "model_version": "b2n-test",
         "calibration_year": 2024,

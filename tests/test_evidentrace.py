@@ -1,6 +1,7 @@
 import json
 from datetime import date
 
+import jsonschema
 import pytest
 
 from fakes import ScriptedChatModel, narrative, reply, resolve_location_result, score_openings_result, tool_call
@@ -95,3 +96,18 @@ async def test_evidentrace_enabled_false_sends_nothing(make_harness, monkeypatch
 
     assert len(shipper.traces) == shipped
     assert result.answer is not None
+
+
+async def test_the_contract_carries_the_answer_schema_the_shipped_answer_meets(make_harness):
+    shipper = InMemoryShipper()
+
+    await make_harness(script(), evidentrace=lambda: shipper).run(QUESTION, as_of=AS_OF)
+
+    [trace] = shipper.traces
+    schema = trace["metadata"]["output_contract"]["answer_schema"]
+    answer = json.loads(trace["final_output"])["answer"]
+    jsonschema.validate(answer, schema)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({**answer, "kind": "horoscope"}, schema)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({**answer, "narrative": {"kind": "prediction"}}, schema)

@@ -84,13 +84,16 @@ def init_role_model(role_model: RoleModel) -> BaseChatModel:
 
 @dataclass(frozen=True)
 class Limits:
-    """Per-Run budgets. `usd_per_mtok` prices each role's tokens; a role not listed (local Ollama) costs $0."""
+    """Per-Run budgets. `usd_per_mtok` prices tokens per model string; an unlisted or `ollama:` model costs $0."""
 
     tool_calls: int = 12
     time_s: float = 300
     tokens: int = 100_000
     cost_usd: float = 0.50
     usd_per_mtok: Mapping[str, float] = field(default_factory=dict)
+
+    def price(self, model: str) -> float:
+        return 0.0 if model.startswith("ollama:") else self.usd_per_mtok.get(model, 0.0)
 
 
 @dataclass(frozen=True)

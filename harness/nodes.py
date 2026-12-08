@@ -17,7 +17,7 @@ from contracts import ToolCall, ToolError, ToolOk, ToolResult
 from harness import guards
 from harness.context import RunCtx, State
 from harness.pointers import MISSING, resolve
-from harness.result import Answer
+from harness.result import Answer, LedgerEntry, failed
 from harness.retries import tool_glitch
 
 HARNESS = "harness"
@@ -90,22 +90,21 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
                     ctx.events.emit(ToolResult, id=result_id, ms=ms, ok=ToolOk(result=llm_part, ui=payload.get("ui")))
                 else:
                     ctx.events.emit(ToolResult, id=result_id, ms=ms, error=ToolError.model_validate(payload))
-                ledger.append(
-                    {
-                        "id": result_id,
-                        "server": server,
-                        "tool": call["name"],
-                        "args": call["args"],
-                        "ok": ok,
-                        "error_code": None if ok else payload.get("code"),
-                        "ms": ms,
-                        "retried": glitch and attempt == 0,
-                    }
+                entry = LedgerEntry(
+                    id=result_id,
+                    server=server,
+                    tool=call["name"],
+                    args=call["args"],
+                    ok=ok,
+                    error_code=None if ok else payload.get("code"),
+                    ms=ms,
+                    retried=glitch and attempt == 0,
                 )
+                ledger.append(entry.model_dump())
                 if not glitch:
                     break
             if glitch:
-                return out(failure={"reason": "tool_unavailable", "detail": f"{call['name']} on {server}"})
+                return out(**failed("tool_unavailable", f"{call['name']} on {server}"))
             if ok:
                 seen |= guards.h3_ids(llm_part)
                 results[result_id] = {"tool": call["name"], "result": llm_part}
@@ -115,10 +114,10 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
             replies.append(ToolMessage(content=json.dumps(content), tool_call_id=call["id"]))
             if not ok and payload.get("code") == "INVALID_ARGUMENT" and _invalid_count(ledger, call["name"]) > 1:
                 detail = [f"second INVALID_ARGUMENT for {call['name']}: {llm_part}"]
-                return out(failure={"reason": "model_error", "detail": detail})
+                return out(**failed("model_error", detail))
     except Exception as e:
-        # A malformed payload or a missing route must end the Run as a couldn't-finish, never raise.
-        return out(failure={"reason": "tool_unavailable", "detail": f"{type(e).__name__}: {e}"})
+        # A missing route or an error payload outside the contract is the harness's bug, not the server's.
+        return out(**failed("harness_error", f"{type(e).__name__}: {e}"))
     return out()
 
 
@@ -141,18 +140,24 @@ async def validate(state: State, runtime: Runtime[RunCtx]) -> State:
     problems += [f"claim {i} has no ref" for i, claim in enumerate(narrative.claims) if not claim.refs]
     problems += _ref_problems(narrative, state["results"])
     if narrative.kind == "refusal":
+        needed = _REFUSAL_NEEDS.get(narrative.refusal_reason)
         if narrative.refusal_reason is None:
             problems.append("kind refusal needs a refusal_reason")
+        elif needed and not any(e["error_code"] == needed for e in state["ledger"]):
+            problems.append(f"refusal_reason {narrative.refusal_reason} needs a {needed} tool error in this Run")
     elif _source(narrative.kind, state["results"]) is None:
         problems.append(f"kind {narrative.kind} does not fit: {_KINDS[narrative.kind].needs}")
     return _invalid(problems) if problems else {}
+
+
+_REFUSAL_NEEDS = {"outside_chicago": "OUTSIDE_CHICAGO", "unsupported_category": "UNSUPPORTED_CATEGORY"}
 
 
 def _no_caveats(source: dict[str, Any]) -> list[str]:
     return []
 
 
-def _opening_caveats(source: dict[str, Any]) -> list[str]:
+def _planned_opening_caveats(source: dict[str, Any]) -> list[str]:
     seen = any(o["seen_in_training"] for o in source["openings"])
     return ["that_not_why", *(["seen_in_training"] if seen else [])]
 
@@ -171,22 +176,22 @@ class _Kind:
     as_of_today: bool = True
 
 
-def _openings(r: dict[str, Any], low: int, high: int) -> bool:
+def _planned_openings(r: dict[str, Any], low: int, high: int) -> bool:
     return r["tool"] == "score_openings" and low <= len(r["result"]["openings"]) <= high
 
 
 _KINDS = {
     "prediction": _Kind(
-        needs="needs a successful score_openings with 1 opening",
-        fits=lambda r: _openings(r, 1, 1),
+        needs="needs a successful score_openings with 1 Planned Opening",
+        fits=lambda r: _planned_openings(r, 1, 1),
         card=lambda s: s["openings"][0],
-        caveats=_opening_caveats,
+        caveats=_planned_opening_caveats,
     ),
     "comparison": _Kind(
-        needs="needs a successful score_openings with 2-4 openings",
-        fits=lambda r: _openings(r, 2, 4),
+        needs="needs a successful score_openings with 2-4 Planned Openings",
+        fits=lambda r: _planned_openings(r, 2, 4),
         card=lambda s: {"openings": s["openings"], "too_close_to_call": s["too_close_to_call"]},
-        caveats=_opening_caveats,
+        caveats=_planned_opening_caveats,
     ),
     "area_search": _Kind(
         needs="needs a successful scan_area",
@@ -204,8 +209,16 @@ _KINDS = {
 
 def _source(kind: str, results: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
     """The LLM part of the last successful tool result that the answer kind is built from."""
-    matches = [r["result"] for r in results.values() if _KINDS[kind].fits(r)]
+    matches = [r["result"] for r in results.values() if _fits(kind, r)]
     return matches[-1] if matches else None
+
+
+def _fits(kind: str, result: dict[str, Any]) -> bool:
+    # A result of an unexpected shape just does not fit: the answer is invalid, the Run does not crash.
+    try:
+        return _KINDS[kind].fits(result)
+    except (LookupError, TypeError):
+        return False
 
 
 def _ref_problems(narrative: Narrative, results: dict[str, dict[str, Any]]) -> list[str]:
@@ -220,7 +233,7 @@ def _ref_problems(narrative: Narrative, results: dict[str, dict[str, Any]]) -> l
 
 
 def _invalid(problems: list[str]) -> State:
-    return {"failure": {"reason": "invalid_answer", "detail": problems}}
+    return failed("invalid_answer", problems)
 
 
 async def assemble(state: State, runtime: Runtime[RunCtx]) -> State:
