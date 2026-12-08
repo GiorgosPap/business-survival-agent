@@ -1,8 +1,8 @@
 import { Card, Stack, Text, Title } from "@mantine/core";
-import type { Card as CardView } from "../run/reducer";
+import type { AnswerView } from "../run/reducer";
 
 /** Layout A, first part: the verdict. Drivers, Lookalikes and follow-ups come with #65. */
-export function AnswerCard({ card }: { card: CardView }) {
+export function AnswerCard({ card }: { card: AnswerView }) {
   return (
     <Card withBorder padding="lg" radius="md" aria-label="Answer">
       <Stack gap="xs">
@@ -10,10 +10,10 @@ export function AnswerCard({ card }: { card: CardView }) {
         {card.kind === "prediction" && (
           <>
             <Title order={2} fz={48} lh={1}>
-              {card.percent}%
+              {card.survivalPercent}%
             </Title>
             <Text c="dimmed">
-              chance of lasting its first licence term · likely {card.likelyRange[0]}–{card.likelyRange[1]}%
+              chance of lasting its first licence term · likely {card.interval[0]}–{card.interval[1]}%
             </Text>
           </>
         )}

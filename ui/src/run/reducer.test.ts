@@ -48,7 +48,7 @@ describe("a Run the API could not start or follow", () => {
       message: "Could not reach the agent.",
     });
     expect(view.status).toBe("failed");
-    expect(view.problem).toBe("Could not reach the agent.");
+    expect(view.connectionError).toBe("Could not reach the agent.");
     expect(lines(view)).toEqual([
       ["Understanding your question", "done"],
       ["Finding 1200 N Milwaukee Ave", "error"],
@@ -75,8 +75,8 @@ describe("the card", () => {
     expect(view.card).toEqual({
       kind: "prediction",
       headline: "A café here has a better-than-average chance of lasting its first licence term.",
-      percent: 61,
-      likelyRange: [55, 67],
+      survivalPercent: 61,
+      interval: [55, 67],
     });
   });
 

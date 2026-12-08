@@ -2,15 +2,23 @@ import type { RunEvent } from "../contracts/event";
 
 export interface RunHandlers {
   onEvent: (event: RunEvent) => void;
-  /** The Run could not be started or followed: the API is down, or the Conversation is still busy. */
   onError: (message: string) => void;
 }
 
-/** Where a Run's events come from: the API over SSE here, recorded JSON files in the demo (#66). Returns a stop function. */
+// The demo (#66) swaps in a source that replays recorded JSON files.
 export type RunSource = (question: string, threadId: string | null, handlers: RunHandlers) => () => void;
 
 const API = import.meta.env.VITE_API_URL ?? "/api";
-const EVENT_TYPES: RunEvent["type"][] = ["run_started", "phase", "tool_call", "tool_result", "answer", "run_failed"];
+// A Record, so a new event type in the contracts fails the typecheck until it gets a listener.
+const LISTENED: Record<RunEvent["type"], true> = {
+  run_started: true,
+  phase: true,
+  tool_call: true,
+  tool_result: true,
+  answer: true,
+  run_failed: true,
+};
+const EVENT_TYPES = Object.keys(LISTENED) as RunEvent["type"][];
 class StartRefused extends Error {}
 
 const isLast = (event: RunEvent) => event.type === "answer" || event.type === "run_failed";
@@ -30,7 +38,10 @@ export const liveRuns: RunSource = (question, threadId, { onEvent, onError }) =>
   })
     .then(async (response) => {
       if (response.status === 409) throw new StartRefused("Still answering your last question.");
-      if (!response.ok) throw new StartRefused(`The agent could not start this question (HTTP ${response.status}).`);
+      if (!response.ok) {
+        console.error(`POST /runs answered HTTP ${response.status}`);
+        throw new StartRefused("The agent could not start this question. Try again in a moment.");
+      }
       const { run_id } = (await response.json()) as { run_id: string };
       if (stopped) return;
       stream = new EventSource(`${API}/runs/${encodeURIComponent(run_id)}/events`);
@@ -47,7 +58,7 @@ export const liveRuns: RunSource = (question, threadId, { onEvent, onError }) =>
       };
     })
     .catch((error: unknown) => {
-      if (!stopped) onError(error instanceof StartRefused ? error.message : "Could not reach the agent. Is the API running?");
+      if (!stopped) onError(error instanceof StartRefused ? error.message : "Could not reach the agent. Try again in a moment.");
     });
 
   return stop;

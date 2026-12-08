@@ -76,7 +76,7 @@ export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
       {view.card && <AnswerCard card={view.card} />}
       {view.status === "failed" && (
         <Alert color="red" variant="light" title="No answer this time">
-          {view.problem ?? "The agent could not finish this question. Try a simpler question, or ask again."}
+          {view.connectionError ?? "The agent could not finish this question. Try a simpler question, or ask again."}
         </Alert>
       )}
     </Stack>

@@ -14,10 +14,8 @@
           "type": "string"
         },
         "answer": {
-          "additionalProperties": true,
-          "description": "the Answer (#11) as JSON",
-          "title": "Answer",
-          "type": "object"
+          "$ref": "#/$defs/Answer",
+          "description": "the Answer (#11) as JSON"
         }
       },
       "required": [
@@ -326,6 +324,672 @@
         "ms"
       ],
       "title": "ToolResult",
+      "type": "object"
+    },
+    "CategoryAverage": {
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "range": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Range",
+          "type": "array"
+        }
+      },
+      "required": [
+        "value",
+        "range"
+      ],
+      "title": "CategoryAverage",
+      "type": "object"
+    },
+    "Claim": {
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "refs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "title": "Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "Comparison": {
+      "properties": {
+        "openings": {
+          "items": {
+            "$ref": "#/$defs/ScoredPlannedOpening"
+          },
+          "title": "Openings",
+          "type": "array"
+        },
+        "too_close_to_call": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Too Close To Call",
+          "type": "array"
+        }
+      },
+      "required": [
+        "openings",
+        "too_close_to_call"
+      ],
+      "title": "Comparison",
+      "type": "object"
+    },
+    "Driver": {
+      "properties": {
+        "feature": {
+          "title": "Feature",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "title": "Value"
+        },
+        "direction": {
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Direction",
+          "type": "string"
+        }
+      },
+      "required": [
+        "feature",
+        "value",
+        "direction"
+      ],
+      "title": "Driver",
+      "type": "object"
+    },
+    "Explanation": {
+      "description": "The only part of an answer the LLM writes.\n\nLimits (≤8 claims, ≤3 follow-ups, ≥1 ref per claim) are checked by `validate`, not here,\nso a breach is an `invalid_answer` and the schema sent to the model stays simple.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "prediction",
+            "comparison",
+            "area_search",
+            "history",
+            "refusal"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "headline": {
+          "$ref": "#/$defs/Claim"
+        },
+        "claims": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "title": "Claims",
+          "type": "array"
+        },
+        "follow_ups": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Follow Ups",
+          "type": "array"
+        },
+        "refusal_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "unsupported_category",
+                "outside_chicago",
+                "out_of_scope"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Refusal Reason"
+        }
+      },
+      "required": [
+        "kind",
+        "headline"
+      ],
+      "title": "Explanation",
+      "type": "object"
+    },
+    "HighlightedCell": {
+      "properties": {
+        "cell": {
+          "pattern": "^[0-9a-f]{15}$",
+          "title": "Cell",
+          "type": "string"
+        },
+        "p": {
+          "title": "P",
+          "type": "number"
+        },
+        "interval": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Interval",
+          "type": "array"
+        }
+      },
+      "required": [
+        "cell",
+        "p",
+        "interval"
+      ],
+      "title": "HighlightedCell",
+      "type": "object"
+    },
+    "History": {
+      "properties": {
+        "by_year": {
+          "items": {
+            "$ref": "#/$defs/YearCounts"
+          },
+          "title": "By Year",
+          "type": "array"
+        },
+        "active_on_as_of": {
+          "title": "Active On As Of",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "by_year",
+        "active_on_as_of"
+      ],
+      "title": "History",
+      "type": "object"
+    },
+    "Lookalike": {
+      "properties": {
+        "business_id": {
+          "title": "Business Id",
+          "type": "string"
+        },
+        "rank": {
+          "title": "Rank",
+          "type": "integer"
+        },
+        "distance_m": {
+          "title": "Distance M",
+          "type": "number"
+        },
+        "opening_month": {
+          "title": "Opening Month",
+          "type": "string"
+        },
+        "community_area": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Community Area"
+        },
+        "outcome": {
+          "enum": [
+            "survival",
+            "closure",
+            "lapse"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "matched": {
+          "items": {
+            "$ref": "#/$defs/Matched"
+          },
+          "title": "Matched",
+          "type": "array"
+        }
+      },
+      "required": [
+        "business_id",
+        "rank",
+        "distance_m",
+        "opening_month",
+        "community_area",
+        "outcome",
+        "matched"
+      ],
+      "title": "Lookalike",
+      "type": "object"
+    },
+    "LookalikeVote": {
+      "properties": {
+        "survived": {
+          "title": "Survived",
+          "type": "integer"
+        },
+        "of": {
+          "title": "Of",
+          "type": "integer"
+        },
+        "share": {
+          "title": "Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "survived",
+        "of",
+        "share"
+      ],
+      "title": "LookalikeVote",
+      "type": "object"
+    },
+    "LookalikesBlock": {
+      "properties": {
+        "results": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Lookalike"
+          },
+          "title": "Results",
+          "type": "array"
+        },
+        "vote": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LookalikeVote"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "error": {
+          "anyOf": [
+            {
+              "enum": [
+                "NO_MATCH",
+                "INTERNAL"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "title": "LookalikesBlock",
+      "type": "object"
+    },
+    "Matched": {
+      "properties": {
+        "feature": {
+          "title": "Feature",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        },
+        "query_value": {
+          "title": "Query Value"
+        }
+      },
+      "required": [
+        "feature",
+        "value",
+        "query_value"
+      ],
+      "title": "Matched",
+      "type": "object"
+    },
+    "Ref": {
+      "properties": {
+        "tool_result": {
+          "title": "Tool Result",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool_result",
+        "path"
+      ],
+      "title": "Ref",
+      "type": "object"
+    },
+    "Refusal": {
+      "properties": {
+        "reason": {
+          "enum": [
+            "unsupported_category",
+            "outside_chicago",
+            "out_of_scope"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "Refusal",
+      "type": "object"
+    },
+    "ScanAreaResult": {
+      "properties": {
+        "category_average": {
+          "$ref": "#/$defs/CategoryAverage"
+        },
+        "scored": {
+          "title": "Scored",
+          "type": "integer"
+        },
+        "skipped": {
+          "title": "Skipped",
+          "type": "integer"
+        },
+        "area_low_confidence": {
+          "title": "Area Low Confidence",
+          "type": "boolean"
+        },
+        "highlighted_total": {
+          "title": "Highlighted Total",
+          "type": "integer"
+        },
+        "highlighted": {
+          "description": "at most 10, best p0 first",
+          "items": {
+            "$ref": "#/$defs/HighlightedCell"
+          },
+          "title": "Highlighted",
+          "type": "array"
+        }
+      },
+      "required": [
+        "category_average",
+        "scored",
+        "skipped",
+        "area_low_confidence",
+        "highlighted_total",
+        "highlighted"
+      ],
+      "title": "ScanAreaResult",
+      "type": "object"
+    },
+    "ScoredPlannedOpening": {
+      "properties": {
+        "location": {
+          "pattern": "^[0-9a-f]{15}$",
+          "title": "Location",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "p": {
+          "title": "P",
+          "type": "number"
+        },
+        "interval": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Interval",
+          "type": "array"
+        },
+        "category_average": {
+          "$ref": "#/$defs/CategoryAverage"
+        },
+        "low_confidence": {
+          "items": {
+            "enum": [
+              "near_category_average",
+              "weak_category_model",
+              "little_evidence"
+            ],
+            "type": "string"
+          },
+          "title": "Low Confidence",
+          "type": "array"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/Driver"
+          },
+          "title": "Drivers",
+          "type": "array"
+        },
+        "seen_in_training": {
+          "title": "Seen In Training",
+          "type": "boolean"
+        },
+        "lookalikes": {
+          "$ref": "#/$defs/LookalikesBlock"
+        }
+      },
+      "required": [
+        "location",
+        "category",
+        "p",
+        "interval",
+        "category_average",
+        "low_confidence",
+        "drivers",
+        "seen_in_training",
+        "lookalikes"
+      ],
+      "title": "ScoredPlannedOpening",
+      "type": "object"
+    },
+    "YearCounts": {
+      "properties": {
+        "year": {
+          "title": "Year",
+          "type": "integer"
+        },
+        "openings": {
+          "title": "Openings",
+          "type": "integer"
+        },
+        "exits": {
+          "title": "Exits",
+          "type": "integer"
+        },
+        "lapses": {
+          "title": "Lapses",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "year",
+        "openings",
+        "exits",
+        "lapses"
+      ],
+      "title": "YearCounts",
+      "type": "object"
+    },
+    "Answer": {
+      "description": "The card: the LLM's explanation plus figures copied from tool results, never from the explanation.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "prediction",
+            "comparison",
+            "area_search",
+            "history",
+            "refusal"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "question": {
+          "title": "Question",
+          "type": "string"
+        },
+        "as_of": {
+          "format": "date",
+          "title": "As Of",
+          "type": "string"
+        },
+        "explanation": {
+          "$ref": "#/$defs/Explanation"
+        },
+        "caveats": {
+          "default": [],
+          "items": {
+            "enum": [
+              "as_of_today",
+              "that_not_why",
+              "seen_in_training"
+            ],
+            "type": "string"
+          },
+          "title": "Caveats",
+          "type": "array"
+        },
+        "prediction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoredPlannedOpening"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "comparison": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Comparison"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "area_search": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScanAreaResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "history": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/History"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "refusal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Refusal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "run_id",
+        "question",
+        "as_of",
+        "explanation"
+      ],
+      "title": "Answer",
       "type": "object"
     }
   },

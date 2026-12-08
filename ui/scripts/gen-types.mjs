@@ -1,6 +1,3 @@
-// Generates the TS event and answer types from the contracts' JSON Schema (written by `uv run python -m api.schema`).
-//   npm run gen:types            writes src/contracts/*.ts
-//   npm run gen:types -- --check  fails if they are out of date
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { compile } from "json-schema-to-typescript";
