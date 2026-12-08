@@ -111,6 +111,26 @@ The tests run it with a fake chat model and stub MCP servers.
 | Budgets, retries, events (`on_event`) and Conversations (`thread_id`) | |
 | Langfuse and Evidentrace traces. The `contract_version` check at start-up. | |
 | Models per role in config | |
+| The Runs API (`api/`): `POST /runs`, the SSE event stream, and the events of each Run in memory | |
+
+### Run the API
+
+The API starts the harness. It needs the three MCP servers and Ollama.
+If one server is not available, the API does not start.
+
+```
+uv run uvicorn api.main:app --factory --port 8000
+```
+
+| Request | Result |
+|---|---|
+| `POST /runs` with `{question, thread_id?}` | `{run_id}`. Each Run with no `thread_id` starts a new Conversation. If the Conversation has a Run that is not complete, the result is 409. |
+| `GET /runs/{id}/events` | The events of the Run, in order, as server-sent events (SSE). The stream stops after `answer` or `run_failed`. With `Last-Event-ID`, the stream starts after that event. After the last event, the result is 204. |
+| `GET /runs/{id}` | The events of the Run until now, as a JSON list |
+
+The API keeps the Runs and the Conversations in memory. The API does not delete them. A restart deletes them.
+To continue a Conversation, send the `thread_id` from `run_started` with the next question.
+To write the JSON Schema of the events and the Answer, use `uv run python -m api.schema`.
 
 ### Run the tests
 
