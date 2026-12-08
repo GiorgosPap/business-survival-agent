@@ -15,6 +15,19 @@ from harness import Answer
 SCHEMA_DIR = Path(__file__).resolve().parents[1] / "contracts" / "schema"
 
 
+def event_schema() -> dict:
+    # contracts/ cannot import the Harness, so AnswerEvent.answer is a plain dict in Python; the schema names its real shape.
+    schema = TypeAdapter(Event).json_schema()
+    answer = Answer.model_json_schema()
+    defs = schema["$defs"]
+    clashes = defs.keys() & answer.get("$defs", {}).keys()
+    assert not clashes, f"event and Answer schemas both define {clashes}"
+    defs.update(answer.pop("$defs", {}))
+    defs["Answer"] = answer
+    field = defs["AnswerEvent"]["properties"]["answer"]
+    defs["AnswerEvent"]["properties"]["answer"] = {"$ref": "#/$defs/Answer", "description": field["description"]}
+    return schema
+
 
 def tools_schema() -> dict:
     """Every tool's args and result, the QueryContext and the error payload (#28), for `places-mcp`'s TS types."""
@@ -34,7 +47,7 @@ def tools_schema() -> dict:
 
 
 SCHEMAS = {
-    "event.schema.json": TypeAdapter(Event).json_schema(),
+    "event.schema.json": event_schema(),
     "answer.schema.json": Answer.model_json_schema(),
     "tools.schema.json": tools_schema(),
 }
