@@ -4,7 +4,7 @@ This project tells you if a walk-in business that opens in Chicago will survive 
 A LightGBM model calculates the **Survival Probability**.
 An LLM explains the result with evidence from the tools.
 
-It builds on my MSc thesis, later expanded in my PhD research, which showed that a new venue's neighbours predict its footfall
+It builds on my MSc thesis, which I later extended during PhD studies, which showed that a new venue's neighbours predict its footfall
 ([JAISE 2020](https://journals.sagepub.com/doi/full/10.3233/AIS-200561)).
 This project asks the same kind of question at city scale, with a harder outcome: licence survival.
 
