@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask page prototype – Business Survival Agent</title>
+<style>
+body{margin:0;background:#f4f4f2;font-family:Inter,system-ui,sans-serif;color:#1c1c1c}
+a{color:#2456a6}a:hover{color:#163a73}
+input,textarea{font:inherit;font-size:16px;padding:12px;border:1px solid #999;border-radius:8px;background:#fff}
+button{font:inherit;font-size:14px;padding:10px 16px;border-radius:8px;border:1px solid #999;background:#fff;cursor:pointer;min-height:44px}
+.page{max-width:1200px;margin:0 auto;padding:24px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px}
+.box{background:#fff;border:1px solid #ccc;border-radius:12px}
+.note{background:#fff8e1;border:1px solid #e6d48a;border-radius:8px;padding:8px 12px;font-size:13px}
+.hidden{display:none!important}
+.dot{position:absolute;width:10px;height:10px;border-radius:50%;border:2px solid #fff}
+.ring{position:absolute;left:50%;top:50%;border:1px dashed #999;border-radius:50%}
+.stn{position:absolute;background:#2456a6;color:#fff;display:flex;align-items:center;justify-content:center;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="note">Lo-fi prototype. All data is made up. It shows how the Ask page would work, not real predictions.</div>
+  <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap">
+    <strong style="font-size:18px">Business Survival Agent</strong>
+    <nav style="display:flex;gap:16px;font-size:14px"><a href="#">Ask</a><a href="#">Compare</a><a href="#">Evals</a><a href="#">About</a></nav>
+  </div>
+
+  <section class="box" style="padding:24px;display:flex;flex-direction:column;gap:12px">
+    <h1 style="margin:0;font-size:24px">Ask about opening a business in Chicago</h1>
+    <form id="askForm" style="display:flex;gap:8px;flex-wrap:wrap">
+      <input id="question" placeholder="e.g. Will a café survive at 2400 N Milwaukee Ave if I open in March 2027?" aria-label="Your question" style="flex:1 1 400px;min-width:0">
+      <button id="askBtn" type="submit" style="background:#1c1c1c;color:#fff;border-color:#1c1c1c;padding:10px 28px;font-size:16px">Ask</button>
+    </form>
+    <div id="examples" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px">
+      <span style="color:#555">Try:</span>
+    </div>
+    <div>
+      <button id="moreBtn" type="button" style="border:none;padding:4px 0;color:#2456a6;font-size:13px;min-height:32px">▸ More options</button>
+      <div id="more" class="hidden" style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px">
+        <label for="asof">Check as of a past date</label>
+        <input id="asof" type="date" value="2022-04-01" style="font-size:13px;padding:6px">
+        <span style="color:#555">(would the model have predicted it?)</span>
+      </div>
+    </div>
+  </section>
+
+  <div id="result" class="hidden" style="display:flex;flex-direction:column;gap:20px">
+    <div style="display:flex;justify-content:flex-end"><div id="asked" style="background:#e8eefb;border-radius:12px;padding:10px 14px;font-size:15px;max-width:70%"></div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+      <div style="flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:16px">
+        <section id="steps" class="box" style="padding:16px;display:flex;flex-direction:column;gap:8px"></section>
+        <section id="card" class="hidden" style="background:#fff;border:1px solid #1c1c1c;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px">
+          <p style="margin:0;font-size:16px">A café here has a fair chance, a little above the city average for cafés.</p>
+          <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span style="font-size:48px;font-weight:700">64%</span><span style="font-size:14px;color:#444">chance it renews its first licence (likely 61–67%)</span></div>
+          <div style="position:relative;height:20px;background:#eee;border-radius:4px;margin-bottom:18px">
+            <div style="position:absolute;left:52%;width:8%;top:0;bottom:0;background:#c9c9c9"></div>
+            <div style="position:absolute;left:61%;width:6%;top:4px;height:12px;background:#1c1c1c;border-radius:2px"></div>
+            <span style="position:absolute;left:44%;top:24px;font-size:12px;color:#444">average café 52–60%</span>
+          </div>
+          <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:14px">
+            <div style="flex:1 1 180px"><strong>Helps</strong><ul style="margin:4px 0;padding-left:18px"><li>Busy train stop 220 m away</li><li>Few cafés within 400 m</li><li>Past openings nearby lasted</li></ul></div>
+            <div style="flex:1 1 180px"><strong>Hurts</strong><ul style="margin:4px 0;padding-left:18px"><li>4 closures nearby last year</li><li>Quiet bike dock</li></ul></div>
+          </div>
+          <div style="font-size:14px">Similar past cafés: <strong>3 of 5 lasted</strong> <a href="#">see them</a></div>
+          <div style="font-size:14px">Every number above comes from the data. <a href="#">See the evidence</a></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button">What about a bakery instead?</button><button type="button">What happened on this street?</button></div>
+        </section>
+      </div>
+
+      <div id="map" style="flex:1 1 420px;min-width:0;position:relative;height:420px;border:1px solid #ccc;border-radius:12px;overflow:hidden;background:#f7f7f5;background-image:repeating-linear-gradient(0deg,#e9e9e6 0 1px,transparent 1px 40px),repeating-linear-gradient(90deg,#e9e9e6 0 1px,transparent 1px 40px)">
+        <div id="pin" class="hidden">
+          <div class="ring" style="width:320px;height:320px;margin:-160px 0 0 -160px"></div>
+          <div class="ring" style="width:160px;height:160px;margin:-80px 0 0 -80px"></div>
+          <div class="ring" style="width:60px;height:60px;margin:-30px 0 0 -30px"></div>
+          <div style="position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;background:#1c1c1c;border-radius:50%"></div>
+        </div>
+        <div id="neighbours" class="hidden"></div>
+        <div id="stations" class="hidden">
+          <div class="stn" style="left:62%;top:30%;width:18px;height:18px;font-size:10px">L</div>
+          <div class="stn" style="left:41%;top:66%;width:14px;height:14px;font-size:9px">D</div>
+        </div>
+        <div style="position:absolute;left:12px;bottom:10px;font-size:12px;background:#fff;padding:4px 8px;border-radius:4px;display:flex;gap:10px;flex-wrap:wrap">
+          <span>● cafés</span><span style="color:#c2410c">● closed recently</span><span style="color:#2456a6">■ train / bike</span><span style="color:#555">rings 150 · 400 · 800 m</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STEPS = ['Understanding your question', 'Finding the address', 'Looking at nearby businesses', 'Measuring how busy the area is', 'Scoring the site with the model', 'Writing the answer', 'Checking the answer'];
+const EXAMPLES = [
+  ['Café at 2400 N Milwaukee, March 2027', 'Will a café survive at 2400 N Milwaukee Ave if I open in March 2027?'],
+  ['Best spot for a café in Logan Square', 'Where in Logan Square should I open a café?'],
+  ['Compare 3 addresses for a nail salon', 'Which of these 3 addresses is best for a nail salon: …?'],
+];
+const NEIGHBOURS = [['48%','38%','#1c1c1c'],['57%','55%','#1c1c1c'],['44%','58%','#c2410c'],['53%','42%','#c2410c'],['60%','47%','#1c1c1c'],['39%','45%','#c2410c']];
+const STEP_MS = 900;
+
+const $ = (id) => document.getElementById(id);
+const question = $('question');
+let stage = -1, timer = null;
+
+for (const [label, q] of EXAMPLES) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = label;
+  b.style.cssText = 'font-size:13px;border-radius:999px;padding:6px 14px;min-height:36px';
+  b.onclick = () => { question.value = q; };
+  $('examples').appendChild(b);
+}
+
+for (const [x, y, fill] of NEIGHBOURS) {
+  const d = document.createElement('div');
+  d.className = 'dot';
+  d.style.cssText = `left:${x};top:${y};background:${fill}`;
+  $('neighbours').appendChild(d);
+}
+
+$('moreBtn').onclick = () => {
+  const open = $('more').classList.toggle('hidden') === false;
+  $('moreBtn').textContent = open ? '▾ Fewer options' : '▸ More options';
+};
+
+function render() {
+  $('result').classList.toggle('hidden', stage < 0);
+  $('steps').classList.toggle('hidden', !(stage >= 0 && stage < STEPS.length));
+  $('steps').innerHTML = STEPS.map((label, i) => {
+    const done = i < stage, now = i === stage;
+    const icon = done ? '✓' : now ? '◌' : '·';
+    const color = done || now ? '#1c1c1c' : '#999';
+    return `<div style="display:flex;gap:10px;align-items:center;font-size:15px;color:${color}"><span style="width:18px;text-align:center;font-weight:700">${icon}</span><span>${now ? label + '…' : label}</span></div>`;
+  }).join('');
+  $('pin').classList.toggle('hidden', stage < 2);
+  $('neighbours').classList.toggle('hidden', stage < 3);
+  $('stations').classList.toggle('hidden', stage < 4);
+  $('card').classList.toggle('hidden', stage < STEPS.length);
+}
+
+$('askForm').onsubmit = (e) => {
+  e.preventDefault();
+  if (!question.value) return;
+  clearInterval(timer);
+  $('asked').textContent = question.value;
+  stage = 0;
+  render();
+  timer = setInterval(() => {
+    stage += 1;
+    render();
+    if (stage >= STEPS.length) clearInterval(timer);
+  }, STEP_MS);
+};
+</script>
+</body>
+</html>

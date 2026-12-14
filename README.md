@@ -8,6 +8,12 @@ An LLM explains the result with evidence from the tools.
 - The decisions are in [docs/adr/](docs/adr/).
 - The terms in **bold** are in [GLOSSARY.md](GLOSSARY.md).
 
+## Prototype
+
+**[Try the prototype](https://giorgospap.github.io/business-survival-agent/prototypes/ask-page.html)**
+
+![Ask page prototype: a question, the agent steps, the map, and the answer card](docs/prototypes/ask-page.gif)
+
 ## Architecture
 
 The project has three parts. Each part has one job.
