@@ -7,7 +7,7 @@ import { PREDICTION_RUN, QUESTION } from "../run/fixtures";
 import type { RunHandlers, RunSource } from "../run/runSource";
 import { AskPage } from "./AskPage";
 
-function fakeRuns() {
+const fakeRuns = () => {
   const started: { question: string; threadId: string | null; handlers: RunHandlers }[] = [];
   const source: RunSource = (question, threadId, handlers) => {
     started.push({ question, threadId, handlers });
@@ -15,24 +15,24 @@ function fakeRuns() {
   };
   const play = (events: RunEvent[]) => act(() => events.forEach((e) => started.at(-1)!.handlers.onEvent(e)));
   return { source, started, play };
-}
+};
 
-function renderAsk(source: RunSource) {
+const renderAsk = (source: RunSource) => {
   render(
     <MantineProvider>
       <AskPage runs={source} />
     </MantineProvider>,
   );
-}
+};
 
-async function askAndAnswer() {
+const askAndAnswer = async () => {
   const runs = fakeRuns();
   renderAsk(runs.source);
   await userEvent.type(screen.getByRole("textbox", { name: "Your question" }), QUESTION);
   await userEvent.click(screen.getByRole("button", { name: "Ask" }));
   runs.play(PREDICTION_RUN);
   return runs;
-}
+};
 
 afterEach(() => {
   cleanup();

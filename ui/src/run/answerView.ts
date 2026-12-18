@@ -1,8 +1,13 @@
 import type { Answer, Claim, Lookalike, ScoredPlannedOpening } from "../contracts/answer";
 import { CAVEATS, LOW_CONFIDENCE } from "./caveats";
-import { describeFeature, type FeatureReading, formatFeatureValue } from "./features";
+import { describeFeature, type FeatureReading, type FeatureValue, formatFeatureValue } from "./features";
 
-export type ToolLedger = Record<string, { tool: string; result?: unknown }>;
+export type Json = string | number | boolean | null | Json[] | JsonObject;
+export interface JsonObject {
+  [key: string]: Json;
+}
+
+export type ToolLedger = Record<string, { tool: string; result?: JsonObject }>;
 
 export interface PredictionView {
   survivalPercent: number;
@@ -52,21 +57,26 @@ const toLookalikeRow = (l: Lookalike): LookalikeRow => ({
   outcome: OUTCOMES[l.outcome],
   opened: l.opening_month,
   distance: `${Math.round(l.distance_m)} m away`,
+  // The contract leaves Matched values untyped; the model emits feature values only.
   matched: l.matched.map((m) => ({
-    ...describeFeature(m.feature, m.value),
-    here: formatFeatureValue(m.feature, m.query_value),
+    ...describeFeature(m.feature, m.value as FeatureValue),
+    here: formatFeatureValue(m.feature, m.query_value as FeatureValue),
   })),
 });
 
-function atPointer(value: unknown, pointer: string): unknown {
-  return pointer
+const child = (node: Json | undefined, key: string): Json | undefined => {
+  if (Array.isArray(node)) return node[Number(key)];
+  return node !== null && typeof node === "object" ? node[key] : undefined;
+};
+
+const atPointer = (value: Json | undefined, pointer: string): Json | undefined =>
+  pointer
     .split("/")
     .slice(1)
     .map((token) => token.replaceAll("~1", "/").replaceAll("~0", "~"))
-    .reduce<unknown>((node, key) => (node !== null && typeof node === "object" ? (node as Record<string, unknown>)[key] : undefined), value);
-}
+    .reduce(child, value);
 
-const chipValue = (value: unknown) =>
+const chipValue = (value: Json | undefined) =>
   value === undefined ? "not found" : typeof value === "string" ? value : JSON.stringify(value);
 
 const toEvidence = (claim: Claim, tools: ToolLedger): EvidenceClaim => ({
@@ -77,7 +87,7 @@ const toEvidence = (claim: Claim, tools: ToolLedger): EvidenceClaim => ({
   }),
 });
 
-function toPredictionView(scored: ScoredPlannedOpening): PredictionView {
+const toPredictionView = (scored: ScoredPlannedOpening): PredictionView => {
   const drivers = (direction: "up" | "down") =>
     scored.drivers.filter((d) => d.direction === direction).map((d) => describeFeature(d.feature, d.value));
   return {
@@ -92,9 +102,9 @@ function toPredictionView(scored: ScoredPlannedOpening): PredictionView {
       rows: (scored.lookalikes.results ?? []).map(toLookalikeRow),
     },
   };
-}
+};
 
-export function toAnswerView(answer: Answer, tools: ToolLedger, traceUrl: string | null): AnswerView {
+export const toAnswerView = (answer: Answer, tools: ToolLedger, traceUrl: string | null): AnswerView => {
   const { headline, claims = [], follow_ups = [] } = answer.explanation;
   return {
     kind: answer.kind,
@@ -106,5 +116,4 @@ export function toAnswerView(answer: Answer, tools: ToolLedger, traceUrl: string
     evidence: [headline, ...claims].map((claim) => toEvidence(claim, tools)),
     traceUrl,
   };
-}
-
+};

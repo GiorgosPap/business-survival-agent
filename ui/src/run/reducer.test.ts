@@ -3,9 +3,9 @@ import type { RunEvent } from "../contracts/event";
 import { PREDICTION_RUN, QUESTION } from "./fixtures";
 import { type ConversationView, conversationReducer, initialConversation, initialRun, runReducer, type RunView } from "./reducer";
 
-function play(events: RunEvent[], from: RunView = runReducer(initialRun, { type: "asked", question: QUESTION })) {
+const play = (events: RunEvent[], from: RunView = runReducer(initialRun, { type: "asked", question: QUESTION })) => {
   return events.reduce((view, event) => runReducer(view, { type: "event", event }), from);
-}
+};
 
 const lines = (view: RunView) => view.steps.map((s) => [s.label, s.status]);
 

@@ -1,3 +1,12 @@
+import type { Driver } from "../contracts/answer";
+
+export type FeatureValue = Driver["value"] | null | undefined;
+
+export interface FeatureReading {
+  label: string;
+  value: string;
+}
+
 /** Model feature → how a person reads it. Drivers and the Lookalike table both go through `describeFeature`. */
 interface FeatureWording {
   label: string;
@@ -38,18 +47,14 @@ const fallback = (feature: string): FeatureWording => ({
 
 const wordingFor = (feature: string) => FEATURES[feature] ?? fallback(feature);
 
-export function formatFeatureValue(feature: string, value: unknown): string {
+export const formatFeatureValue = (feature: string, value: FeatureValue): string => {
   const wording = wordingFor(feature);
   if (typeof value === "number") return `${wording.format(value)}${wording.unit}`;
   if (typeof value === "boolean") return value ? "yes" : "no";
-  return value == null ? "not known" : String(value);
-}
+  return value == null ? "not known" : value;
+};
 
-export interface FeatureReading {
-  label: string;
-  value: string;
-}
-
-export function describeFeature(feature: string, value: unknown): FeatureReading {
-  return { label: wordingFor(feature).label, value: formatFeatureValue(feature, value) };
-}
+export const describeFeature = (feature: string, value: FeatureValue): FeatureReading => ({
+  label: wordingFor(feature).label,
+  value: formatFeatureValue(feature, value),
+});

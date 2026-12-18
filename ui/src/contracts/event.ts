@@ -79,9 +79,6 @@ export interface AnswerEvent {
 t: number
 type: "answer"
 answer: Answer
-/**
- * the Run's trace in Langfuse, when tracing is on
- */
 trace_url?: (string | null)
 }
 /**

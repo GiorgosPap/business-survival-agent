@@ -5,7 +5,7 @@ import type { AnswerView, EvidenceClaim, LookalikeRow, PredictionView } from "..
 import type { FeatureReading } from "../run/features";
 
 /** Layout A from #11: the verdict first, the detail below. */
-export function AnswerCard({
+export const AnswerCard = ({
   card,
   onFollowUp,
   busy = false,
@@ -13,7 +13,7 @@ export function AnswerCard({
   card: AnswerView;
   onFollowUp: (question: string) => void;
   busy?: boolean;
-}) {
+}) => {
   return (
     <Card component="article" withBorder padding="lg" radius="md" aria-label="Answer">
       <Stack gap="md">
@@ -46,9 +46,9 @@ export function AnswerCard({
       </Stack>
     </Card>
   );
-}
+};
 
-function Prediction({ prediction }: { prediction: PredictionView }) {
+const Prediction = ({ prediction }: { prediction: PredictionView }) => {
   const [showLookalikes, { toggle: toggleLookalikes }] = useDisclosure(false);
   const { vote, rows } = prediction.lookalikes;
   return (
@@ -87,9 +87,9 @@ function Prediction({ prediction }: { prediction: PredictionView }) {
       {showLookalikes && <LookalikeTable rows={rows} />}
     </>
   );
-}
+};
 
-function NumberLine({ prediction }: { prediction: PredictionView }) {
+const NumberLine = ({ prediction }: { prediction: PredictionView }) => {
   const [avgLo, avgHi] = prediction.categoryAverage.range;
   const [lo, hi] = prediction.interval;
   return (
@@ -120,9 +120,9 @@ function NumberLine({ prediction }: { prediction: PredictionView }) {
       </Text>
     </Box>
   );
-}
+};
 
-function Drivers({ title, items }: { title: string; items: FeatureReading[] }) {
+const Drivers = ({ title, items }: { title: string; items: FeatureReading[] }) => {
   if (!items.length) return null;
   return (
     <Box>
@@ -138,9 +138,9 @@ function Drivers({ title, items }: { title: string; items: FeatureReading[] }) {
       </List>
     </Box>
   );
-}
+};
 
-function LookalikeTable({ rows }: { rows: LookalikeRow[] }) {
+const LookalikeTable = ({ rows }: { rows: LookalikeRow[] }) => {
   return (
     <Table fz="sm" aria-label="Similar past openings">
       <Table.Thead>
@@ -171,9 +171,9 @@ function LookalikeTable({ rows }: { rows: LookalikeRow[] }) {
       </Table.Tbody>
     </Table>
   );
-}
+};
 
-function Evidence({ claims }: { claims: EvidenceClaim[] }) {
+const Evidence = ({ claims }: { claims: EvidenceClaim[] }) => {
   const [open, { toggle }] = useDisclosure(false);
   return (
     <Box>
@@ -208,12 +208,12 @@ function Evidence({ claims }: { claims: EvidenceClaim[] }) {
       )}
     </Box>
   );
-}
+};
 
-function DisclosureToggle({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
+const DisclosureToggle = ({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) => {
   return (
     <Anchor component="button" type="button" size="sm" onClick={onToggle} aria-expanded={open}>
       {children}
     </Anchor>
   );
-}
+};

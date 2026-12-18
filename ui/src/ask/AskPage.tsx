@@ -11,7 +11,7 @@ const EXAMPLES = [
   "Where in Logan Square should I open a café?",
 ];
 
-export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
+export const AskPage = ({ runs = liveRuns }: { runs?: RunSource }) => {
   const [conversation, dispatch] = useReducer(conversationReducer, initialConversation);
   const [draft, setDraft] = useState("");
   const stop = useRef<(() => void) | null>(null);
@@ -72,9 +72,9 @@ export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
       ))}
     </Stack>
   );
-}
+};
 
-function RunBlock({ run, onFollowUp, busy }: { run: RunView; onFollowUp: (question: string) => void; busy: boolean }) {
+const RunBlock = ({ run, onFollowUp, busy }: { run: RunView; onFollowUp: (question: string) => void; busy: boolean }) => {
   return (
     <>
       {run.question && (
@@ -91,4 +91,4 @@ function RunBlock({ run, onFollowUp, busy }: { run: RunView; onFollowUp: (questi
       )}
     </>
   );
-}
+};

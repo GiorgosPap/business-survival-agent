@@ -27,7 +27,6 @@
             }
           ],
           "default": null,
-          "description": "the Run's trace in Langfuse, when tracing is on",
           "title": "Trace Url"
         }
       },

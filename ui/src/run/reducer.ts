@@ -1,5 +1,5 @@
 import type { RunEvent } from "../contracts/event";
-import { type AnswerView, type ToolLedger, toAnswerView } from "./answerView";
+import { type AnswerView, type JsonObject, type ToolLedger, toAnswerView } from "./answerView";
 import { PHASE_LABELS, toolLabel } from "./stepLabels";
 
 export type StepStatus = "running" | "done" | "error";
@@ -19,6 +19,12 @@ export interface RunView {
   card: AnswerView | null;
   /** Why the API could not start or follow the Run (not a `run_failed` from the Harness). */
   connectionError: string | null;
+}
+
+/** A chain of Runs on one `thread_id`; each follow-up's Run stacks below the last. */
+export interface ConversationView {
+  threadId: string | null;
+  runs: RunView[];
 }
 
 export type RunAction =
@@ -44,7 +50,7 @@ const startLine = (steps: Step[], line: Omit<Step, "status">): Step[] => [
   { ...line, status: "running" },
 ];
 
-export function runReducer(view: RunView, action: RunAction): RunView {
+export const runReducer = (view: RunView, action: RunAction): RunView => {
   if (action.type === "asked") return { ...initialRun, status: "running", question: action.question };
   if (action.type === "unreachable") {
     return { ...view, status: "failed", steps: settle(view.steps, "error"), connectionError: action.message };
@@ -67,7 +73,8 @@ export function runReducer(view: RunView, action: RunAction): RunView {
     case "tool_result":
       return {
         ...view,
-        tools: { ...view.tools, [event.id]: { ...view.tools[event.id], result: event.ok?.result } },
+        // Tool results reach the UI as parsed JSON, so they fit the Json type.
+        tools: { ...view.tools, [event.id]: { ...view.tools[event.id], result: event.ok?.result as JsonObject | undefined } },
         steps: view.steps.map((s) =>
           s.kind === "tool" && s.key === event.id ? { ...s, status: event.error ? "error" : "done" } : s,
         ),
@@ -83,20 +90,14 @@ export function runReducer(view: RunView, action: RunAction): RunView {
       // Plain-language reasons per line come with #63.
       return { ...view, status: "failed", steps: settle(view.steps, "error") };
   }
-}
-
-/** A chain of Runs on one `thread_id`; each follow-up's Run stacks below the last. */
-export interface ConversationView {
-  threadId: string | null;
-  runs: RunView[];
-}
+};
 
 export const initialConversation: ConversationView = { threadId: null, runs: [] };
 
-export function conversationReducer(view: ConversationView, action: RunAction): ConversationView {
+export const conversationReducer = (view: ConversationView, action: RunAction): ConversationView => {
   if (action.type === "asked") return { ...view, runs: [...view.runs, runReducer(initialRun, action)] };
   const last = view.runs.at(-1);
   if (!last) return view;
   const threadId = action.type === "event" && action.event.type === "run_started" ? action.event.thread_id : view.threadId;
   return { threadId, runs: [...view.runs.slice(0, -1), runReducer(last, action)] };
-}
+};
