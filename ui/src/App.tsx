@@ -1,5 +1,6 @@
 import { Anchor, AppShell, Container, Group, Text, Title } from "@mantine/core";
 import { NavLink, Route, Routes } from "react-router-dom";
+import { AboutPage } from "./about/AboutPage";
 import { AskPage } from "./ask/AskPage";
 
 const PAGES = [
@@ -39,7 +40,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<AskPage />} />
             <Route path="/evals" element={<Stub title="Evals" ticket="the Judge & evals work (#31)" />} />
-            <Route path="/about" element={<Stub title="About" ticket="#67" />} />
+            <Route path="/about" element={<AboutPage />} />
           </Routes>
         </Container>
       </AppShell.Main>
