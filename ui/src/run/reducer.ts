@@ -1,5 +1,6 @@
 import type { Answer } from "../contracts/answer";
 import type { RunEvent } from "../contracts/event";
+import { FAILURE_REASONS, type Failure, TOOL_ERROR_REASONS } from "./messages";
 import { PHASE_LABELS, toolLabel } from "./stepLabels";
 
 export type StepStatus = "running" | "done" | "error";
@@ -8,6 +9,8 @@ export interface Step {
   key: string;
   label: string;
   status: StepStatus;
+  /** Why the line is ✗, in plain words. */
+  reason?: string;
 }
 
 export type AnswerView =
@@ -22,6 +25,8 @@ export interface RunView {
   card: AnswerView | null;
   /** Why the API could not start or follow the Run (not a `run_failed` from the Harness). */
   connectionError: string | null;
+  /** Why the Harness could not finish the Run (a `run_failed`). */
+  failure: Failure | null;
 }
 
 export type RunAction =
@@ -29,7 +34,7 @@ export type RunAction =
   | { type: "event"; event: RunEvent }
   | { type: "unreachable"; message: string };
 
-export const initialRun: RunView = { status: "idle", question: null, steps: [], card: null, connectionError: null };
+export const initialRun: RunView = { status: "idle", question: null, steps: [], card: null, connectionError: null, failure: null };
 
 const toPercent = (p: number) => Math.round(p * 100);
 
@@ -79,13 +84,22 @@ export function runReducer(view: RunView, action: RunAction): RunView {
       return {
         ...view,
         steps: view.steps.map((s) =>
-          s.kind === "tool" && s.key === event.id ? { ...s, status: event.error ? "error" : "done" } : s,
+          s.kind === "tool" && s.key === event.id
+            ? event.error
+              ? { ...s, status: "error", reason: TOOL_ERROR_REASONS[event.error.code] }
+              : { ...s, status: "done" }
+            : s,
         ),
       };
     case "answer":
       return { ...view, status: "answered", steps: settle(view.steps, "done"), card: toAnswerView(event.answer) };
     case "run_failed":
-      // Plain-language reasons per line come with #63.
-      return { ...view, status: "failed", steps: settle(view.steps, "error") };
+      return {
+        ...view,
+        status: "failed",
+        steps: settle(view.steps, "error"),
+        card: null,
+        failure: FAILURE_REASONS[event.reason],
+      };
   }
 }

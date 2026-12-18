@@ -62,3 +62,33 @@ export const PREDICTION_RUN: RunEvent[] = [
   { t: 14000, type: "phase", phase: "checking" },
   { t: 14100, type: "answer", answer: { ...PREDICTION } },
 ];
+
+/** The model misspells the address, gets ADDRESS_NOT_FOUND, then tries again with a new call. */
+export const RETRY_RUN: RunEvent[] = [
+  PREDICTION_RUN[0],
+  PREDICTION_RUN[1],
+  {
+    t: 2100,
+    type: "tool_call",
+    id: "tr_01",
+    server: "chicago-data",
+    tool: "resolve_location",
+    args: { address: "1200 N Milwaukie Ave" },
+  },
+  {
+    t: 2300,
+    type: "tool_result",
+    id: "tr_01",
+    ms: 200,
+    error: { code: "ADDRESS_NOT_FOUND", message: "no address matches '1200 N Milwaukie Ave'" },
+  },
+  {
+    t: 3900,
+    type: "tool_call",
+    id: "tr_02",
+    server: "chicago-data",
+    tool: "resolve_location",
+    args: { address: "1200 N Milwaukee Ave" },
+  },
+  { t: 4200, type: "tool_result", id: "tr_02", ms: 300, ok: { result: { location: CAFE_SITE } } },
+];
