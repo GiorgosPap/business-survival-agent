@@ -1,0 +1,39 @@
+[
+  { "t": 0, "type": "run_started", "run_id": "demo_cafe_milwaukee", "thread_id": "demo_th_01", "question": "Would a café survive at 1200 N Milwaukee Ave?", "as_of": "2026-10-31" },
+  { "t": 4, "type": "phase", "phase": "planning" },
+  { "t": 2310, "type": "tool_call", "id": "tr_01", "server": "chicago-data", "tool": "resolve_location", "args": { "address": "1200 N Milwaukee Ave" } },
+  { "t": 2620, "type": "tool_result", "id": "tr_01", "ms": 310, "ok": { "result": { "location": "8f2664c1a4d1a1a" }, "ui": { "lat": 41.9029, "lng": -87.6669 } } },
+  { "t": 5480, "type": "tool_call", "id": "tr_02", "server": "models", "tool": "score_openings", "args": { "openings": [{ "location": "8f2664c1a4d1a1a", "category": "cafes" }] } },
+  { "t": 6190, "type": "tool_result", "id": "tr_02", "ms": 710, "ok": { "result": { "openings": [{ "location": "8f2664c1a4d1a1a", "category": "cafes", "p": 0.612, "interval": [0.55, 0.67] }] } } },
+  { "t": 6300, "type": "phase", "phase": "writing" },
+  { "t": 14020, "type": "phase", "phase": "checking" },
+  {
+    "t": 14110,
+    "type": "answer",
+    "answer": {
+      "kind": "prediction",
+      "run_id": "demo_cafe_milwaukee",
+      "question": "Would a café survive at 1200 N Milwaukee Ave?",
+      "as_of": "2026-10-31",
+      "explanation": {
+        "kind": "prediction",
+        "headline": {
+          "text": "A café here has a better-than-average chance of lasting its first licence term.",
+          "refs": [{ "tool_result": "tr_02", "path": "/openings/0/p" }]
+        }
+      },
+      "caveats": ["as_of_today"],
+      "prediction": {
+        "location": "8f2664c1a4d1a1a",
+        "category": "cafes",
+        "p": 0.612,
+        "interval": [0.55, 0.67],
+        "category_average": { "value": 0.58, "range": [0.52, 0.64] },
+        "low_confidence": [],
+        "drivers": [{ "feature": "exits_400m", "value": 7, "direction": "down" }],
+        "seen_in_training": false,
+        "lookalikes": { "results": [], "vote": { "survived": 3, "of": 5, "share": 0.6 } }
+      }
+    }
+  }
+]
