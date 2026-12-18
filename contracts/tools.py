@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
-CONTRACT_VERSION = "1.0.0"
+CONTRACT_VERSION = "1.1.0"
 
 H3_PATTERN = r"^[0-9a-f]{15}$"
 H3 = Annotated[str, Field(pattern=H3_PATTERN)]
@@ -23,6 +23,8 @@ WALK_IN_CATEGORIES: tuple[str, ...] = (
 )
 
 WalkInCategory = Literal[*WALK_IN_CATEGORIES]
+
+LicenceStatus = Literal["active", "ended"]
 
 
 class ResolveLocationArgs(BaseModel):
@@ -68,7 +70,7 @@ class BusinessCandidate(BaseModel):
     )
     address: str
     location: H3
-    status_on_as_of: Literal["active", "ended"]
+    status_on_as_of: LicenceStatus
 
 
 class BusinessUi(BaseModel):
@@ -213,7 +215,7 @@ class NeighbourhoodFeatures(BaseModel):
 class SameCategoryNeighbour(BaseModel):
     business_id: str
     distance_m: float = Field(ge=0)
-    status_on_as_of: Literal["active", "ended"]
+    status_on_as_of: LicenceStatus
     opening_month: Month
 
 
@@ -223,7 +225,7 @@ class NamedPin(LocationUi):
 
 class NeighbourPin(NamedPin):
     business_id: str
-    status: Literal["active", "ended"]
+    status_on_as_of: LicenceStatus
 
 
 class NeighbourhoodUi(BaseModel):

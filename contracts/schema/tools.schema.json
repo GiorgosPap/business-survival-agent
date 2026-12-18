@@ -1,5 +1,5 @@
 {
-  "contract_version": "1.0.0",
+  "contract_version": "1.1.0",
   "tools": {
     "resolve_location": {
       "description_version": 1,
@@ -838,12 +838,12 @@
                 "title": "Business Id",
                 "type": "string"
               },
-              "status": {
+              "status_on_as_of": {
                 "enum": [
                   "active",
                   "ended"
                 ],
-                "title": "Status",
+                "title": "Status On As Of",
                 "type": "string"
               }
             },
@@ -852,7 +852,7 @@
               "lng",
               "name",
               "business_id",
-              "status"
+              "status_on_as_of"
             ],
             "title": "NeighbourPin",
             "type": "object"
