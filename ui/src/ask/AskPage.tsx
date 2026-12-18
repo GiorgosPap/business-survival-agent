@@ -1,9 +1,11 @@
 import { Alert, Button, Group, Paper, Stack, Text, Textarea } from "@mantine/core";
 import { type FormEvent, useEffect, useReducer, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { failureText } from "../run/messages";
 import { initialRun, runReducer } from "../run/reducer";
 import { liveRuns, type RunSource } from "../run/runSource";
 import { AnswerCard } from "./AnswerCard";
+import { isDebug } from "./debug";
 import { StepList } from "./StepList";
 
 const EXAMPLES = [
@@ -15,7 +17,7 @@ const EXAMPLES = [
 export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
   const [view, dispatch] = useReducer(runReducer, initialRun);
   const [draft, setDraft] = useState("");
-  const debug = useSearchParams()[0].get("debug") === "1";
+  const debug = isDebug(useSearchParams()[0]);
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
@@ -78,7 +80,7 @@ export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
       {view.card && <AnswerCard card={view.card} />}
       {view.status === "failed" && (
         <Alert color="red" variant="light" title="No answer this time">
-          {view.connectionError ?? (view.failure && `${view.failure.reason} ${view.failure.hint}`)}
+          {view.connectionError ?? (view.failure && failureText(view.failure))}
         </Alert>
       )}
     </Stack>

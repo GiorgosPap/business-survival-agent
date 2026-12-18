@@ -11,22 +11,26 @@ export const TOOL_ERROR_REASONS: Record<ToolError["code"], string> = {
   INTERNAL: "The data source had a glitch",
 };
 
+export const toolErrorWhy = (code: ToolError["code"], runEnded: boolean) =>
+  runEnded ? TOOL_ERROR_REASONS[code] : `${TOOL_ERROR_REASONS[code]}, trying again`;
+
 export interface Failure {
-  reason: string;
+  why: string;
   hint: string;
 }
 
 const SIMPLIFY = "Try a simpler question.";
 const RETRY = "Try asking again.";
 
-// The limits match harness/config.py's Limits defaults.
 export const FAILURE_REASONS: Record<RunFailed["reason"], Failure> = {
-  tool_calls: { reason: "It needed more than 12 data lookups.", hint: SIMPLIFY },
-  time: { reason: "It took longer than 5 minutes.", hint: SIMPLIFY },
-  tokens: { reason: "It needed more reading and writing than one question may use.", hint: SIMPLIFY },
-  cost: { reason: "It would have cost more than one question may use.", hint: SIMPLIFY },
-  invalid_answer: { reason: "Its answer did not pass the number checks.", hint: RETRY },
-  model_error: { reason: "The model stopped responding.", hint: RETRY },
-  tool_unavailable: { reason: "A data source stopped responding.", hint: RETRY },
-  harness_error: { reason: "Something went wrong inside the agent.", hint: RETRY },
+  tool_calls: { why: "It needed more than 12 data lookups.", hint: SIMPLIFY },
+  time: { why: "It took longer than 5 minutes.", hint: SIMPLIFY },
+  tokens: { why: "It needed more reading and writing than one question may use.", hint: SIMPLIFY },
+  cost: { why: "It would have cost more than one question may use.", hint: SIMPLIFY },
+  invalid_answer: { why: "Its answer was not in the right shape, or did not match the data it cited.", hint: RETRY },
+  model_error: { why: "The model stopped responding.", hint: RETRY },
+  tool_unavailable: { why: "A data source stopped responding.", hint: RETRY },
+  harness_error: { why: "Something went wrong inside the agent.", hint: RETRY },
 };
+
+export const failureText = ({ why, hint }: Failure) => `${why} ${hint}`;

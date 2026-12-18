@@ -11,6 +11,7 @@ const MARK: Record<StepStatus, { glyph: string; color: string; label: string }> 
 function StepLine({ step, debug }: { step: Step; debug: boolean }) {
   const [open, { toggle }] = useDisclosure(false);
   const mark = MARK[step.status];
+  const details = debug && step.kind === "tool";
   return (
     <Stack component="li" gap={2}>
       <Group gap="xs" wrap="nowrap">
@@ -18,18 +19,18 @@ function StepLine({ step, debug }: { step: Step; debug: boolean }) {
           {mark.glyph}
         </Text>
         <Text c={step.status === "running" ? undefined : "dimmed"}>{step.label}</Text>
-        {step.reason && (
+        {step.why && (
           <Text c="red" size="sm">
-            {step.reason}
+            {step.why}
           </Text>
         )}
-        {debug && (
+        {details && (
           <Anchor component="button" type="button" size="xs" c="dimmed" onClick={toggle} aria-expanded={open}>
             details
           </Anchor>
         )}
       </Group>
-      {debug && open && (
+      {details && open && (
         <Code block ml="1.5em">
           {step.raw.map((event) => JSON.stringify(event, null, 2)).join("\n")}
         </Code>

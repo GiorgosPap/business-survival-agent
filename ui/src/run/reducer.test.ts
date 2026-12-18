@@ -34,9 +34,8 @@ describe("the step list", () => {
     ]);
   });
 
-  it("keeps the raw call and result of each line, for debug mode", () => {
-    const [planning, call] = play(RETRY_RUN.slice(0, 4)).steps;
-    expect(planning.raw).toEqual([RETRY_RUN[1]]);
+  it("keeps the raw call and result of each tool line, for debug mode", () => {
+    const call = play(RETRY_RUN.slice(0, 4)).steps[1];
     expect(call.raw).toEqual([RETRY_RUN[2], RETRY_RUN[3]]);
   });
 
@@ -48,13 +47,28 @@ describe("the step list", () => {
 });
 
 describe("a tool error", () => {
-  it("marks its line ✗ with a plain reason", () => {
+  it("marks its line ✗ with a plain reason that says the agent is trying again", () => {
     const view = play(RETRY_RUN.slice(0, 4));
     expect(view.steps.at(-1)).toMatchObject({
       label: "Finding 1200 N Milwaukie Ave",
       status: "error",
-      reason: "Address not found",
+      why: "Address not found, trying again",
     });
+  });
+
+  it("keeps only the plain reason once the Run has an answer", () => {
+    const view = play([...RETRY_RUN, PREDICTION_RUN.at(-1)!]);
+    expect(view.steps[1].why).toBe("Address not found");
+  });
+
+  it("keeps only the plain reason once the Run has failed", () => {
+    const view = play([...RETRY_RUN.slice(0, 4), { t: 9000, type: "run_failed", reason: "harness_error" }]);
+    expect(view.steps[1].why).toBe("Address not found");
+  });
+
+  it("keeps only the plain reason once the API loses the Run", () => {
+    const view = runReducer(play(RETRY_RUN.slice(0, 4)), { type: "unreachable", message: "Lost" });
+    expect(view.steps[1].why).toBe("Address not found");
   });
 
   it("keeps its ✗ line when the call is retried, and the retry gets a new line under it", () => {
@@ -93,14 +107,14 @@ describe("a Run the Harness could not finish", () => {
 
   it("says why in one plain sentence, with a hint to simplify", () => {
     expect(failed("tool_calls").failure).toEqual({
-      reason: "It needed more than 12 data lookups.",
+      why: "It needed more than 12 data lookups.",
       hint: "Try a simpler question.",
     });
   });
 
   it("says why in one plain sentence, with a hint to ask again", () => {
     expect(failed("model_error").failure).toEqual({
-      reason: "The model stopped responding.",
+      why: "The model stopped responding.",
       hint: "Try asking again.",
     });
   });
