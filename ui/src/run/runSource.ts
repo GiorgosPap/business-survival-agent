@@ -5,8 +5,13 @@ export interface RunHandlers {
   onError: (message: string) => void;
 }
 
-// The demo (#66) swaps in a source that replays recorded JSON files.
-export type RunSource = (question: string, threadId: string | null, handlers: RunHandlers) => () => void;
+export interface RunHandle {
+  stop: () => void;
+  /** Only a replayed Run can jump to its answer. */
+  skip?: () => void;
+}
+
+export type RunSource = (question: string, threadId: string | null, handlers: RunHandlers) => RunHandle;
 
 const API = import.meta.env.VITE_API_URL ?? "/api";
 // A Record, so a new event type in the contracts fails the typecheck until it gets a listener.
@@ -61,5 +66,5 @@ export const liveRuns: RunSource = (question, threadId, { onEvent, onError }) =>
       if (!stopped) onError(error instanceof StartRefused ? error.message : "Could not reach the agent. Try again in a moment.");
     });
 
-  return stop;
+  return { stop };
 };

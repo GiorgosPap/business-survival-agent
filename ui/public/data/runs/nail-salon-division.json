@@ -1,0 +1,41 @@
+[
+  { "t": 0, "type": "run_started", "run_id": "demo_nail_salon_division", "thread_id": "demo_th_02", "question": "Would a nail salon survive at 2000 W Division St?", "as_of": "2026-10-31" },
+  { "t": 6, "type": "phase", "phase": "planning" },
+  { "t": 2540, "type": "tool_call", "id": "tr_01", "server": "chicago-data-mcp", "tool": "resolve_location", "args": { "address": "2000 W Division St" } },
+  { "t": 2830, "type": "tool_result", "id": "tr_01", "ms": 290, "ok": { "result": { "location": "8f2664c1b2c3d4e" }, "ui": { "lat": 41.9032, "lng": -87.6776 } } },
+  { "t": 4950, "type": "tool_call", "id": "tr_02", "server": "chicago-data-mcp", "tool": "street_history", "args": { "street": "W Division St", "from_number": 1900, "to_number": 2100, "category": "personal_care" } },
+  { "t": 5420, "type": "tool_result", "id": "tr_02", "ms": 470, "ok": { "result": { "by_year": [{ "year": 2022, "openings": 3, "exits": 2, "lapses": 1 }, { "year": 2023, "openings": 2, "exits": 3, "lapses": 0 }, { "year": 2024, "openings": 4, "exits": 2, "lapses": 1 }, { "year": 2025, "openings": 2, "exits": 3, "lapses": 1 }, { "year": 2026, "openings": 1, "exits": 2, "lapses": 0 }], "active_on_as_of": 9, "recent_exits": [] } } },
+  { "t": 7870, "type": "tool_call", "id": "tr_03", "server": "models-mcp", "tool": "score_openings", "args": { "openings": [{ "location": "8f2664c1b2c3d4e", "category": "personal_care" }] } },
+  { "t": 8530, "type": "tool_result", "id": "tr_03", "ms": 660, "ok": { "result": { "openings": [{ "location": "8f2664c1b2c3d4e", "category": "personal_care", "p": 0.474, "interval": [0.41, 0.54] }] } } },
+  { "t": 8610, "type": "phase", "phase": "writing" },
+  { "t": 16900, "type": "phase", "phase": "checking" },
+  {
+    "t": 16980,
+    "type": "answer",
+    "answer": {
+      "kind": "prediction",
+      "run_id": "demo_nail_salon_division",
+      "question": "Would a nail salon survive at 2000 W Division St?",
+      "as_of": "2026-10-31",
+      "explanation": {
+        "kind": "prediction",
+        "headline": {
+          "text": "A nail salon here has a slightly below-average chance of lasting its first licence term.",
+          "refs": [{ "tool_result": "tr_03", "path": "/openings/0/p" }]
+        }
+      },
+      "caveats": ["as_of_today"],
+      "prediction": {
+        "location": "8f2664c1b2c3d4e",
+        "category": "personal_care",
+        "p": 0.474,
+        "interval": [0.41, 0.54],
+        "category_average": { "value": 0.51, "range": [0.46, 0.56] },
+        "low_confidence": ["near_category_average"],
+        "drivers": [{ "feature": "exits_400m", "value": 12, "direction": "down" }],
+        "seen_in_training": false,
+        "lookalikes": { "results": [], "vote": { "survived": 2, "of": 5, "share": 0.4 } }
+      }
+    }
+  }
+]

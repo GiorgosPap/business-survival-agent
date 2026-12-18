@@ -11,7 +11,10 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "gen:types": "node scripts/gen-types.mjs"
+    "gen:types": "node scripts/gen-types.mjs",
+    "build:demo": "tsc --noEmit && vite build --mode demo",
+    "test:e2e": "playwright test",
+    "export-demo": "node scripts/export-demo.mjs"
   },
   "dependencies": {
     "@mantine/core": "^9.9.0",
@@ -21,6 +24,7 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

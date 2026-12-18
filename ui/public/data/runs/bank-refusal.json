@@ -1,0 +1,22 @@
+[
+  { "t": 0, "type": "run_started", "run_id": "demo_bank_refusal", "thread_id": "demo_th_03", "question": "Will a bank branch survive at 1200 N Milwaukee Ave?", "as_of": "2026-10-31" },
+  { "t": 5, "type": "phase", "phase": "planning" },
+  { "t": 2880, "type": "phase", "phase": "writing" },
+  { "t": 5140, "type": "phase", "phase": "checking" },
+  {
+    "t": 5210,
+    "type": "answer",
+    "answer": {
+      "kind": "refusal",
+      "run_id": "demo_bank_refusal",
+      "question": "Will a bank branch survive at 1200 N Milwaukee Ave?",
+      "as_of": "2026-10-31",
+      "explanation": {
+        "kind": "refusal",
+        "headline": { "text": "I only cover walk-in businesses like cafés, restaurants and salons, not banks." },
+        "refusal_reason": "unsupported_category"
+      },
+      "refusal": { "reason": "unsupported_category" }
+    }
+  }
+]
