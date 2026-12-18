@@ -54,6 +54,7 @@ class ToolResult(_Event):
 class AnswerEvent(_Event):
     type: Literal["answer"] = "answer"
     answer: dict[str, Any] = Field(description="the Answer (#11) as JSON")
+    trace_url: str | None = Field(None, description="the Run's trace in Langfuse, when tracing is on")
 
 
 class RunFailed(_Event):
