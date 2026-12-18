@@ -6,7 +6,7 @@ import pytest
 
 from fakes import (
     CAFE_SITE,
-    UI_MARKER,
+    UI_PIN_LAT,
     ScriptedChatModel,
     explanation,
     reply,
@@ -66,8 +66,8 @@ async def test_a_tool_span_logs_the_decoded_lat_lng_of_h3_ids_and_the_ui_part(ma
     [tool] = [s for s in langfuse.spans() if s.name == "score_openings"]
     latlng = json.loads(tool.attributes["langfuse.observation.metadata.h3_latlng"])
     assert latlng[CAFE_SITE] == pytest.approx([41.8729, -87.6487], abs=1e-4)
-    assert UI_MARKER in tool.attributes["langfuse.observation.metadata.ui"]
-    assert UI_MARKER not in tool.attributes["langfuse.observation.output"]
+    assert str(UI_PIN_LAT) in tool.attributes["langfuse.observation.metadata.ui"]
+    assert str(UI_PIN_LAT) not in tool.attributes["langfuse.observation.output"]
 
 
 async def test_the_trace_metadata_says_what_produced_the_run_and_how_it_ended(make_harness, models_mcp, langfuse):
