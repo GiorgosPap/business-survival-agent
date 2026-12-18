@@ -34,6 +34,12 @@ describe("the step list", () => {
     ]);
   });
 
+  it("keeps the raw call and result of each line, for debug mode", () => {
+    const [planning, call] = play(RETRY_RUN.slice(0, 4)).steps;
+    expect(planning.raw).toEqual([RETRY_RUN[1]]);
+    expect(call.raw).toEqual([RETRY_RUN[2], RETRY_RUN[3]]);
+  });
+
   it("starts empty when a new question is asked", () => {
     const asked = runReducer(play(PREDICTION_RUN), { type: "asked", question: "Another?" });
     expect(asked.steps).toEqual([]);

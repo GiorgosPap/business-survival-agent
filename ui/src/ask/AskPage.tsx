@@ -1,5 +1,6 @@
 import { Alert, Button, Group, Paper, Stack, Text, Textarea } from "@mantine/core";
 import { type FormEvent, useEffect, useReducer, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { initialRun, runReducer } from "../run/reducer";
 import { liveRuns, type RunSource } from "../run/runSource";
 import { AnswerCard } from "./AnswerCard";
@@ -14,6 +15,7 @@ const EXAMPLES = [
 export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
   const [view, dispatch] = useReducer(runReducer, initialRun);
   const [draft, setDraft] = useState("");
+  const debug = useSearchParams()[0].get("debug") === "1";
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
@@ -72,11 +74,11 @@ export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
           <Text>{view.question}</Text>
         </Paper>
       )}
-      <StepList steps={view.steps} />
+      <StepList steps={view.steps} debug={debug} />
       {view.card && <AnswerCard card={view.card} />}
       {view.status === "failed" && (
         <Alert color="red" variant="light" title="No answer this time">
-          {view.connectionError ?? "The agent could not finish this question. Try a simpler question, or ask again."}
+          {view.connectionError ?? (view.failure && `${view.failure.reason} ${view.failure.hint}`)}
         </Alert>
       )}
     </Stack>

@@ -11,6 +11,8 @@ export interface Step {
   status: StepStatus;
   /** Why the line is ✗, in plain words. */
   reason?: string;
+  /** The events behind the line, shown as they came in debug mode. */
+  raw: RunEvent[];
 }
 
 export type AnswerView =
@@ -73,12 +75,17 @@ export function runReducer(view: RunView, action: RunAction): RunView {
     case "phase":
       return {
         ...view,
-        steps: startLine(view.steps, { kind: "phase", key: event.phase, label: PHASE_LABELS[event.phase] }),
+        steps: startLine(view.steps, { kind: "phase", key: event.phase, label: PHASE_LABELS[event.phase], raw: [event] }),
       };
     case "tool_call":
       return {
         ...view,
-        steps: startLine(view.steps, { kind: "tool", key: event.id, label: toolLabel(event.tool, event.args) }),
+        steps: startLine(view.steps, {
+          kind: "tool",
+          key: event.id,
+          label: toolLabel(event.tool, event.args),
+          raw: [event],
+        }),
       };
     case "tool_result":
       return {
@@ -86,8 +93,8 @@ export function runReducer(view: RunView, action: RunAction): RunView {
         steps: view.steps.map((s) =>
           s.kind === "tool" && s.key === event.id
             ? event.error
-              ? { ...s, status: "error", reason: TOOL_ERROR_REASONS[event.error.code] }
-              : { ...s, status: "done" }
+              ? { ...s, status: "error", reason: TOOL_ERROR_REASONS[event.error.code], raw: [...s.raw, event] }
+              : { ...s, status: "done", raw: [...s.raw, event] }
             : s,
         ),
       };
