@@ -143,13 +143,20 @@ class ScoredPlannedOpening(BaseModel):
     lookalikes: LookalikesBlock
 
 
+class ScoreOpeningsUi(BaseModel):
+    """One exact pin per scored opening, in the order of `openings`."""
+
+    sites: list[LocationUi]
+
+
 class ScoreOpeningsResult(BaseModel):
-    """The LLM part of a `score_openings` result; the `ui` part is split off by the harness."""
+    """A `score_openings` result; the harness splits `ui` off before the LLM sees it."""
 
     openings: list[ScoredPlannedOpening]
     too_close_to_call: list[tuple[int, int]]
     model_version: str
     calibration_year: int
+    ui: ScoreOpeningsUi | None = None
 
 
 class ScanAreaArgs(BaseModel):
@@ -170,6 +177,117 @@ class ScanAreaResult(BaseModel):
     area_low_confidence: bool
     highlighted_total: int
     highlighted: list[HighlightedCell] = Field(description="at most 10, best p0 first")
+
+
+Month = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
+
+
+class GetNeighbourhoodArgs(BaseModel):
+    location: H3
+    category: str
+
+
+class NeighbourhoodFeatures(BaseModel):
+    """B2+N's 15 Neighbour features, named as in the Features spec (#33) so a driver or claim resolves to them.
+
+    Rings are 150, 400 and 800 m from the exact point. `past_survival_<r>` is blank under 5 eligible past Openings.
+    """
+
+    density_150: int = Field(ge=0, description="all Neighbours")
+    density_400: int = Field(ge=0)
+    density_800: int = Field(ge=0)
+    competition_150: int = Field(ge=0, description="walk-in Neighbours in the same Walk-in Category")
+    competition_400: int = Field(ge=0)
+    competition_800: int = Field(ge=0)
+    churn_150: int = Field(ge=0, description="walk-in Exits + Lapses recorded in the 12 months before the As-of Date")
+    churn_400: int = Field(ge=0)
+    churn_800: int = Field(ge=0)
+    past_survival_150: float | None = Field(ge=0, le=1, description="Survival share of past walk-in Openings")
+    past_survival_400: float | None = Field(ge=0, le=1)
+    past_survival_800: float | None = Field(ge=0, le=1)
+    neighbour_age_150: float | None = Field(ge=0, description="median years (1 dp) since each Neighbour's Opening")
+    neighbour_age_400: float | None = Field(ge=0)
+    neighbour_age_800: float | None = Field(ge=0)
+
+
+class SameCategoryNeighbour(BaseModel):
+    business_id: str
+    distance_m: float = Field(ge=0)
+    status_on_as_of: Literal["active", "ended"]
+    opening_month: Month
+
+
+class NamedPin(LocationUi):
+    name: str
+
+
+class NeighbourPin(NamedPin):
+    business_id: str
+    status: Literal["active", "ended"]
+
+
+class NeighbourhoodUi(BaseModel):
+    """Map pins: the same-category Neighbours of the LLM part, and recent Exits within 800 m."""
+
+    same_category_neighbours: list[NeighbourPin] = Field(max_length=10)
+    recent_exits: list[NamedPin]
+
+
+class GetNeighbourhoodResult(BaseModel):
+    """A `get_neighbourhood` result; the harness splits `ui` off before the LLM sees it."""
+
+    features: NeighbourhoodFeatures
+    same_category_neighbours: list[SameCategoryNeighbour] = Field(max_length=10, description="nearest first")
+    ui: NeighbourhoodUi | None = None
+
+
+class GetBusynessArgs(BaseModel):
+    location: H3
+
+
+class BusynessWindow(BaseModel):
+    """The trailing 12 months of Busyness data visible on the As-of Date."""
+
+    from_month: Month
+    to_month: Month
+
+
+class RideshareBusyness(BaseModel):
+    dropoffs_per_km2_per_month: float | None = Field(ge=0, description="for the location's 2010 Tract")
+    city_relative: float | None = Field(ge=0, description="`busy_rideshare`: 1.0 = the city average")
+    fallback: Literal["community_area"] | None = Field(
+        None, description="set when the Tract is masked and the figures are its community area's"
+    )
+
+
+class CtaBusyness(BaseModel):
+    stations: int = Field(ge=0, description="CTA stations within 800 m")
+    daily_entries: float | None = Field(ge=0)
+    city_relative: float | None = Field(ge=0, description="`busy_cta`: 1.0 = the city mean per station")
+    nearest_m: float | None = Field(ge=0, description="`busy_cta_nearest_m`")
+
+
+class DivvyBusyness(BaseModel):
+    docks: int = Field(ge=0, description="Divvy docks within 400 m")
+    arrivals_per_month: float | None = Field(ge=0)
+    city_relative: float | None = Field(ge=0, description="`busy_divvy`: 1.0 = the city mean per dock")
+
+
+class BusynessUi(BaseModel):
+    """Map pins for each CTA station and Divvy dock counted."""
+
+    cta_stations: list[NamedPin]
+    divvy_docks: list[NamedPin]
+
+
+class GetBusynessResult(BaseModel):
+    """A `get_busyness` result, from `busyness_as_of`; blank figures mean no data in the window."""
+
+    window: BusynessWindow
+    rideshare: RideshareBusyness
+    cta: CtaBusyness
+    divvy: DivvyBusyness
+    ui: BusynessUi | None = None
 
 
 class StreetHistoryArgs(BaseModel):
@@ -243,6 +361,18 @@ TOOLS: dict[str, ToolSpec] = {
             description_version=1,
             args=ScanAreaArgs,
             result=ScanAreaResult,
+        ),
+        ToolSpec(
+            name="get_neighbourhood",
+            description_version=1,
+            args=GetNeighbourhoodArgs,
+            result=GetNeighbourhoodResult,
+        ),
+        ToolSpec(
+            name="get_busyness",
+            description_version=1,
+            args=GetBusynessArgs,
+            result=GetBusynessResult,
         ),
         ToolSpec(
             name="street_history",

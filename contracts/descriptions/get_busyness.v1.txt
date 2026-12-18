@@ -1,0 +1,1 @@
+Get the Busyness around an H3 location over the 12 months visible on the as-of date: rideshare drop-offs for its Tract (marked fallback: community_area when masked), CTA stations within 800 m and the nearest one's distance, Divvy docks within 400 m, each with a city-relative ratio (1.0 = city average).
