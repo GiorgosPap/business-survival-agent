@@ -1,23 +1,192 @@
-import { Card, Stack, Text, Title } from "@mantine/core";
-import type { AnswerView } from "../run/reducer";
+import { Anchor, Badge, Box, Button, Card, Group, List, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
+import { useState } from "react";
+import type { AnswerView, EvidenceClaim, PredictionView } from "../run/reducer";
 
-/** Layout A, first part: the verdict. Drivers, Lookalikes and follow-ups come with #65. */
-export function AnswerCard({ card }: { card: AnswerView }) {
+/** Layout A from #11: the verdict first, the detail below. */
+export function AnswerCard({
+  card,
+  onFollowUp,
+  busy = false,
+}: {
+  card: AnswerView;
+  onFollowUp: (question: string) => void;
+  busy?: boolean;
+}) {
   return (
-    <Card withBorder padding="lg" radius="md" aria-label="Answer">
-      <Stack gap="xs">
+    <Card component="article" withBorder padding="lg" radius="md" aria-label="Answer">
+      <Stack gap="md">
         <Text fw={500}>{card.headline}</Text>
-        {card.kind === "prediction" && (
-          <>
-            <Title order={2} fz={48} lh={1}>
-              {card.survivalPercent}%
-            </Title>
-            <Text c="dimmed">
-              chance of lasting its first licence term · likely {card.interval[0]}–{card.interval[1]}%
-            </Text>
-          </>
+        {card.prediction && <Prediction prediction={card.prediction} />}
+        <Evidence claims={card.evidence} />
+        {card.followUps.length > 0 && (
+          <Group gap="xs">
+            {card.followUps.map((question) => (
+              <Button key={question} variant="default" size="compact-sm" disabled={busy} onClick={() => onFollowUp(question)}>
+                {question}
+              </Button>
+            ))}
+          </Group>
+        )}
+        {card.caveats.length > 0 && (
+          <Stack gap={2}>
+            {card.caveats.map((caveat) => (
+              <Text key={caveat} size="xs" c="dimmed">
+                {caveat}
+              </Text>
+            ))}
+          </Stack>
+        )}
+        {import.meta.env.VITE_DEMO !== "1" && card.traceUrl && (
+          <Anchor href={card.traceUrl} target="_blank" rel="noreferrer" size="xs" c="dimmed" style={{ alignSelf: "flex-end" }}>
+            trace
+          </Anchor>
         )}
       </Stack>
     </Card>
+  );
+}
+
+function Prediction({ prediction: p }: { prediction: PredictionView }) {
+  const [showLookalikes, setShowLookalikes] = useState(false);
+  const { vote, rows } = p.lookalikes;
+  return (
+    <>
+      <Group align="baseline" gap="sm">
+        <Title order={2} fz={48} lh={1}>
+          {p.survivalPercent}%
+        </Title>
+        <Text c="dimmed">
+          chance of lasting its first licence term · likely {p.interval[0]}–{p.interval[1]}%
+        </Text>
+      </Group>
+      <NumberLine prediction={p} />
+      {p.confidenceNotes.map((note) => (
+        <Text key={note} size="sm">
+          {note}
+        </Text>
+      ))}
+      <SimpleGrid cols={{ base: 1, xs: 2 }}>
+        <Drivers title="Helps" items={p.helps} />
+        <Drivers title="Hurts" items={p.hurts} />
+      </SimpleGrid>
+      {vote && (
+        <Text size="sm">
+          Similar past openings: <b>{vote.survived} of {vote.of} lasted</b>
+          {rows.length > 0 && (
+            <>
+              {" "}
+              <Anchor component="button" type="button" size="sm" onClick={() => setShowLookalikes((v) => !v)}>
+                {showLookalikes ? "hide them" : "see them"}
+              </Anchor>
+            </>
+          )}
+        </Text>
+      )}
+      {showLookalikes && <LookalikeTable rows={rows} />}
+    </>
+  );
+}
+
+/** The interval over the category average band, on a 0–100% line. */
+function NumberLine({ prediction: p }: { prediction: PredictionView }) {
+  const [avgLo, avgHi] = p.categoryAverage.range;
+  const [lo, hi] = p.interval;
+  return (
+    <Box>
+      <Box pos="relative" h={20} bg="gray.2" style={{ borderRadius: 4 }} aria-hidden>
+        <Box pos="absolute" top={0} bottom={0} left={`${avgLo}%`} w={`${avgHi - avgLo}%`} bg="gray.4" />
+        <Box pos="absolute" top={4} h={12} left={`${lo}%`} w={`${Math.max(hi - lo, 1)}%`} bg="dark.7" style={{ borderRadius: 2 }} />
+      </Box>
+      <Text size="xs" c="dimmed" mt={4}>
+        category average {avgLo}–{avgHi}%
+      </Text>
+    </Box>
+  );
+}
+
+function Drivers({ title, items }: { title: string; items: string[] }) {
+  if (!items.length) return null;
+  return (
+    <Box>
+      <Text fw={600} size="sm">
+        {title}
+      </Text>
+      <List size="sm" aria-label={title}>
+        {items.map((item) => (
+          <List.Item key={item}>{item}</List.Item>
+        ))}
+      </List>
+    </Box>
+  );
+}
+
+function LookalikeTable({ rows }: { rows: PredictionView["lookalikes"]["rows"] }) {
+  return (
+    <Table fz="sm" aria-label="Similar past openings">
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>#</Table.Th>
+          <Table.Th>Outcome</Table.Th>
+          <Table.Th>Opened</Table.Th>
+          <Table.Th>Where</Table.Th>
+          <Table.Th>Alike in</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {rows.map((row) => (
+          <Table.Tr key={row.rank}>
+            <Table.Td>{row.rank}</Table.Td>
+            <Table.Td>{row.outcome}</Table.Td>
+            <Table.Td>{row.opened}</Table.Td>
+            <Table.Td>{row.distance}</Table.Td>
+            <Table.Td>
+              {row.matched.map((m) => (
+                <Text key={m.label} size="xs">
+                  {m.label}: {m.value} (here {m.here})
+                </Text>
+              ))}
+            </Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  );
+}
+
+function Evidence({ claims }: { claims: EvidenceClaim[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Box>
+      <Text size="sm">
+        Every number above comes from the data.{" "}
+        <Anchor component="button" type="button" size="sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          See the evidence
+        </Anchor>
+      </Text>
+      {open && (
+        <List type="ordered" size="sm" spacing="xs" mt="xs" aria-label="Evidence">
+          {claims.map((claim) => (
+            <List.Item key={claim.text}>
+              <Text size="sm">{claim.text}</Text>
+              <Group gap={4} mt={2}>
+                {claim.chips.map((chip) => (
+                  <Group key={`${chip.tool}${chip.path}`} gap={4}>
+                    <Badge variant="light" tt="none">
+                      {chip.tool}
+                    </Badge>
+                    <Badge variant="outline" tt="none">
+                      {chip.value}
+                    </Badge>
+                    <Badge variant="default" tt="none" ff="monospace">
+                      {chip.path}
+                    </Badge>
+                  </Group>
+                ))}
+              </Group>
+            </List.Item>
+          ))}
+        </List>
+      )}
+    </Box>
   );
 }

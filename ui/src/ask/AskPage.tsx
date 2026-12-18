@@ -1,6 +1,6 @@
 import { Alert, Button, Group, Paper, Stack, Text, Textarea } from "@mantine/core";
 import { type FormEvent, useEffect, useReducer, useRef, useState } from "react";
-import { initialRun, runReducer } from "../run/reducer";
+import { conversationReducer, initialConversation, type RunView } from "../run/reducer";
 import { liveRuns, type RunSource } from "../run/runSource";
 import { AnswerCard } from "./AnswerCard";
 import { StepList } from "./StepList";
@@ -12,12 +12,12 @@ const EXAMPLES = [
 ];
 
 export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
-  const [view, dispatch] = useReducer(runReducer, initialRun);
+  const [conversation, dispatch] = useReducer(conversationReducer, initialConversation);
   const [draft, setDraft] = useState("");
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
-  const running = view.status === "running";
+  const running = conversation.turns.at(-1)?.status === "running";
 
   const ask = (text: string) => {
     const question = text.trim();
@@ -25,7 +25,7 @@ export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
     stop.current?.();
     dispatch({ type: "asked", question });
     setDraft("");
-    stop.current = runs(question, null, {
+    stop.current = runs(question, conversation.threadId, {
       onEvent: (event) => dispatch({ type: "event", event }),
       onError: (message) => dispatch({ type: "unreachable", message }),
     });
@@ -67,18 +67,28 @@ export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
         </Stack>
       </form>
 
-      {view.question && (
-        <Paper bg="gray.1" px="md" py="xs" radius="lg" maw="80%" style={{ alignSelf: "flex-end" }}>
-          <Text>{view.question}</Text>
+      {conversation.turns.map((turn, i) => (
+        <Turn key={i} turn={turn} onFollowUp={ask} busy={running} />
+      ))}
+    </Stack>
+  );
+}
+
+function Turn({ turn, onFollowUp, busy }: { turn: RunView; onFollowUp: (question: string) => void; busy: boolean }) {
+  return (
+    <>
+      {turn.question && (
+        <Paper bg="gray.1" px="md" py="xs" radius="lg" maw="80%" style={{ alignSelf: "flex-end" }} aria-label="You asked">
+          <Text>{turn.question}</Text>
         </Paper>
       )}
-      <StepList steps={view.steps} />
-      {view.card && <AnswerCard card={view.card} />}
-      {view.status === "failed" && (
+      <StepList steps={turn.steps} />
+      {turn.card && <AnswerCard card={turn.card} onFollowUp={onFollowUp} busy={busy} />}
+      {turn.status === "failed" && (
         <Alert color="red" variant="light" title="No answer this time">
-          {view.connectionError ?? "The agent could not finish this question. Try a simpler question, or ask again."}
+          {turn.connectionError ?? "The agent could not finish this question. Try a simpler question, or ask again."}
         </Alert>
       )}
-    </Stack>
+    </>
   );
 }
