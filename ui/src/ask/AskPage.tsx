@@ -15,20 +15,25 @@ const EXAMPLES = [
 
 function useExamples() {
   const [examples, setExamples] = useState<string[]>(DEMO ? [] : EXAMPLES);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!DEMO) return;
     loadDemoIndex()
       .then((runs) => setExamples(runs.map((r) => r.question)))
-      .catch((error: unknown) => console.error(error));
+      .catch((error: unknown) => {
+        console.error(error);
+        setFailed(true);
+      });
   }, []);
-  return examples;
+  return { examples, failed };
 }
 
 export function AskPage({ runs = DEMO ? demoRuns : liveRuns }: { runs?: RunSource }) {
   const [view, dispatch] = useReducer(runReducer, initialRun);
   const [draft, setDraft] = useState("");
-  const examples = useExamples();
+  const { examples, failed: examplesFailed } = useExamples();
   const run = useRef<RunHandle | null>(null);
+  const [canSkip, setCanSkip] = useState(false);
   useEffect(() => () => run.current?.stop(), []);
 
   const running = view.status === "running";
@@ -43,6 +48,7 @@ export function AskPage({ runs = DEMO ? demoRuns : liveRuns }: { runs?: RunSourc
       onEvent: (event) => dispatch({ type: "event", event }),
       onError: (message) => dispatch({ type: "unreachable", message }),
     });
+    setCanSkip(Boolean(run.current.skip));
   };
 
   const submit = (e: FormEvent) => {
@@ -58,6 +64,11 @@ export function AskPage({ runs = DEMO ? demoRuns : liveRuns }: { runs?: RunSourc
             Demo: replays real recorded runs. <Anchor href={RUN_LOCALLY_URL}>Run it locally</Anchor> to ask your own
             questions.
           </Alert>
+          {examplesFailed && (
+            <Alert color="red" variant="light">
+              Could not load the recorded questions. Reload the page to try again.
+            </Alert>
+          )}
           <Chips examples={examples} disabled={running} onPick={ask} />
         </Stack>
       ) : (
@@ -91,7 +102,7 @@ export function AskPage({ runs = DEMO ? demoRuns : liveRuns }: { runs?: RunSourc
         </Paper>
       )}
       <StepList steps={view.steps} />
-      {running && run.current?.skip && (
+      {running && canSkip && (
         <Anchor component="button" type="button" size="sm" onClick={() => run.current?.skip?.()} style={{ alignSelf: "flex-start" }}>
           Skip to answer
         </Anchor>

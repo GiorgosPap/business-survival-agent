@@ -12,3 +12,18 @@ test("a visitor picks a recorded question and sees the survival %", async ({ pag
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card.getByText("61%")).toBeVisible();
 });
+
+test("a visitor can skip a replay straight to its answer", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Would a nail salon survive at 2000 W Division St?" }).click();
+  await page.getByRole("button", { name: "Skip to answer" }).click();
+
+  await expect(page.getByLabel("Answer").getByText("47%")).toBeVisible({ timeout: 1_000 });
+  await expect(page.getByRole("button", { name: "Skip to answer" })).toHaveCount(0);
+});
+
+test("says so when the list of recorded questions does not load", async ({ page }) => {
+  await page.route("**/data/runs/index.json", (route) => route.fulfill({ status: 404 }));
+  await page.goto("./");
+  await expect(page.getByRole("alert").filter({ hasText: "Could not load the recorded questions." })).toBeVisible();
+});
