@@ -48,4 +48,11 @@ describe("replaying a recorded Run", () => {
     await vi.runAllTimersAsync();
     expect(seen).toHaveLength(2);
   });
+
+  it("plays nothing for a Run with no events", async () => {
+    const { seen, onEvent } = record();
+    replay([], { onEvent, onError: () => {} });
+    await vi.runAllTimersAsync();
+    expect(seen).toEqual([]);
+  });
 });

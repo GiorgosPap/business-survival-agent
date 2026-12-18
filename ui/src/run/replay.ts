@@ -15,7 +15,7 @@ export function replay(events: RunEvent[], { onEvent }: RunHandlers): RunHandle 
     const gap = Math.min(events[next].t - events[next - 1].t, MAX_GAP_MS);
     timer = setTimeout(play, Math.max(gap, 0));
   };
-  timer = setTimeout(play, 0);
+  if (events.length > 0) timer = setTimeout(play, 0);
 
   return {
     stop: () => {
