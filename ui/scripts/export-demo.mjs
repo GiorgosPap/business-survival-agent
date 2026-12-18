@@ -31,21 +31,37 @@ async function record(api, question, pollMs) {
   }
 }
 
-/** One at a time, so each Run's timing is what a visitor alone would see. */
+/** One at a time, so each Run's timing is what a visitor alone would see. Writes only once every Run is recorded. */
 export async function exportDemo({ api, questions, outDir = OUT_DIR, pollMs = 500 }) {
-  await mkdir(outDir, { recursive: true });
+  const recorded = [];
   for (const { id, question } of questions) {
     const events = await record(api, question, pollMs);
-    await writeFile(`${outDir}/${id}.json`, `${JSON.stringify(events, null, 2)}\n`);
+    recorded.push({ id, events });
     console.log(`${id}: ${events.length} events, ended with ${events.at(-1).type}`);
+  }
+  await mkdir(outDir, { recursive: true });
+  for (const { id, events } of recorded) {
+    await writeFile(`${outDir}/${id}.json`, `${JSON.stringify(events, null, 2)}\n`);
   }
   const index = { runs: questions.map(({ id, question }) => ({ id, question })) };
   await writeFile(`${outDir}/index.json`, `${JSON.stringify(index, null, 2)}\n`);
 }
 
+export function apiFromArgs(args) {
+  const flag = args.indexOf("--api");
+  if (flag < 0) return "http://localhost:8000";
+  const api = args[flag + 1];
+  if (!api || api.startsWith("--")) throw new Error("--api needs a URL, e.g. --api http://localhost:8000");
+  return api;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const flag = process.argv.indexOf("--api");
-  const api = flag > 0 ? process.argv[flag + 1] : "http://localhost:8000";
-  const questions = JSON.parse(await readFile(QUESTIONS, "utf8"));
-  await exportDemo({ api, questions });
+  try {
+    const api = apiFromArgs(process.argv.slice(2));
+    const questions = JSON.parse(await readFile(QUESTIONS, "utf8"));
+    await exportDemo({ api, questions });
+  } catch (error) {
+    console.error(`export-demo: ${error.message}`);
+    process.exitCode = 1;
+  }
 }
