@@ -1,7 +1,7 @@
 import { Alert, Button, Group, Paper, Stack, Text, Textarea } from "@mantine/core";
 import { type FormEvent, useEffect, useReducer, useRef, useState } from "react";
 import { initialRun, runReducer } from "../run/reducer";
-import { liveRuns, type RunSource } from "../run/runSource";
+import { liveRuns, type RunHandle, type RunSource } from "../run/runSource";
 import { AnswerCard } from "./AnswerCard";
 import { StepList } from "./StepList";
 
@@ -14,18 +14,18 @@ const EXAMPLES = [
 export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
   const [view, dispatch] = useReducer(runReducer, initialRun);
   const [draft, setDraft] = useState("");
-  const stop = useRef<(() => void) | null>(null);
-  useEffect(() => () => stop.current?.(), []);
+  const run = useRef<RunHandle | null>(null);
+  useEffect(() => () => run.current?.stop(), []);
 
   const running = view.status === "running";
 
   const ask = (text: string) => {
     const question = text.trim();
     if (!question || running) return;
-    stop.current?.();
+    run.current?.stop();
     dispatch({ type: "asked", question });
     setDraft("");
-    stop.current = runs(question, null, {
+    run.current = runs(question, null, {
       onEvent: (event) => dispatch({ type: "event", event }),
       onError: (message) => dispatch({ type: "unreachable", message }),
     });
