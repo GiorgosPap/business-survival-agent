@@ -179,6 +179,7 @@ highlighted_total: number
  * at most 10, best p0 first
  */
 highlighted: HighlightedCell[]
+ui?: (ScanAreaUi | null)
 }
 export interface HighlightedCell {
 cell: string
@@ -188,6 +189,16 @@ p: number
  * @maxItems 2
  */
 interval: [number, number]
+}
+/**
+ * The full scored grid, for the heat map: the LLM sees only `highlighted`.
+ */
+export interface ScanAreaUi {
+grid: GridCell[]
+}
+export interface GridCell {
+cell: string
+p: number
 }
 export interface GetNeighbourhoodArgs {
 location: string
@@ -297,7 +308,7 @@ export interface RideshareBusyness {
  */
 dropoffs_per_km2_per_month: (number | null)
 /**
- * `busy_rideshare`: 1.0 = the city average
+ * `busy_rideshare`: 1.0 = the city average, to 2 dp
  */
 city_relative: (number | null)
 /**
@@ -312,7 +323,7 @@ export interface CtaBusyness {
 stations: number
 daily_entries: (number | null)
 /**
- * `busy_cta`: 1.0 = the city mean per station
+ * `busy_cta`: 1.0 = the city mean per station, to 2 dp
  */
 city_relative: (number | null)
 /**
@@ -327,7 +338,7 @@ export interface DivvyBusyness {
 docks: number
 arrivals_per_month: (number | null)
 /**
- * `busy_divvy`: 1.0 = the city mean per dock
+ * `busy_divvy`: 1.0 = the city mean per dock, to 2 dp
  */
 city_relative: (number | null)
 }

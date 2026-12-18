@@ -47,7 +47,7 @@ function compileTypes(schema, name) {
 // duplicate TS types (CommunityArea1, ...); one merged schema gives one type per model.
 function toolContracts({ contract_version, tools, query_context, error }) {
   const definitions = {};
-  const define = (schema) => {
+  const refTo = (schema) => {
     const { $defs = {}, ...own } = schema;
     for (const [name, def] of Object.entries({ ...$defs, [own.title]: own })) {
       if (name in definitions && JSON.stringify(definitions[name]) !== JSON.stringify(def)) {
@@ -66,13 +66,13 @@ function toolContracts({ contract_version, tools, query_context, error }) {
   const toolTypes = Object.fromEntries(
     Object.entries(tools).map(([name, tool]) => [
       name,
-      closedObjectAllRequired({ args: define(tool.args), result: define(tool.result) }),
+      closedObjectAllRequired({ args: refTo(tool.args), result: refTo(tool.result) }),
     ]),
   );
   const schema = closedObjectAllRequired({
     tools: closedObjectAllRequired(toolTypes),
-    query_context: define(query_context),
-    error: define(error),
+    query_context: refTo(query_context),
+    error: refTo(error),
   });
   return [toDraft07({ ...schema, $defs: definitions }), contract_version];
 }

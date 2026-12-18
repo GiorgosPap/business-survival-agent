@@ -541,6 +541,26 @@
       "title": "Explanation",
       "type": "object"
     },
+    "GridCell": {
+      "additionalProperties": false,
+      "properties": {
+        "cell": {
+          "pattern": "^[0-9a-f]{15}$",
+          "title": "Cell",
+          "type": "string"
+        },
+        "p": {
+          "title": "P",
+          "type": "number"
+        }
+      },
+      "required": [
+        "cell",
+        "p"
+      ],
+      "title": "GridCell",
+      "type": "object"
+    },
     "HighlightedCell": {
       "properties": {
         "cell": {
@@ -803,6 +823,17 @@
           },
           "title": "Highlighted",
           "type": "array"
+        },
+        "ui": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScanAreaUi"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -814,6 +845,24 @@
         "highlighted"
       ],
       "title": "ScanAreaResult",
+      "type": "object"
+    },
+    "ScanAreaUi": {
+      "additionalProperties": false,
+      "description": "The full scored grid, for the heat map: the LLM sees only `highlighted`.",
+      "properties": {
+        "grid": {
+          "items": {
+            "$ref": "#/$defs/GridCell"
+          },
+          "title": "Grid",
+          "type": "array"
+        }
+      },
+      "required": [
+        "grid"
+      ],
+      "title": "ScanAreaUi",
       "type": "object"
     },
     "ScoredPlannedOpening": {

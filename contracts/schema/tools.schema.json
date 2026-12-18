@@ -37,6 +37,7 @@
             "type": "object"
           },
           "LocationUi": {
+            "additionalProperties": false,
             "description": "The exact pin, for the map only: the LLM sees the H3 cell instead.",
             "properties": {
               "lat": {
@@ -161,6 +162,7 @@
       "result": {
         "$defs": {
           "BusinessUi": {
+            "additionalProperties": false,
             "description": "The trading name, for the UI only: names never reach the LLM (#28).",
             "properties": {
               "name": {
@@ -338,6 +340,7 @@
             "type": "object"
           },
           "LocationUi": {
+            "additionalProperties": false,
             "description": "The exact pin, for the map only: the LLM sees the H3 cell instead.",
             "properties": {
               "lat": {
@@ -500,6 +503,7 @@
             "type": "object"
           },
           "ScoreOpeningsUi": {
+            "additionalProperties": false,
             "description": "One exact pin per scored opening, in the order of `openings`.",
             "properties": {
               "sites": {
@@ -698,6 +702,26 @@
             "title": "CategoryAverage",
             "type": "object"
           },
+          "GridCell": {
+            "additionalProperties": false,
+            "properties": {
+              "cell": {
+                "pattern": "^[0-9a-f]{15}$",
+                "title": "Cell",
+                "type": "string"
+              },
+              "p": {
+                "title": "P",
+                "type": "number"
+              }
+            },
+            "required": [
+              "cell",
+              "p"
+            ],
+            "title": "GridCell",
+            "type": "object"
+          },
           "HighlightedCell": {
             "properties": {
               "cell": {
@@ -731,6 +755,24 @@
             ],
             "title": "HighlightedCell",
             "type": "object"
+          },
+          "ScanAreaUi": {
+            "additionalProperties": false,
+            "description": "The full scored grid, for the heat map: the LLM sees only `highlighted`.",
+            "properties": {
+              "grid": {
+                "items": {
+                  "$ref": "#/$defs/GridCell"
+                },
+                "title": "Grid",
+                "type": "array"
+              }
+            },
+            "required": [
+              "grid"
+            ],
+            "title": "ScanAreaUi",
+            "type": "object"
           }
         },
         "properties": {
@@ -760,6 +802,17 @@
             },
             "title": "Highlighted",
             "type": "array"
+          },
+          "ui": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ScanAreaUi"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -798,6 +851,7 @@
       "result": {
         "$defs": {
           "NamedPin": {
+            "additionalProperties": false,
             "properties": {
               "lat": {
                 "title": "Lat",
@@ -821,6 +875,7 @@
             "type": "object"
           },
           "NeighbourPin": {
+            "additionalProperties": false,
             "properties": {
               "lat": {
                 "title": "Lat",
@@ -1007,6 +1062,7 @@
             "type": "object"
           },
           "NeighbourhoodUi": {
+            "additionalProperties": false,
             "description": "Map pins: the same-category Neighbours of the LLM part, and recent Exits within 800 m.",
             "properties": {
               "same_category_neighbours": {
@@ -1120,6 +1176,7 @@
       "result": {
         "$defs": {
           "BusynessUi": {
+            "additionalProperties": false,
             "description": "Map pins for each CTA station and Divvy dock counted.",
             "properties": {
               "cta_stations": {
@@ -1195,7 +1252,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "`busy_cta`: 1.0 = the city mean per station",
+                "description": "`busy_cta`: 1.0 = the city mean per station, to 2 dp",
                 "title": "City Relative"
               },
               "nearest_m": {
@@ -1251,7 +1308,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "`busy_divvy`: 1.0 = the city mean per dock",
+                "description": "`busy_divvy`: 1.0 = the city mean per dock, to 2 dp",
                 "title": "City Relative"
               }
             },
@@ -1264,6 +1321,7 @@
             "type": "object"
           },
           "NamedPin": {
+            "additionalProperties": false,
             "properties": {
               "lat": {
                 "title": "Lat",
@@ -1311,7 +1369,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "`busy_rideshare`: 1.0 = the city average",
+                "description": "`busy_rideshare`: 1.0 = the city average, to 2 dp",
                 "title": "City Relative"
               },
               "fallback": {

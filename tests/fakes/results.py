@@ -15,11 +15,12 @@ from contracts import (
 
 CAFE_SITE = "8f2664c1a4d1a1a"
 UI_MARKER = "UI-ONLY Kopi Café, 1200 N Milwaukee Ave"
+# `score_openings` pins carry no name, so an exact latitude marks its `ui` part instead.
+UI_PIN_LAT = 41.909871
 CELL_A, CELL_B = "89264c1a4d3ffff", "89264c1a4d7ffff"
 
 
 def _with_ui(model: type[BaseModel], body: dict[str, Any], ui: dict[str, Any]) -> dict[str, Any]:
-    """Check the LLM part and the `ui` part against `model`, then join them."""
     model.model_validate({**body, "ui": ui})
     return {**body, "ui": ui}
 
@@ -49,16 +50,13 @@ def scored_planned_opening(
 def score_openings_result(
     *openings: dict[str, Any], too_close_to_call: list[tuple[int, int]] = (), ui: dict | None = None
 ) -> dict[str, Any]:
-    """A full `score_openings` result: the LLM part plus a `ui` part holding UI_MARKER."""
     body = {
         "openings": list(openings) or [scored_planned_opening()],
         "too_close_to_call": [list(pair) for pair in too_close_to_call],
         "model_version": "b2n-test",
         "calibration_year": 2024,
     }
-    return _with_ui(
-        ScoreOpeningsResult, body, ui if ui is not None else {"sites": [{"lat": 41.9, "lng": -87.67, "name": UI_MARKER}]}
-    )
+    return _with_ui(ScoreOpeningsResult, body, ui if ui is not None else {"sites": [{"lat": UI_PIN_LAT, "lng": -87.67}]})
 
 
 def scan_area_result() -> dict[str, Any]:
@@ -73,8 +71,7 @@ def scan_area_result() -> dict[str, Any]:
             {"cell": CELL_B, "p": 0.63, "interval": [0.57, 0.69]},
         ],
     }
-    ScanAreaResult.model_validate(body)
-    return {**body, "ui": {"grid": [{"cell": CELL_A, "p": 0.66}]}}
+    return _with_ui(ScanAreaResult, body, {"grid": [{"cell": CELL_A, "p": 0.66}, {"cell": CELL_B, "p": 0.63}]})
 
 
 def street_history_result() -> dict[str, Any]:
@@ -105,7 +102,6 @@ def resolve_location_result(location: str = CAFE_SITE, ui: dict | None = None) -
 
 
 def neighbourhood_result() -> dict[str, Any]:
-    """A full `get_neighbourhood` result: the LLM part plus a `ui` part holding UI_MARKER."""
     features = {}
     for ring in (150, 400, 800):
         features |= {
@@ -135,7 +131,6 @@ def neighbourhood_result() -> dict[str, Any]:
 
 
 def busyness_result(masked: bool = False) -> dict[str, Any]:
-    """A full `get_busyness` result: the LLM part plus a `ui` part holding UI_MARKER."""
     body = {
         "window": {"from_month": "2024-01", "to_month": "2024-12"},
         "rideshare": {

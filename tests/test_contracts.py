@@ -6,9 +6,16 @@ from contracts import (
     GetBusynessResult,
     GetNeighbourhoodResult,
     ResolveLocationResult,
+    ScanAreaResult,
     ScoreOpeningsResult,
 )
-from fakes import busyness_result, neighbourhood_result, resolve_location_result, score_openings_result
+from fakes import (
+    busyness_result,
+    neighbourhood_result,
+    resolve_location_result,
+    scan_area_result,
+    score_openings_result,
+)
 from harness import Config
 
 
@@ -65,10 +72,39 @@ def test_rideshare_fallback_accepts_only_community_area():
         (GetBusynessResult, busyness_result()),
         (ScoreOpeningsResult, score_openings_result()),
         (ResolveLocationResult, resolve_location_result()),
+        (ScanAreaResult, scan_area_result()),
     ],
 )
 def test_the_ui_part_of_a_result_parses_as_its_typed_model(model, body):
     assert model.model_validate(body).ui is not None
+
+
+@pytest.mark.parametrize(
+    ("model", "body"),
+    [
+        (GetNeighbourhoodResult, neighbourhood_result()),
+        (GetBusynessResult, busyness_result()),
+        (ScoreOpeningsResult, score_openings_result()),
+        (ResolveLocationResult, resolve_location_result()),
+    ],
+)
+def test_a_ui_part_with_a_key_the_contract_lacks_is_rejected(model, body):
+    with pytest.raises(ValidationError):
+        model.model_validate({**body, "ui": {**body["ui"], "unexpected": 1}})
+
+
+def test_a_score_openings_site_pin_cannot_carry_a_name():
+    body = score_openings_result()
+
+    with pytest.raises(ValidationError):
+        ScoreOpeningsResult.model_validate({**body, "ui": {"sites": [{"lat": 41.9, "lng": -87.67, "name": "x"}]}})
+
+
+def test_neighbour_pins_in_the_ui_part_name_neighbours_from_the_llm_part():
+    body = neighbourhood_result()
+
+    llm_ids = {n["business_id"] for n in body["same_category_neighbours"]}
+    assert {pin["business_id"] for pin in body["ui"]["same_category_neighbours"]} <= llm_ids
 
 
 def test_a_resolved_location_ui_holds_only_the_exact_pin():

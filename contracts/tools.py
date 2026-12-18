@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 CONTRACT_VERSION = "1.1.0"
 
@@ -27,6 +27,12 @@ WalkInCategory = Literal[*WALK_IN_CATEGORIES]
 LicenceStatus = Literal["active", "ended"]
 
 
+class UiPart(BaseModel):
+    """Base for `ui` models: an unknown key is an error, as in the closed TS types."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class ResolveLocationArgs(BaseModel):
     address: str
 
@@ -36,7 +42,7 @@ class CommunityArea(BaseModel):
     name: str
 
 
-class LocationUi(BaseModel):
+class LocationUi(UiPart):
     """The exact pin, for the map only: the LLM sees the H3 cell instead."""
 
     lat: float
@@ -73,7 +79,7 @@ class BusinessCandidate(BaseModel):
     status_on_as_of: LicenceStatus
 
 
-class BusinessUi(BaseModel):
+class BusinessUi(UiPart):
     """The trading name, for the UI only: names never reach the LLM (#28)."""
 
     name: str
@@ -145,7 +151,7 @@ class ScoredPlannedOpening(BaseModel):
     lookalikes: LookalikesBlock
 
 
-class ScoreOpeningsUi(BaseModel):
+class ScoreOpeningsUi(UiPart):
     """One exact pin per scored opening, in the order of `openings`."""
 
     sites: list[LocationUi]
@@ -172,6 +178,17 @@ class HighlightedCell(BaseModel):
     interval: tuple[float, float]
 
 
+class GridCell(UiPart):
+    cell: H3
+    p: float
+
+
+class ScanAreaUi(UiPart):
+    """The full scored grid, for the heat map: the LLM sees only `highlighted`."""
+
+    grid: list[GridCell]
+
+
 class ScanAreaResult(BaseModel):
     category_average: CategoryAverage
     scored: int
@@ -179,6 +196,7 @@ class ScanAreaResult(BaseModel):
     area_low_confidence: bool
     highlighted_total: int
     highlighted: list[HighlightedCell] = Field(description="at most 10, best p0 first")
+    ui: ScanAreaUi | None = None
 
 
 Month = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
@@ -228,7 +246,7 @@ class NeighbourPin(NamedPin):
     status_on_as_of: LicenceStatus
 
 
-class NeighbourhoodUi(BaseModel):
+class NeighbourhoodUi(UiPart):
     """Map pins: the same-category Neighbours of the LLM part, and recent Exits within 800 m."""
 
     same_category_neighbours: list[NeighbourPin] = Field(max_length=10)
@@ -256,7 +274,7 @@ class BusynessWindow(BaseModel):
 
 class RideshareBusyness(BaseModel):
     dropoffs_per_km2_per_month: float | None = Field(ge=0, description="for the location's 2010 Tract")
-    city_relative: float | None = Field(ge=0, description="`busy_rideshare`: 1.0 = the city average")
+    city_relative: float | None = Field(ge=0, description="`busy_rideshare`: 1.0 = the city average, to 2 dp")
     fallback: Literal["community_area"] | None = Field(
         None, description="set when the Tract is masked and the figures are its community area's"
     )
@@ -265,17 +283,17 @@ class RideshareBusyness(BaseModel):
 class CtaBusyness(BaseModel):
     stations: int = Field(ge=0, description="CTA stations within 800 m")
     daily_entries: float | None = Field(ge=0)
-    city_relative: float | None = Field(ge=0, description="`busy_cta`: 1.0 = the city mean per station")
+    city_relative: float | None = Field(ge=0, description="`busy_cta`: 1.0 = the city mean per station, to 2 dp")
     nearest_m: float | None = Field(ge=0, description="`busy_cta_nearest_m`")
 
 
 class DivvyBusyness(BaseModel):
     docks: int = Field(ge=0, description="Divvy docks within 400 m")
     arrivals_per_month: float | None = Field(ge=0)
-    city_relative: float | None = Field(ge=0, description="`busy_divvy`: 1.0 = the city mean per dock")
+    city_relative: float | None = Field(ge=0, description="`busy_divvy`: 1.0 = the city mean per dock, to 2 dp")
 
 
-class BusynessUi(BaseModel):
+class BusynessUi(UiPart):
     """Map pins for each CTA station and Divvy dock counted."""
 
     cta_stations: list[NamedPin]
