@@ -54,6 +54,7 @@ class ToolResult(_Event):
 class AnswerEvent(_Event):
     type: Literal["answer"] = "answer"
     answer: dict[str, Any] = Field(description="the Answer (#11) as JSON")
+    trace_url: str | None = None
 
 
 class RunFailed(_Event):

@@ -79,6 +79,7 @@ export interface AnswerEvent {
 t: number
 type: "answer"
 answer: Answer
+trace_url?: (string | null)
 }
 /**
  * the Answer (#11) as JSON
