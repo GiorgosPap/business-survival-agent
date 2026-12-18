@@ -163,6 +163,15 @@ A test fails when the types and the schema are not the same.
 
 To run the UI tests, use `npm test`. To do a check of the types, use `npm run typecheck`.
 
+The replay demo is the same UI. It does not use the API. It replays the Runs in `ui/public/data/runs/`.
+GitHub Actions deploys it to GitHub Pages from `main` (Settings → Pages → Source: GitHub Actions).
+
+| Command | Result |
+|---|---|
+| `npm run build:demo` | The demo build (`VITE_DEMO=1`) in `dist/`, for `/business-survival-agent/` |
+| `npm run test:e2e` | The Playwright smoke test on the demo build. Install the browser first with `npx playwright install chromium`. |
+| `npm run export-demo` | Runs each question in `scripts/demo-questions.json` on the local API and saves the Runs and `index.json`. Start the API first. |
+
 ### Run the tests
 
 The tests use a fake chat model and stub MCP servers.
