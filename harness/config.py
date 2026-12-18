@@ -27,6 +27,8 @@ ROUTING: Mapping[str, str] = MappingProxyType(
         "score_openings": "models-mcp",
         "scan_area": "models-mcp",
         "street_history": "chicago-data-mcp",
+        "get_neighbourhood": "chicago-data-mcp",
+        "get_busyness": "places-mcp",
     }
 )
 

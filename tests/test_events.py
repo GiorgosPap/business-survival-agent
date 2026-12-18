@@ -9,6 +9,7 @@ from fakes import (
     UI_MARKER,
     ScriptedChatModel,
     explanation,
+    neighbourhood_result,
     reply,
     resolve_location_result,
     score_openings_result,
@@ -83,6 +84,29 @@ async def test_tool_result_carries_the_ui_part_the_model_never_saw(make_harness,
     assert result.ok.ui["sites"][0]["name"] == UI_MARKER
     assert result.ok.result["openings"][0]["p"] == 0.612
     assert "ui" not in result.ok.result
+    assert UI_MARKER not in model.seen_text
+
+
+async def test_a_neighbourhood_call_goes_to_chicago_data_mcp_and_its_ui_part_stays_out_of_the_llm(
+    make_harness, models_mcp, chicago_data_mcp
+):
+    chicago_data_mcp.reply("get_neighbourhood", neighbourhood_result())
+    models_mcp.reply("score_openings", score_openings_result())
+    model = ScriptedChatModel.of(
+        RESOLVE_CAFE,
+        tool_call("get_neighbourhood", {"location": CAFE_SITE, "category": "cafes"}, "c1"),
+        tool_call("score_openings", SCORE_CAFE),
+        reply(),
+        explanation(refs=[{"tool_result": "tr_03", "path": "/openings/0/p"}]),
+    )
+
+    _, events = await run_collecting(make_harness(model))
+
+    [call] = [e for e in events if e.type == "tool_call" and e.tool == "get_neighbourhood"]
+    [result] = [e for e in events if e.type == "tool_result" and e.id == call.id]
+    assert call.server == "chicago-data-mcp"
+    assert result.ok.result["features"]["competition_150"] == 1
+    assert result.ok.ui["recent_exits"][0]["name"] == UI_MARKER
     assert UI_MARKER not in model.seen_text
 
 

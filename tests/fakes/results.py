@@ -2,7 +2,14 @@
 
 from typing import Any
 
-from contracts import ResolveLocationResult, ScanAreaResult, ScoreOpeningsResult, StreetHistoryResult
+from contracts import (
+    GetBusynessResult,
+    GetNeighbourhoodResult,
+    ResolveLocationResult,
+    ScanAreaResult,
+    ScoreOpeningsResult,
+    StreetHistoryResult,
+)
 
 CAFE_SITE = "8f2664c1a4d1a1a"
 UI_MARKER = "UI-ONLY Kopi Café, 1200 N Milwaukee Ave"
@@ -88,4 +95,52 @@ def resolve_location_result(location: str = CAFE_SITE, ui: dict | None = None) -
     }
     ResolveLocationResult.model_validate(body)
     body["ui"] = ui if ui is not None else {"lat": 41.9, "lng": -87.67, "name": UI_MARKER}
+    return body
+
+
+def neighbourhood_result() -> dict[str, Any]:
+    """A full `get_neighbourhood` result: the LLM part plus a `ui` part holding UI_MARKER."""
+    features = {}
+    for ring in (150, 400, 800):
+        features |= {
+            f"density_{ring}": ring // 10,
+            f"competition_{ring}": ring // 100,
+            f"churn_{ring}": ring // 200,
+            f"past_survival_{ring}": 0.62,
+            f"neighbour_age_{ring}": 6.4,
+        }
+    body = {
+        "features": features,
+        "same_category_neighbours": [
+            {"business_id": "2741995", "distance_m": 85.0, "status_on_as_of": "active", "opening_month": "2019-04"},
+            {"business_id": "2800113", "distance_m": 140.0, "status_on_as_of": "ended", "opening_month": "2021-11"},
+        ],
+    }
+    GetNeighbourhoodResult.model_validate(body)
+    body["ui"] = {
+        "same_category_neighbours": [
+            {"business_id": "2741995", "lat": 41.9, "lng": -87.67, "name": UI_MARKER, "status": "active"},
+        ],
+        "recent_exits": [{"lat": 41.901, "lng": -87.671, "name": UI_MARKER}],
+    }
+    return body
+
+
+def busyness_result(masked: bool = False) -> dict[str, Any]:
+    """A full `get_busyness` result: the LLM part plus a `ui` part holding UI_MARKER."""
+    body = {
+        "window": {"from_month": "2024-01", "to_month": "2024-12"},
+        "rideshare": {
+            "dropoffs_per_km2_per_month": 1830.5,
+            "city_relative": 1.42,
+            "fallback": "community_area" if masked else None,
+        },
+        "cta": {"stations": 2, "daily_entries": 5120.0, "city_relative": 1.85, "nearest_m": 310.0},
+        "divvy": {"docks": 3, "arrivals_per_month": 2210.0, "city_relative": 0.94},
+    }
+    GetBusynessResult.model_validate(body)
+    body["ui"] = {
+        "cta_stations": [{"lat": 41.9, "lng": -87.667, "name": UI_MARKER}],
+        "divvy_docks": [{"lat": 41.901, "lng": -87.672, "name": UI_MARKER}],
+    }
     return body

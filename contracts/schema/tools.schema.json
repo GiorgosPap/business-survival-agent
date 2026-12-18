@@ -337,6 +337,25 @@
             "title": "Driver",
             "type": "object"
           },
+          "LocationUi": {
+            "description": "The exact pin, for the map only: the LLM sees the H3 cell instead.",
+            "properties": {
+              "lat": {
+                "title": "Lat",
+                "type": "number"
+              },
+              "lng": {
+                "title": "Lng",
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lng"
+            ],
+            "title": "LocationUi",
+            "type": "object"
+          },
           "Lookalike": {
             "properties": {
               "business_id": {
@@ -480,6 +499,23 @@
             "title": "Matched",
             "type": "object"
           },
+          "ScoreOpeningsUi": {
+            "description": "One exact pin per scored opening, in the order of `openings`.",
+            "properties": {
+              "sites": {
+                "items": {
+                  "$ref": "#/$defs/LocationUi"
+                },
+                "title": "Sites",
+                "type": "array"
+              }
+            },
+            "required": [
+              "sites"
+            ],
+            "title": "ScoreOpeningsUi",
+            "type": "object"
+          },
           "ScoredPlannedOpening": {
             "properties": {
               "location": {
@@ -554,7 +590,7 @@
             "type": "object"
           }
         },
-        "description": "The LLM part of a `score_openings` result; the `ui` part is split off by the harness.",
+        "description": "A `score_openings` result; the harness splits `ui` off before the LLM sees it.",
         "properties": {
           "openings": {
             "items": {
@@ -587,6 +623,17 @@
           "calibration_year": {
             "title": "Calibration Year",
             "type": "integer"
+          },
+          "ui": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ScoreOpeningsUi"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -724,6 +771,605 @@
           "highlighted"
         ],
         "title": "ScanAreaResult",
+        "type": "object"
+      }
+    },
+    "get_neighbourhood": {
+      "description_version": 1,
+      "args": {
+        "properties": {
+          "location": {
+            "pattern": "^[0-9a-f]{15}$",
+            "title": "Location",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          }
+        },
+        "required": [
+          "location",
+          "category"
+        ],
+        "title": "GetNeighbourhoodArgs",
+        "type": "object"
+      },
+      "result": {
+        "$defs": {
+          "NamedPin": {
+            "properties": {
+              "lat": {
+                "title": "Lat",
+                "type": "number"
+              },
+              "lng": {
+                "title": "Lng",
+                "type": "number"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              }
+            },
+            "required": [
+              "lat",
+              "lng",
+              "name"
+            ],
+            "title": "NamedPin",
+            "type": "object"
+          },
+          "NeighbourPin": {
+            "properties": {
+              "lat": {
+                "title": "Lat",
+                "type": "number"
+              },
+              "lng": {
+                "title": "Lng",
+                "type": "number"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "business_id": {
+                "title": "Business Id",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "ended"
+                ],
+                "title": "Status",
+                "type": "string"
+              }
+            },
+            "required": [
+              "lat",
+              "lng",
+              "name",
+              "business_id",
+              "status"
+            ],
+            "title": "NeighbourPin",
+            "type": "object"
+          },
+          "NeighbourhoodFeatures": {
+            "description": "B2+N's 15 Neighbour features, named as in the Features spec (#33) so a driver or claim resolves to them.\n\nRings are 150, 400 and 800 m from the exact point. `past_survival_<r>` is blank under 5 eligible past Openings.",
+            "properties": {
+              "density_150": {
+                "description": "all Neighbours",
+                "minimum": 0,
+                "title": "Density 150",
+                "type": "integer"
+              },
+              "density_400": {
+                "minimum": 0,
+                "title": "Density 400",
+                "type": "integer"
+              },
+              "density_800": {
+                "minimum": 0,
+                "title": "Density 800",
+                "type": "integer"
+              },
+              "competition_150": {
+                "description": "walk-in Neighbours in the same Walk-in Category",
+                "minimum": 0,
+                "title": "Competition 150",
+                "type": "integer"
+              },
+              "competition_400": {
+                "minimum": 0,
+                "title": "Competition 400",
+                "type": "integer"
+              },
+              "competition_800": {
+                "minimum": 0,
+                "title": "Competition 800",
+                "type": "integer"
+              },
+              "churn_150": {
+                "description": "walk-in Exits + Lapses recorded in the 12 months before the As-of Date",
+                "minimum": 0,
+                "title": "Churn 150",
+                "type": "integer"
+              },
+              "churn_400": {
+                "minimum": 0,
+                "title": "Churn 400",
+                "type": "integer"
+              },
+              "churn_800": {
+                "minimum": 0,
+                "title": "Churn 800",
+                "type": "integer"
+              },
+              "past_survival_150": {
+                "anyOf": [
+                  {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Survival share of past walk-in Openings",
+                "title": "Past Survival 150"
+              },
+              "past_survival_400": {
+                "anyOf": [
+                  {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Past Survival 400"
+              },
+              "past_survival_800": {
+                "anyOf": [
+                  {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Past Survival 800"
+              },
+              "neighbour_age_150": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "median years (1 dp) since each Neighbour's Opening",
+                "title": "Neighbour Age 150"
+              },
+              "neighbour_age_400": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Neighbour Age 400"
+              },
+              "neighbour_age_800": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Neighbour Age 800"
+              }
+            },
+            "required": [
+              "density_150",
+              "density_400",
+              "density_800",
+              "competition_150",
+              "competition_400",
+              "competition_800",
+              "churn_150",
+              "churn_400",
+              "churn_800",
+              "past_survival_150",
+              "past_survival_400",
+              "past_survival_800",
+              "neighbour_age_150",
+              "neighbour_age_400",
+              "neighbour_age_800"
+            ],
+            "title": "NeighbourhoodFeatures",
+            "type": "object"
+          },
+          "NeighbourhoodUi": {
+            "description": "Map pins: the same-category Neighbours of the LLM part, and recent Exits within 800 m.",
+            "properties": {
+              "same_category_neighbours": {
+                "items": {
+                  "$ref": "#/$defs/NeighbourPin"
+                },
+                "maxItems": 10,
+                "title": "Same Category Neighbours",
+                "type": "array"
+              },
+              "recent_exits": {
+                "items": {
+                  "$ref": "#/$defs/NamedPin"
+                },
+                "title": "Recent Exits",
+                "type": "array"
+              }
+            },
+            "required": [
+              "same_category_neighbours",
+              "recent_exits"
+            ],
+            "title": "NeighbourhoodUi",
+            "type": "object"
+          },
+          "SameCategoryNeighbour": {
+            "properties": {
+              "business_id": {
+                "title": "Business Id",
+                "type": "string"
+              },
+              "distance_m": {
+                "minimum": 0,
+                "title": "Distance M",
+                "type": "number"
+              },
+              "status_on_as_of": {
+                "enum": [
+                  "active",
+                  "ended"
+                ],
+                "title": "Status On As Of",
+                "type": "string"
+              },
+              "opening_month": {
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                "title": "Opening Month",
+                "type": "string"
+              }
+            },
+            "required": [
+              "business_id",
+              "distance_m",
+              "status_on_as_of",
+              "opening_month"
+            ],
+            "title": "SameCategoryNeighbour",
+            "type": "object"
+          }
+        },
+        "description": "A `get_neighbourhood` result; the harness splits `ui` off before the LLM sees it.",
+        "properties": {
+          "features": {
+            "$ref": "#/$defs/NeighbourhoodFeatures"
+          },
+          "same_category_neighbours": {
+            "description": "nearest first",
+            "items": {
+              "$ref": "#/$defs/SameCategoryNeighbour"
+            },
+            "maxItems": 10,
+            "title": "Same Category Neighbours",
+            "type": "array"
+          },
+          "ui": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/NeighbourhoodUi"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "features",
+          "same_category_neighbours"
+        ],
+        "title": "GetNeighbourhoodResult",
+        "type": "object"
+      }
+    },
+    "get_busyness": {
+      "description_version": 1,
+      "args": {
+        "properties": {
+          "location": {
+            "pattern": "^[0-9a-f]{15}$",
+            "title": "Location",
+            "type": "string"
+          }
+        },
+        "required": [
+          "location"
+        ],
+        "title": "GetBusynessArgs",
+        "type": "object"
+      },
+      "result": {
+        "$defs": {
+          "BusynessUi": {
+            "description": "Map pins for each CTA station and Divvy dock counted.",
+            "properties": {
+              "cta_stations": {
+                "items": {
+                  "$ref": "#/$defs/NamedPin"
+                },
+                "title": "Cta Stations",
+                "type": "array"
+              },
+              "divvy_docks": {
+                "items": {
+                  "$ref": "#/$defs/NamedPin"
+                },
+                "title": "Divvy Docks",
+                "type": "array"
+              }
+            },
+            "required": [
+              "cta_stations",
+              "divvy_docks"
+            ],
+            "title": "BusynessUi",
+            "type": "object"
+          },
+          "BusynessWindow": {
+            "description": "The trailing 12 months of Busyness data visible on the As-of Date.",
+            "properties": {
+              "from_month": {
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                "title": "From Month",
+                "type": "string"
+              },
+              "to_month": {
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                "title": "To Month",
+                "type": "string"
+              }
+            },
+            "required": [
+              "from_month",
+              "to_month"
+            ],
+            "title": "BusynessWindow",
+            "type": "object"
+          },
+          "CtaBusyness": {
+            "properties": {
+              "stations": {
+                "description": "CTA stations within 800 m",
+                "minimum": 0,
+                "title": "Stations",
+                "type": "integer"
+              },
+              "daily_entries": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Daily Entries"
+              },
+              "city_relative": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`busy_cta`: 1.0 = the city mean per station",
+                "title": "City Relative"
+              },
+              "nearest_m": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`busy_cta_nearest_m`",
+                "title": "Nearest M"
+              }
+            },
+            "required": [
+              "stations",
+              "daily_entries",
+              "city_relative",
+              "nearest_m"
+            ],
+            "title": "CtaBusyness",
+            "type": "object"
+          },
+          "DivvyBusyness": {
+            "properties": {
+              "docks": {
+                "description": "Divvy docks within 400 m",
+                "minimum": 0,
+                "title": "Docks",
+                "type": "integer"
+              },
+              "arrivals_per_month": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Arrivals Per Month"
+              },
+              "city_relative": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`busy_divvy`: 1.0 = the city mean per dock",
+                "title": "City Relative"
+              }
+            },
+            "required": [
+              "docks",
+              "arrivals_per_month",
+              "city_relative"
+            ],
+            "title": "DivvyBusyness",
+            "type": "object"
+          },
+          "NamedPin": {
+            "properties": {
+              "lat": {
+                "title": "Lat",
+                "type": "number"
+              },
+              "lng": {
+                "title": "Lng",
+                "type": "number"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              }
+            },
+            "required": [
+              "lat",
+              "lng",
+              "name"
+            ],
+            "title": "NamedPin",
+            "type": "object"
+          },
+          "RideshareBusyness": {
+            "properties": {
+              "dropoffs_per_km2_per_month": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "for the location's 2010 Tract",
+                "title": "Dropoffs Per Km2 Per Month"
+              },
+              "city_relative": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`busy_rideshare`: 1.0 = the city average",
+                "title": "City Relative"
+              },
+              "fallback": {
+                "anyOf": [
+                  {
+                    "const": "community_area",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "set when the Tract is masked and the figures are its community area's",
+                "title": "Fallback"
+              }
+            },
+            "required": [
+              "dropoffs_per_km2_per_month",
+              "city_relative"
+            ],
+            "title": "RideshareBusyness",
+            "type": "object"
+          }
+        },
+        "description": "A `get_busyness` result, from `busyness_as_of`; blank figures mean no data in the window.",
+        "properties": {
+          "window": {
+            "$ref": "#/$defs/BusynessWindow"
+          },
+          "rideshare": {
+            "$ref": "#/$defs/RideshareBusyness"
+          },
+          "cta": {
+            "$ref": "#/$defs/CtaBusyness"
+          },
+          "divvy": {
+            "$ref": "#/$defs/DivvyBusyness"
+          },
+          "ui": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BusynessUi"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "window",
+          "rideshare",
+          "cta",
+          "divvy"
+        ],
+        "title": "GetBusynessResult",
         "type": "object"
       }
     },
