@@ -69,7 +69,7 @@ describe("the card", () => {
     expect(view.card).toBeNull();
   });
 
-  it("shows a prediction's headline, big % and likely range, whole, on the answer", () => {
+  it("shows a prediction's headline, big % and range for openings like this one, whole, on the answer", () => {
     const view = play(PREDICTION_RUN);
     expect(view.status).toBe("answered");
     expect(view.card).toMatchObject({

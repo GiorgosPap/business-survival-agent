@@ -7,7 +7,7 @@ export interface JsonObject {
   [key: string]: Json;
 }
 
-export type ToolLedger = Record<string, { tool: string; result?: JsonObject }>;
+export type ToolCallRecords = Record<string, { tool: string; result?: JsonObject }>;
 
 export interface PredictionView {
   survivalPercent: number;
@@ -79,7 +79,7 @@ const atPointer = (value: Json | undefined, pointer: string): Json | undefined =
 const chipValue = (value: Json | undefined) =>
   value === undefined ? "not found" : typeof value === "string" ? value : JSON.stringify(value);
 
-const toEvidence = (claim: Claim, tools: ToolLedger): EvidenceClaim => ({
+const toEvidence = (claim: Claim, tools: ToolCallRecords): EvidenceClaim => ({
   text: claim.text,
   chips: (claim.refs ?? []).map((ref) => {
     const source = tools[ref.tool_result];
@@ -104,7 +104,7 @@ const toPredictionView = (scored: ScoredPlannedOpening): PredictionView => {
   };
 };
 
-export const toAnswerView = (answer: Answer, tools: ToolLedger, traceUrl: string | null): AnswerView => {
+export const toAnswerView = (answer: Answer, tools: ToolCallRecords, traceUrl: string | null): AnswerView => {
   const { headline, claims = [], follow_ups = [] } = answer.explanation;
   return {
     kind: answer.kind,

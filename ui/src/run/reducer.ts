@@ -1,5 +1,5 @@
 import type { RunEvent } from "../contracts/event";
-import { type AnswerView, type JsonObject, type ToolLedger, toAnswerView } from "./answerView";
+import { type AnswerView, type JsonObject, type ToolCallRecords, toAnswerView } from "./answerView";
 import { PHASE_LABELS, toolLabel } from "./stepLabels";
 
 export type StepStatus = "running" | "done" | "error";
@@ -14,7 +14,7 @@ export interface RunView {
   status: "idle" | "running" | "answered" | "failed";
   question: string | null;
   steps: Step[];
-  tools: ToolLedger;
+  tools: ToolCallRecords;
   /** Appears whole on the answer: the answer is never streamed. */
   card: AnswerView | null;
   /** Why the API could not start or follow the Run (not a `run_failed` from the Harness). */

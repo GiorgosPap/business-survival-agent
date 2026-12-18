@@ -58,7 +58,7 @@ const Prediction = ({ prediction }: { prediction: PredictionView }) => {
           {prediction.survivalPercent}%
         </Title>
         <Text c="dimmed">
-          chance of lasting its first licence term · likely {prediction.interval[0]}–{prediction.interval[1]}%
+          chance of lasting its first licence term · openings like this one: {prediction.interval[0]}–{prediction.interval[1]}%
         </Text>
       </Group>
       <NumberLine prediction={prediction} />
@@ -100,7 +100,7 @@ const NumberLine = ({ prediction }: { prediction: PredictionView }) => {
         bg="gray.2"
         style={{ borderRadius: 4 }}
         role="img"
-        aria-label={`${prediction.survivalPercent}%, likely ${lo}–${hi}%, against a category average of ${avgLo}–${avgHi}%`}
+        aria-label={`${prediction.survivalPercent}%; openings like this one: ${lo}–${hi}%; category average ${avgLo}–${avgHi}%`}
       >
         <Box pos="absolute" top={0} bottom={0} left={`${avgLo}%`} w={`${avgHi - avgLo}%`} bg="gray.4" />
         <Box pos="absolute" top={6} h={8} left={`${lo}%`} w={`${Math.max(hi - lo, 1)}%`} bg="dark.3" style={{ borderRadius: 2 }} />

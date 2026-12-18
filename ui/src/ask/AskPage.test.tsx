@@ -45,7 +45,7 @@ describe("the prediction card", () => {
     const card = screen.getByRole("article", { name: "Answer" });
 
     expect(within(card).getByText("61%")).toBeTruthy();
-    expect(within(card).getByText(/likely 55–67%/)).toBeTruthy();
+    expect(within(card).getByText(/openings like this one: 55–67%/)).toBeTruthy();
     expect(within(card).getByText(/category average 52–64%/)).toBeTruthy();
     expect(within(card).getByText("Low confidence: this is close to the average for the category.")).toBeTruthy();
     expect(within(within(card).getByRole("list", { name: "Helps" })).getByText("Same-category businesses within 150 m: 2")).toBeTruthy();
@@ -56,7 +56,7 @@ describe("the prediction card", () => {
 
   it("marks the point estimate on the number line, inside its interval and over the average band", async () => {
     await askAndAnswer();
-    const line = screen.getByRole("img", { name: "61%, likely 55–67%, against a category average of 52–64%" });
+    const line = screen.getByRole("img", { name: "61%; openings like this one: 55–67%; category average 52–64%" });
     expect((line.querySelector("[data-mark=point]") as HTMLElement).style.left).toBe("61%");
   });
 
