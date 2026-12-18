@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from contracts import H3_PATTERN, TOOLS, ToolError
+from contracts import H3_PATTERN, TOOLS, ToolError, invalid_arguments
 
 _H3 = re.compile(H3_PATTERN)
 
@@ -28,8 +28,7 @@ def check_call(tool: str, args: dict, seen: Iterable[str]) -> ToolError | None:
     try:
         spec.args.model_validate(args)
     except ValidationError as e:
-        problems = "; ".join(f"{'.'.join(map(str, err['loc'])) or 'args'}: {err['msg']}" for err in e.errors())
-        return _invalid(f"arguments for {tool} break its contract", f"Fix these arguments: {problems}.")
+        return invalid_arguments(tool, e)
     unseen = sorted(h3_ids(args) - set(seen))
     if unseen:
         return _invalid(

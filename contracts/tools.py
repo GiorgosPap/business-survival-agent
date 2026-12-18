@@ -34,21 +34,26 @@ class CommunityArea(BaseModel):
     name: str
 
 
+class LocationUi(BaseModel):
+    """The exact pin, for the map only: the LLM sees the H3 cell instead."""
+
+    lat: float
+    lng: float
+
+
 class ResolveLocationResult(BaseModel):
     location: H3
     matched_address: str
     tract_2010: str
     community_area: CommunityArea
-    ui: dict[str, Any] | None = None
+    ui: LocationUi | None = None
 
 
 class ResolveAreaArgs(BaseModel):
     name_or_number: str
 
 
-class ResolveAreaResult(BaseModel):
-    id: int
-    name: str
+ResolveAreaResult = CommunityArea
 
 
 class FindBusinessArgs(BaseModel):
@@ -58,16 +63,24 @@ class FindBusinessArgs(BaseModel):
 
 class BusinessCandidate(BaseModel):
     business_id: str
-    category: WalkInCategory
+    category: str = Field(
+        description="A Walk-in Category ID, or the Business's own activity when it is in none of them"
+    )
     address: str
     location: H3
     status_on_as_of: Literal["active", "ended"]
 
 
+class BusinessUi(BaseModel):
+    """The trading name, for the UI only: names never reach the LLM (#28)."""
+
+    name: str
+
+
 class FindBusinessResult(BusinessCandidate):
     """A single, unambiguous name match. Several or no fits come back as `AMBIGUOUS_MATCH`/`NO_MATCH` instead."""
 
-    ui: dict[str, Any] | None = None
+    ui: BusinessUi | None = None
 
 
 class PlannedOpening(BaseModel):
@@ -233,7 +246,7 @@ TOOLS: dict[str, ToolSpec] = {
         ),
         ToolSpec(
             name="street_history",
-            description_version=1,
+            description_version=2,
             args=StreetHistoryArgs,
             result=StreetHistoryResult,
         ),

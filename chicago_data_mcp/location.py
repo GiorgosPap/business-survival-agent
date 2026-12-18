@@ -3,7 +3,7 @@
 from datetime import date
 
 import h3
-from contracts import CommunityArea, ResolveLocationResult, ToolError
+from contracts import CommunityArea, LocationUi, ResolveLocationResult, ToolError
 
 from chicago_data_mcp.db import Database
 from chicago_data_mcp.geocoder import CensusGeocoder
@@ -30,5 +30,5 @@ async def resolve_location(
         matched_address=geocoded.matched_address,
         tract_2010=geocoded.tract_2010,
         community_area=CommunityArea(**rows[0]),
-        ui={"lat": geocoded.lat, "lng": geocoded.lng},
+        ui=LocationUi(lat=geocoded.lat, lng=geocoded.lng),
     )

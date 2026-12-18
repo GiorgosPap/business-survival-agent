@@ -63,6 +63,14 @@ hint?: (string | null)
 candidates?: ({
 [k: string]: unknown
 }[] | null)
+fields?: (FieldProblem[] | null)
+}
+/**
+ * One argument that breaks the tool's contract: its path and the rule it breaks, never the value sent.
+ */
+export interface FieldProblem {
+field: string
+problem: string
 }
 export interface AnswerEvent {
 /**

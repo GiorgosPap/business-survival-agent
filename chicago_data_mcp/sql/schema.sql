@@ -41,8 +41,10 @@ CREATE INDEX businesses_trading_name_trgm ON businesses USING gin (trading_name 
 CREATE INDEX businesses_legal_name_trgm ON businesses USING gin (legal_name gin_trgm_ops);
 CREATE INDEX community_areas_name_trgm ON community_areas USING gin (name gin_trgm_ops);
 
+-- The first as_of that sees every loaded record: the day after the newest recording, because
+-- only facts recorded strictly before as_of count (ADR 0001). NULL while no Business is loaded.
 CREATE FUNCTION latest_data_date() RETURNS DATE AS $$
-    SELECT max(recorded_on) FROM businesses;
+    SELECT max(recorded_on) + 1 FROM businesses;
 $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
 
 -- `as_of` is accepted, not used: the Community Area list and the number/name mapping do not
@@ -54,9 +56,7 @@ CREATE FUNCTION resolve_area_as_of(query TEXT, as_of DATE) RETURNS TABLE (id INT
             WHEN query ~ '^[0-9]+$' AND community_areas.id = query::INT THEN 1.0::REAL
             ELSE similarity(community_areas.name, query)
         END AS score
-    FROM community_areas
-    ORDER BY score DESC
-    LIMIT 3;
+    FROM community_areas;
 $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
 
 -- Also accepts and ignores `as_of`: the Tract -> Community Area mapping is static.
@@ -81,7 +81,5 @@ RETURNS TABLE (business_id TEXT, category TEXT, address TEXT, location_h3 TEXT, 
         GREATEST(similarity(businesses.trading_name, name_query), similarity(businesses.legal_name, name_query)) AS score
     FROM businesses
     WHERE businesses.recorded_on < as_of
-        AND (p_community_area_id IS NULL OR businesses.community_area_id = p_community_area_id)
-    ORDER BY score DESC
-    LIMIT 5;
+        AND (p_community_area_id IS NULL OR businesses.community_area_id = p_community_area_id);
 $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;

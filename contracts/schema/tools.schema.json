@@ -1,0 +1,959 @@
+{
+  "contract_version": "1.0.0",
+  "tools": {
+    "resolve_location": {
+      "description_version": 1,
+      "args": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "ResolveLocationArgs",
+        "type": "object"
+      },
+      "result": {
+        "$defs": {
+          "CommunityArea": {
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "integer"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "title": "CommunityArea",
+            "type": "object"
+          },
+          "LocationUi": {
+            "description": "The exact pin, for the map only: the LLM sees the H3 cell instead.",
+            "properties": {
+              "lat": {
+                "title": "Lat",
+                "type": "number"
+              },
+              "lng": {
+                "title": "Lng",
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lng"
+            ],
+            "title": "LocationUi",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "location": {
+            "pattern": "^[0-9a-f]{15}$",
+            "title": "Location",
+            "type": "string"
+          },
+          "matched_address": {
+            "title": "Matched Address",
+            "type": "string"
+          },
+          "tract_2010": {
+            "title": "Tract 2010",
+            "type": "string"
+          },
+          "community_area": {
+            "$ref": "#/$defs/CommunityArea"
+          },
+          "ui": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LocationUi"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "location",
+          "matched_address",
+          "tract_2010",
+          "community_area"
+        ],
+        "title": "ResolveLocationResult",
+        "type": "object"
+      }
+    },
+    "resolve_area": {
+      "description_version": 1,
+      "args": {
+        "properties": {
+          "name_or_number": {
+            "title": "Name Or Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name_or_number"
+        ],
+        "title": "ResolveAreaArgs",
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CommunityArea",
+        "type": "object"
+      }
+    },
+    "find_business": {
+      "description_version": 1,
+      "args": {
+        "properties": {
+          "name_query": {
+            "title": "Name Query",
+            "type": "string"
+          },
+          "community_area": {
+            "anyOf": [
+              {
+                "maximum": 77,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Community Area"
+          }
+        },
+        "required": [
+          "name_query"
+        ],
+        "title": "FindBusinessArgs",
+        "type": "object"
+      },
+      "result": {
+        "$defs": {
+          "BusinessUi": {
+            "description": "The trading name, for the UI only: names never reach the LLM (#28).",
+            "properties": {
+              "name": {
+                "title": "Name",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "title": "BusinessUi",
+            "type": "object"
+          }
+        },
+        "description": "A single, unambiguous name match. Several or no fits come back as `AMBIGUOUS_MATCH`/`NO_MATCH` instead.",
+        "properties": {
+          "business_id": {
+            "title": "Business Id",
+            "type": "string"
+          },
+          "category": {
+            "description": "A Walk-in Category ID, or the Business's own activity when it is in none of them",
+            "title": "Category",
+            "type": "string"
+          },
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "location": {
+            "pattern": "^[0-9a-f]{15}$",
+            "title": "Location",
+            "type": "string"
+          },
+          "status_on_as_of": {
+            "enum": [
+              "active",
+              "ended"
+            ],
+            "title": "Status On As Of",
+            "type": "string"
+          },
+          "ui": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BusinessUi"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "business_id",
+          "category",
+          "address",
+          "location",
+          "status_on_as_of"
+        ],
+        "title": "FindBusinessResult",
+        "type": "object"
+      }
+    },
+    "score_openings": {
+      "description_version": 1,
+      "args": {
+        "$defs": {
+          "PlannedOpening": {
+            "properties": {
+              "location": {
+                "pattern": "^[0-9a-f]{15}$",
+                "title": "Location",
+                "type": "string"
+              },
+              "category": {
+                "title": "Category",
+                "type": "string"
+              }
+            },
+            "required": [
+              "location",
+              "category"
+            ],
+            "title": "PlannedOpening",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "openings": {
+            "items": {
+              "$ref": "#/$defs/PlannedOpening"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Openings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "openings"
+        ],
+        "title": "ScoreOpeningsArgs",
+        "type": "object"
+      },
+      "result": {
+        "$defs": {
+          "CategoryAverage": {
+            "properties": {
+              "value": {
+                "title": "Value",
+                "type": "number"
+              },
+              "range": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "title": "Range",
+                "type": "array"
+              }
+            },
+            "required": [
+              "value",
+              "range"
+            ],
+            "title": "CategoryAverage",
+            "type": "object"
+          },
+          "Driver": {
+            "properties": {
+              "feature": {
+                "title": "Feature",
+                "type": "string"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ],
+                "title": "Value"
+              },
+              "direction": {
+                "enum": [
+                  "up",
+                  "down"
+                ],
+                "title": "Direction",
+                "type": "string"
+              }
+            },
+            "required": [
+              "feature",
+              "value",
+              "direction"
+            ],
+            "title": "Driver",
+            "type": "object"
+          },
+          "Lookalike": {
+            "properties": {
+              "business_id": {
+                "title": "Business Id",
+                "type": "string"
+              },
+              "rank": {
+                "title": "Rank",
+                "type": "integer"
+              },
+              "distance_m": {
+                "title": "Distance M",
+                "type": "number"
+              },
+              "opening_month": {
+                "title": "Opening Month",
+                "type": "string"
+              },
+              "community_area": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "title": "Community Area"
+              },
+              "outcome": {
+                "enum": [
+                  "survival",
+                  "closure",
+                  "lapse"
+                ],
+                "title": "Outcome",
+                "type": "string"
+              },
+              "matched": {
+                "items": {
+                  "$ref": "#/$defs/Matched"
+                },
+                "title": "Matched",
+                "type": "array"
+              }
+            },
+            "required": [
+              "business_id",
+              "rank",
+              "distance_m",
+              "opening_month",
+              "community_area",
+              "outcome",
+              "matched"
+            ],
+            "title": "Lookalike",
+            "type": "object"
+          },
+          "LookalikeVote": {
+            "properties": {
+              "survived": {
+                "title": "Survived",
+                "type": "integer"
+              },
+              "of": {
+                "title": "Of",
+                "type": "integer"
+              },
+              "share": {
+                "title": "Share",
+                "type": "number"
+              }
+            },
+            "required": [
+              "survived",
+              "of",
+              "share"
+            ],
+            "title": "LookalikeVote",
+            "type": "object"
+          },
+          "LookalikesBlock": {
+            "properties": {
+              "results": {
+                "default": [],
+                "items": {
+                  "$ref": "#/$defs/Lookalike"
+                },
+                "title": "Results",
+                "type": "array"
+              },
+              "vote": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LookalikeVote"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "NO_MATCH",
+                      "INTERNAL"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              }
+            },
+            "title": "LookalikesBlock",
+            "type": "object"
+          },
+          "Matched": {
+            "properties": {
+              "feature": {
+                "title": "Feature",
+                "type": "string"
+              },
+              "value": {
+                "title": "Value"
+              },
+              "query_value": {
+                "title": "Query Value"
+              }
+            },
+            "required": [
+              "feature",
+              "value",
+              "query_value"
+            ],
+            "title": "Matched",
+            "type": "object"
+          },
+          "ScoredPlannedOpening": {
+            "properties": {
+              "location": {
+                "pattern": "^[0-9a-f]{15}$",
+                "title": "Location",
+                "type": "string"
+              },
+              "category": {
+                "title": "Category",
+                "type": "string"
+              },
+              "p": {
+                "title": "P",
+                "type": "number"
+              },
+              "interval": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "title": "Interval",
+                "type": "array"
+              },
+              "category_average": {
+                "$ref": "#/$defs/CategoryAverage"
+              },
+              "low_confidence": {
+                "items": {
+                  "enum": [
+                    "near_category_average",
+                    "weak_category_model",
+                    "little_evidence"
+                  ],
+                  "type": "string"
+                },
+                "title": "Low Confidence",
+                "type": "array"
+              },
+              "drivers": {
+                "items": {
+                  "$ref": "#/$defs/Driver"
+                },
+                "title": "Drivers",
+                "type": "array"
+              },
+              "seen_in_training": {
+                "title": "Seen In Training",
+                "type": "boolean"
+              },
+              "lookalikes": {
+                "$ref": "#/$defs/LookalikesBlock"
+              }
+            },
+            "required": [
+              "location",
+              "category",
+              "p",
+              "interval",
+              "category_average",
+              "low_confidence",
+              "drivers",
+              "seen_in_training",
+              "lookalikes"
+            ],
+            "title": "ScoredPlannedOpening",
+            "type": "object"
+          }
+        },
+        "description": "The LLM part of a `score_openings` result; the `ui` part is split off by the harness.",
+        "properties": {
+          "openings": {
+            "items": {
+              "$ref": "#/$defs/ScoredPlannedOpening"
+            },
+            "title": "Openings",
+            "type": "array"
+          },
+          "too_close_to_call": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Too Close To Call",
+            "type": "array"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "calibration_year": {
+            "title": "Calibration Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "openings",
+          "too_close_to_call",
+          "model_version",
+          "calibration_year"
+        ],
+        "title": "ScoreOpeningsResult",
+        "type": "object"
+      }
+    },
+    "scan_area": {
+      "description_version": 1,
+      "args": {
+        "properties": {
+          "community_area_id": {
+            "maximum": 77,
+            "minimum": 1,
+            "title": "Community Area Id",
+            "type": "integer"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          }
+        },
+        "required": [
+          "community_area_id",
+          "category"
+        ],
+        "title": "ScanAreaArgs",
+        "type": "object"
+      },
+      "result": {
+        "$defs": {
+          "CategoryAverage": {
+            "properties": {
+              "value": {
+                "title": "Value",
+                "type": "number"
+              },
+              "range": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "title": "Range",
+                "type": "array"
+              }
+            },
+            "required": [
+              "value",
+              "range"
+            ],
+            "title": "CategoryAverage",
+            "type": "object"
+          },
+          "HighlightedCell": {
+            "properties": {
+              "cell": {
+                "pattern": "^[0-9a-f]{15}$",
+                "title": "Cell",
+                "type": "string"
+              },
+              "p": {
+                "title": "P",
+                "type": "number"
+              },
+              "interval": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "title": "Interval",
+                "type": "array"
+              }
+            },
+            "required": [
+              "cell",
+              "p",
+              "interval"
+            ],
+            "title": "HighlightedCell",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "category_average": {
+            "$ref": "#/$defs/CategoryAverage"
+          },
+          "scored": {
+            "title": "Scored",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "area_low_confidence": {
+            "title": "Area Low Confidence",
+            "type": "boolean"
+          },
+          "highlighted_total": {
+            "title": "Highlighted Total",
+            "type": "integer"
+          },
+          "highlighted": {
+            "description": "at most 10, best p0 first",
+            "items": {
+              "$ref": "#/$defs/HighlightedCell"
+            },
+            "title": "Highlighted",
+            "type": "array"
+          }
+        },
+        "required": [
+          "category_average",
+          "scored",
+          "skipped",
+          "area_low_confidence",
+          "highlighted_total",
+          "highlighted"
+        ],
+        "title": "ScanAreaResult",
+        "type": "object"
+      }
+    },
+    "street_history": {
+      "description_version": 2,
+      "args": {
+        "properties": {
+          "street": {
+            "title": "Street",
+            "type": "string"
+          },
+          "from_number": {
+            "title": "From Number",
+            "type": "integer"
+          },
+          "to_number": {
+            "title": "To Number",
+            "type": "integer"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Category"
+          },
+          "years": {
+            "default": 5,
+            "maximum": 10,
+            "minimum": 1,
+            "title": "Years",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "street",
+          "from_number",
+          "to_number"
+        ],
+        "title": "StreetHistoryArgs",
+        "type": "object"
+      },
+      "result": {
+        "$defs": {
+          "YearCounts": {
+            "properties": {
+              "year": {
+                "title": "Year",
+                "type": "integer"
+              },
+              "openings": {
+                "title": "Openings",
+                "type": "integer"
+              },
+              "exits": {
+                "title": "Exits",
+                "type": "integer"
+              },
+              "lapses": {
+                "title": "Lapses",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "year",
+              "openings",
+              "exits",
+              "lapses"
+            ],
+            "title": "YearCounts",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "by_year": {
+            "items": {
+              "$ref": "#/$defs/YearCounts"
+            },
+            "title": "By Year",
+            "type": "array"
+          },
+          "active_on_as_of": {
+            "title": "Active On As Of",
+            "type": "integer"
+          },
+          "recent_exits": {
+            "description": "at most 20",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Recent Exits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "by_year",
+          "active_on_as_of",
+          "recent_exits"
+        ],
+        "title": "StreetHistoryResult",
+        "type": "object"
+      }
+    }
+  },
+  "query_context": {
+    "additionalProperties": false,
+    "description": "Bound once per Run by the harness; sent in the MCP request `_meta`, never as a tool argument, so the LLM cannot change it.",
+    "properties": {
+      "as_of": {
+        "format": "date",
+        "title": "As Of",
+        "type": "string"
+      },
+      "exclude_business_ids": {
+        "default": [],
+        "items": {
+          "type": "string"
+        },
+        "title": "Exclude Business Ids",
+        "type": "array"
+      },
+      "run_id": {
+        "title": "Run Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "as_of",
+      "run_id"
+    ],
+    "title": "QueryContext",
+    "type": "object"
+  },
+  "error": {
+    "$defs": {
+      "FieldProblem": {
+        "description": "One argument that breaks the tool's contract: its path and the rule it breaks, never the value sent.",
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "problem"
+        ],
+        "title": "FieldProblem",
+        "type": "object"
+      }
+    },
+    "description": "The one error payload of every tool (#28): an MCP result with isError=true.",
+    "properties": {
+      "code": {
+        "enum": [
+          "OUTSIDE_CHICAGO",
+          "ADDRESS_NOT_FOUND",
+          "AREA_NOT_RECOGNISED",
+          "UNSUPPORTED_CATEGORY",
+          "NO_MATCH",
+          "AMBIGUOUS_MATCH",
+          "INVALID_ARGUMENT",
+          "INTERNAL"
+        ],
+        "title": "Code",
+        "type": "string"
+      },
+      "message": {
+        "title": "Message",
+        "type": "string"
+      },
+      "hint": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Hint"
+      },
+      "candidates": {
+        "anyOf": [
+          {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Candidates"
+      },
+      "fields": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/$defs/FieldProblem"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Fields"
+      }
+    },
+    "required": [
+      "code",
+      "message"
+    ],
+    "title": "ToolError",
+    "type": "object"
+  }
+}

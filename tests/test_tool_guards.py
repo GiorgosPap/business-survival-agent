@@ -67,7 +67,7 @@ async def test_arguments_that_break_the_contract_are_rejected_without_calling_th
     assert chicago_data_mcp.calls == []
     [shown] = tool_messages(model)
     assert shown["error"]["code"] == "INVALID_ARGUMENT"
-    assert "address" in shown["error"]["hint"]
+    assert "address" in {f["field"] for f in shown["error"]["fields"]}
 
 
 async def test_a_second_invalid_argument_for_the_same_tool_ends_the_run_as_model_error(make_harness, models_mcp):

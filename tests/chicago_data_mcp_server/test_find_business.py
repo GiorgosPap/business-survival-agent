@@ -69,14 +69,28 @@ async def test_no_fit_is_rejected_with_a_hint(chicago_data_mcp):
     assert payload["hint"]
 
 
-async def test_a_business_recorded_on_the_as_of_date_is_invisible(chicago_data_mcp):
-    # Only facts recorded before as_of count (ADR 0001); Future Cafe is recorded on LATEST_DATA_DATE.
-    ok, payload = await chicago_data_mcp.call(
+async def test_the_newest_recording_is_invisible_on_its_date_and_visible_on_the_latest_data_date(chicago_data_mcp):
+    # Only facts recorded before as_of count (ADR 0001), so the latest data date is the day after the newest recording.
+    on_its_date, _ = await chicago_data_mcp.call(
+        "chicago-data-mcp", "find_business", {"name_query": "Future Cafe"}, qc(as_of=date(2026, 1, 1))
+    )
+    on_latest, payload = await chicago_data_mcp.call(
         "chicago-data-mcp", "find_business", {"name_query": "Future Cafe"}, qc(as_of=LATEST_DATA_DATE)
     )
 
-    assert not ok
-    assert payload["code"] == "NO_MATCH"
+    assert not on_its_date
+    assert on_latest
+    assert payload["business_id"] == "biz-future-cafe"
+
+
+async def test_a_business_in_no_walk_in_category_is_still_found(chicago_data_mcp):
+    ok, payload = await chicago_data_mcp.call(
+        "chicago-data-mcp", "find_business", {"name_query": "Lakeview Savings Bank"}, qc()
+    )
+
+    assert ok
+    assert payload["business_id"] == "biz-lakeview-bank"
+    assert payload["category"] == "banks"
 
 
 async def test_a_business_becomes_visible_the_day_after_its_recording_date(chicago_data_mcp):
@@ -133,7 +147,8 @@ async def test_a_community_area_outside_1_to_77_is_rejected_as_invalid_argument(
 
     assert not ok
     assert payload["code"] == "INVALID_ARGUMENT"
-    assert "community_area" in payload["message"]
+    assert [f["field"] for f in payload["fields"]] == ["community_area"]
+    assert "78" not in str(payload)
 
 
 async def test_the_name_query_never_appears_in_an_error(chicago_data_mcp):

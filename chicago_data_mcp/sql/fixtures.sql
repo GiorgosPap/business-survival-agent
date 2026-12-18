@@ -21,8 +21,8 @@ VALUES
     ('biz-joes-phones', 'Joseph Verdi LLC', 'Joe''s Phones', 'phones', '2200 N Milwaukee Ave', '8f2664ca1c98342', 22, '2019-01-01', NULL),
     -- Close enough in name to Joe's Phones to make a bare "Joe's Phone" query ambiguous.
     ('biz-joes-phone-repair', 'JPR Inc', 'Joe''s Phone Repair', 'phones', '2210 N Milwaukee Ave', '8f2664ca1c9d85e', 22, '2020-01-01', NULL),
-    -- Recorded on the latest data date, the latest as_of allowed: since only facts recorded
-    -- before as_of count (ADR 0001), it must never appear.
+    -- The newest recording, so the latest data date is the day after (2026-01-02): invisible on
+    -- its own recording date, visible on the latest data date (ADR 0001).
     ('biz-future-cafe', 'Future Holdings LLC', 'Future Cafe', 'cafes', '1200 N Western Ave', '8f2664cae54a656', 23, '2026-01-01', NULL),
     -- Recorded on 2025-07-01: invisible on that as_of, visible from the next day.
     ('biz-humboldt-bakery', 'Humboldt Bakery LLC', 'Humboldt Bakery', 'restaurants', '1300 N California Ave', '8f2664cae54a700', 23, '2025-07-01', NULL),
@@ -35,4 +35,6 @@ VALUES
     -- Two sites trading under the exact same name (a small chain): an identical-score tie, so a
     -- name search with no Community Area filter is always ambiguous, regardless of the threshold.
     ('biz-starbrew-1', 'Starbrew Coffee Corp', 'Starbrew Coffee', 'cafes', '800 W Chicago Ave', '8f2664cad465558', 24, '2017-01-01', NULL),
-    ('biz-starbrew-2', 'Starbrew Coffee Corp', 'Starbrew Coffee', 'cafes', '1200 W Madison St', '8f2664c1a4dbdb6', 28, '2017-01-01', NULL);
+    ('biz-starbrew-2', 'Starbrew Coffee Corp', 'Starbrew Coffee', 'cafes', '1200 W Madison St', '8f2664c1a4dbdb6', 28, '2017-01-01', NULL),
+    -- In no Walk-in Category: still a Business find_business must return.
+    ('biz-lakeview-bank', 'Lakeview Savings Bank', 'Lakeview Savings Bank', 'banks', '3201 N Ashland Ave', '8f2664c16310d00', 6, '2010-01-01', NULL);
