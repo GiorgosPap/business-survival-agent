@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from pydantic import BaseModel
+
 from contracts import (
     GetBusynessResult,
     GetNeighbourhoodResult,
@@ -14,6 +16,12 @@ from contracts import (
 CAFE_SITE = "8f2664c1a4d1a1a"
 UI_MARKER = "UI-ONLY Kopi Café, 1200 N Milwaukee Ave"
 CELL_A, CELL_B = "89264c1a4d3ffff", "89264c1a4d7ffff"
+
+
+def _with_ui(model: type[BaseModel], body: dict[str, Any], ui: dict[str, Any]) -> dict[str, Any]:
+    """Check the LLM part and the `ui` part against `model`, then join them."""
+    model.model_validate({**body, "ui": ui})
+    return {**body, "ui": ui}
 
 
 def scored_planned_opening(
@@ -48,9 +56,9 @@ def score_openings_result(
         "model_version": "b2n-test",
         "calibration_year": 2024,
     }
-    ScoreOpeningsResult.model_validate(body)
-    body["ui"] = ui if ui is not None else {"sites": [{"lat": 41.9, "lng": -87.67, "name": UI_MARKER}]}
-    return body
+    return _with_ui(
+        ScoreOpeningsResult, body, ui if ui is not None else {"sites": [{"lat": 41.9, "lng": -87.67, "name": UI_MARKER}]}
+    )
 
 
 def scan_area_result() -> dict[str, Any]:
@@ -93,9 +101,7 @@ def resolve_location_result(location: str = CAFE_SITE, ui: dict | None = None) -
         "tract_2010": "17031241300",
         "community_area": {"id": 24, "name": "WEST TOWN"},
     }
-    ResolveLocationResult.model_validate(body)
-    body["ui"] = ui if ui is not None else {"lat": 41.9, "lng": -87.67, "name": UI_MARKER}
-    return body
+    return _with_ui(ResolveLocationResult, body, ui if ui is not None else {"lat": 41.9, "lng": -87.67})
 
 
 def neighbourhood_result() -> dict[str, Any]:
@@ -116,14 +122,16 @@ def neighbourhood_result() -> dict[str, Any]:
             {"business_id": "2800113", "distance_m": 140.0, "status_on_as_of": "ended", "opening_month": "2021-11"},
         ],
     }
-    GetNeighbourhoodResult.model_validate(body)
-    body["ui"] = {
-        "same_category_neighbours": [
-            {"business_id": "2741995", "lat": 41.9, "lng": -87.67, "name": UI_MARKER, "status": "active"},
-        ],
-        "recent_exits": [{"lat": 41.901, "lng": -87.671, "name": UI_MARKER}],
-    }
-    return body
+    return _with_ui(
+        GetNeighbourhoodResult,
+        body,
+        {
+            "same_category_neighbours": [
+                {"business_id": "2741995", "lat": 41.9, "lng": -87.67, "name": UI_MARKER, "status_on_as_of": "active"},
+            ],
+            "recent_exits": [{"lat": 41.901, "lng": -87.671, "name": UI_MARKER}],
+        },
+    )
 
 
 def busyness_result(masked: bool = False) -> dict[str, Any]:
@@ -138,9 +146,11 @@ def busyness_result(masked: bool = False) -> dict[str, Any]:
         "cta": {"stations": 2, "daily_entries": 5120.0, "city_relative": 1.85, "nearest_m": 310.0},
         "divvy": {"docks": 3, "arrivals_per_month": 2210.0, "city_relative": 0.94},
     }
-    GetBusynessResult.model_validate(body)
-    body["ui"] = {
-        "cta_stations": [{"lat": 41.9, "lng": -87.667, "name": UI_MARKER}],
-        "divvy_docks": [{"lat": 41.901, "lng": -87.672, "name": UI_MARKER}],
-    }
-    return body
+    return _with_ui(
+        GetBusynessResult,
+        body,
+        {
+            "cta_stations": [{"lat": 41.9, "lng": -87.667, "name": UI_MARKER}],
+            "divvy_docks": [{"lat": 41.901, "lng": -87.672, "name": UI_MARKER}],
+        },
+    )

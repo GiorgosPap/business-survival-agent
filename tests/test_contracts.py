@@ -5,9 +5,10 @@ from contracts import (
     TOOLS,
     GetBusynessResult,
     GetNeighbourhoodResult,
+    ResolveLocationResult,
     ScoreOpeningsResult,
 )
-from fakes import busyness_result, neighbourhood_result, score_openings_result
+from fakes import busyness_result, neighbourhood_result, resolve_location_result, score_openings_result
 from harness import Config
 
 
@@ -63,16 +64,21 @@ def test_rideshare_fallback_accepts_only_community_area():
         (GetNeighbourhoodResult, neighbourhood_result()),
         (GetBusynessResult, busyness_result()),
         (ScoreOpeningsResult, score_openings_result()),
+        (ResolveLocationResult, resolve_location_result()),
     ],
 )
 def test_the_ui_part_of_a_result_parses_as_its_typed_model(model, body):
     assert model.model_validate(body).ui is not None
 
 
+def test_a_resolved_location_ui_holds_only_the_exact_pin():
+    assert resolve_location_result()["ui"] == {"lat": 41.9, "lng": -87.67}
+
+
 def test_a_neighbourhood_ui_holds_pins_for_neighbours_and_recent_exits():
     ui = GetNeighbourhoodResult.model_validate(neighbourhood_result()).ui
 
-    assert {"lat", "lng", "name", "status"} <= set(ui.same_category_neighbours[0].model_dump())
+    assert {"lat", "lng", "name", "status_on_as_of"} <= set(ui.same_category_neighbours[0].model_dump())
     assert {"lat", "lng", "name"} <= set(ui.recent_exits[0].model_dump())
 
 

@@ -264,7 +264,7 @@ lat: number
 lng: number
 name: string
 business_id: string
-status: ("active" | "ended")
+status_on_as_of: ("active" | "ended")
 }
 export interface NamedPin {
 lat: number
@@ -389,4 +389,4 @@ field: string
 problem: string
 }
 
-export const CONTRACT_VERSION = "1.0.0";
+export const CONTRACT_VERSION = "1.1.0";

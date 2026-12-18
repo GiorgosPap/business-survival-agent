@@ -28,7 +28,7 @@ _Avoid_: Failure, death, shutdown
 
 **Exit**:
 A **Business** of any age whose licence ran out without renewal, or was revoked. A **Closure** is an **Exit** at the end of the first licence term.
-_Avoid_: Closure (only the first term), churn, shutdown
+_Avoid_: Closure (only the first term), churn (only allowed in the model feature names `churn_*`, which follow the Features & baselines spec, #33), shutdown
 
 **Lapse**:
 A **Business** whose licence ended and was renewed only after a gap of more than a year. Counted as a **Closure** and flagged.
@@ -48,7 +48,7 @@ _Avoid_: Business type, sector, vertical, supported category
 
 **Neighbour**:
 Any **Business** with a valid licence near a location on a given date.
-_Avoid_: Competitor (a competitor is a **Neighbour** in the same **Walk-in Category**), nearby venue
+_Avoid_: Competitor (a competitor is a **Neighbour** in the same **Walk-in Category**; "competition" is only allowed in the model feature names `competition_*`, which follow the Features & baselines spec, #33), nearby venue
 
 **Neighbourhood**:
 The **Neighbours** within fixed rings of 150, 400 and 800 metres around a location.
