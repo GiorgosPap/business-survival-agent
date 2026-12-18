@@ -89,7 +89,7 @@ describe("the card", () => {
   it("splits the drivers into what helps and what hurts, in plain words", () => {
     expect(play(PREDICTION_RUN).card?.prediction).toMatchObject({
       helps: ["Same-category businesses within 150 m: 2", "Distance to the nearest train station: 220 m"],
-      hurts: ["Closures within 400 m in the last year: 7"],
+      hurts: ["Businesses that closed within 400 m in the last year: 7"],
     });
   });
 
@@ -102,7 +102,7 @@ describe("the card", () => {
           outcome: "Lasted",
           opened: "2021-05",
           distance: "640 m away",
-          matched: [{ label: "Closures within 400 m in the last year", value: "6", here: "7" }],
+          matched: [{ label: "Businesses that closed within 400 m in the last year", value: "6", here: "7" }],
         },
       ],
     });
@@ -165,13 +165,13 @@ describe("a Conversation", () => {
   const feed = (view: ConversationView, events: RunEvent[]) =>
     events.reduce((v, event) => conversationReducer(v, { type: "event", event }), view);
 
-  it("has no thread until the first Run starts, then keeps the Run's thread_id", () => {
+  it("has no Conversation until the first Run starts, then keeps the Run's thread_id", () => {
     const asked = ask(initialConversation, QUESTION);
     expect(asked.threadId).toBeNull();
     expect(feed(asked, PREDICTION_RUN.slice(0, 1)).threadId).toBe("th_01");
   });
 
-  it("stacks each Run below the previous one, top to bottom, on the same thread", () => {
+  it("stacks each Run below the previous one, top to bottom, in the same Conversation", () => {
     const first = feed(ask(initialConversation, QUESTION), PREDICTION_RUN);
     const followUp = ask(first, "What about a bakery instead?");
     const second = feed(followUp, [
@@ -180,11 +180,11 @@ describe("a Conversation", () => {
     ]);
 
     expect(second.threadId).toBe("th_01");
-    expect(second.turns.map((turn) => [turn.question, turn.status])).toEqual([
+    expect(second.runs.map((run) => [run.question, run.status])).toEqual([
       [QUESTION, "answered"],
       ["What about a bakery instead?", "running"],
     ]);
-    expect(second.turns[0].card?.prediction?.survivalPercent).toBe(61);
-    expect(lines(second.turns[1])).toEqual([["Understanding your question", "running"]]);
+    expect(second.runs[0].card?.prediction?.survivalPercent).toBe(61);
+    expect(lines(second.runs[1])).toEqual([["Understanding your question", "running"]]);
   });
 });

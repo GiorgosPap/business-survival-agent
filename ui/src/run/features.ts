@@ -17,7 +17,7 @@ const perRadius = (name: string, wording: (radius: number) => FeatureWording) =>
 export const FEATURES: Record<string, FeatureWording> = {
   ...perRadius("density", (r) => ({ label: `Businesses within ${r} m`, unit: "", format: count })),
   ...perRadius("same_category", (r) => ({ label: `Same-category businesses within ${r} m`, unit: "", format: count })),
-  ...perRadius("exits", (r) => ({ label: `Closures within ${r} m in the last year`, unit: "", format: count })),
+  ...perRadius("exits", (r) => ({ label: `Businesses that closed within ${r} m in the last year`, unit: "", format: count })),
   ...perRadius("lapses", (r) => ({ label: `Lapsed licences within ${r} m in the last year`, unit: "", format: count })),
   ...perRadius("past_survival", (r) => ({ label: `Past openings within ${r} m that lasted`, unit: "%", format: percent })),
   ...perRadius("neighbour_age", (r) => ({ label: `Typical age of businesses within ${r} m`, unit: " years", format: ratio })),

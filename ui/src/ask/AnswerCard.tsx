@@ -87,7 +87,6 @@ function Prediction({ prediction: p }: { prediction: PredictionView }) {
   );
 }
 
-/** The interval over the category average band, on a 0–100% line. */
 function NumberLine({ prediction: p }: { prediction: PredictionView }) {
   const [avgLo, avgHi] = p.categoryAverage.range;
   const [lo, hi] = p.interval;
@@ -158,7 +157,6 @@ function Evidence({ claims }: { claims: EvidenceClaim[] }) {
   return (
     <Box>
       <Text size="sm">
-        Every number above comes from the data.{" "}
         <Anchor component="button" type="button" size="sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
           See the evidence
         </Anchor>

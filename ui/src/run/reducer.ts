@@ -49,7 +49,6 @@ export interface AnswerView {
   traceUrl: string | null;
 }
 
-/** What a claim's ref points into: the tool behind each `tr_NN` and its LLM-visible result. */
 type ToolLedger = Record<string, { tool: string; result?: unknown }>;
 
 export interface RunView {
@@ -198,15 +197,15 @@ export function runReducer(view: RunView, action: RunAction): RunView {
 /** A chain of Runs on one `thread_id`; each follow-up's Run stacks below the last. */
 export interface ConversationView {
   threadId: string | null;
-  turns: RunView[];
+  runs: RunView[];
 }
 
-export const initialConversation: ConversationView = { threadId: null, turns: [] };
+export const initialConversation: ConversationView = { threadId: null, runs: [] };
 
 export function conversationReducer(view: ConversationView, action: RunAction): ConversationView {
-  if (action.type === "asked") return { ...view, turns: [...view.turns, runReducer(initialRun, action)] };
-  const last = view.turns.at(-1);
+  if (action.type === "asked") return { ...view, runs: [...view.runs, runReducer(initialRun, action)] };
+  const last = view.runs.at(-1);
   if (!last) return view;
   const threadId = action.type === "event" && action.event.type === "run_started" ? action.event.thread_id : view.threadId;
-  return { threadId, turns: [...view.turns.slice(0, -1), runReducer(last, action)] };
+  return { threadId, runs: [...view.runs.slice(0, -1), runReducer(last, action)] };
 }

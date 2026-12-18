@@ -7,7 +7,6 @@ import { PREDICTION_RUN, QUESTION } from "../run/fixtures";
 import type { RunHandlers, RunSource } from "../run/runSource";
 import { AskPage } from "./AskPage";
 
-/** A RunSource the test drives by hand, recording what each Run was started with. */
 function fakeRuns() {
   const started: { question: string; threadId: string | null; handlers: RunHandlers }[] = [];
   const source: RunSource = (question, threadId, handlers) => {
@@ -50,7 +49,7 @@ describe("the prediction card", () => {
     expect(within(card).getByText(/category average 52–64%/)).toBeTruthy();
     expect(within(card).getByText("Low confidence: this is close to the average for the category.")).toBeTruthy();
     expect(within(within(card).getByRole("list", { name: "Helps" })).getByText("Same-category businesses within 150 m: 2")).toBeTruthy();
-    expect(within(within(card).getByRole("list", { name: "Hurts" })).getByText("Closures within 400 m in the last year: 7")).toBeTruthy();
+    expect(within(within(card).getByRole("list", { name: "Hurts" })).getByText("Businesses that closed within 400 m in the last year: 7")).toBeTruthy();
     expect(within(card).getByText(/3 of 5 lasted/)).toBeTruthy();
     expect(within(card).getByText("The model shows what goes with lasting, not what causes it.")).toBeTruthy();
   });
@@ -80,7 +79,7 @@ describe("the prediction card", () => {
 });
 
 describe("a Conversation", () => {
-  it("asks a follow-up on the same thread and stacks its bubble and card below the first", async () => {
+  it("asks a follow-up in the same Conversation and stacks its bubble and card below the first", async () => {
     const runs = await askAndAnswer();
     await userEvent.click(screen.getByRole("button", { name: "What about a bakery instead?" }));
 
@@ -97,7 +96,7 @@ describe("a Conversation", () => {
     expect(screen.getAllByRole("article", { name: "Answer" })).toHaveLength(2);
   });
 
-  it("sends a typed follow-up on the same thread too", async () => {
+  it("sends a typed follow-up in the same Conversation too", async () => {
     const runs = await askAndAnswer();
     await userEvent.type(screen.getByRole("textbox", { name: "Your question" }), "And a bakery?{Enter}");
     expect(runs.started.at(-1)).toMatchObject({ question: "And a bakery?", threadId: "th_01" });

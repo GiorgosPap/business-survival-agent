@@ -17,7 +17,7 @@ export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
-  const running = conversation.turns.at(-1)?.status === "running";
+  const running = conversation.runs.at(-1)?.status === "running";
 
   const ask = (text: string) => {
     const question = text.trim();
@@ -67,26 +67,26 @@ export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
         </Stack>
       </form>
 
-      {conversation.turns.map((turn, i) => (
-        <Turn key={i} turn={turn} onFollowUp={ask} busy={running} />
+      {conversation.runs.map((run, i) => (
+        <RunBlock key={i} run={run} onFollowUp={ask} busy={running} />
       ))}
     </Stack>
   );
 }
 
-function Turn({ turn, onFollowUp, busy }: { turn: RunView; onFollowUp: (question: string) => void; busy: boolean }) {
+function RunBlock({ run, onFollowUp, busy }: { run: RunView; onFollowUp: (question: string) => void; busy: boolean }) {
   return (
     <>
-      {turn.question && (
+      {run.question && (
         <Paper bg="gray.1" px="md" py="xs" radius="lg" maw="80%" style={{ alignSelf: "flex-end" }} aria-label="You asked">
-          <Text>{turn.question}</Text>
+          <Text>{run.question}</Text>
         </Paper>
       )}
-      <StepList steps={turn.steps} />
-      {turn.card && <AnswerCard card={turn.card} onFollowUp={onFollowUp} busy={busy} />}
-      {turn.status === "failed" && (
+      <StepList steps={run.steps} />
+      {run.card && <AnswerCard card={run.card} onFollowUp={onFollowUp} busy={busy} />}
+      {run.status === "failed" && (
         <Alert color="red" variant="light" title="No answer this time">
-          {turn.connectionError ?? "The agent could not finish this question. Try a simpler question, or ask again."}
+          {run.connectionError ?? "The agent could not finish this question. Try a simpler question, or ask again."}
         </Alert>
       )}
     </>
