@@ -1,7 +1,5 @@
-import type { Answer, Claim, Lookalike, ScoredPlannedOpening } from "../contracts/answer";
 import type { RunEvent } from "../contracts/event";
-import { CAVEATS, LOW_CONFIDENCE } from "./caveats";
-import { describeFeature, featureLabel, formatFeatureValue } from "./features";
+import { type AnswerView, type ToolLedger, toAnswerView } from "./answerView";
 import { PHASE_LABELS, toolLabel } from "./stepLabels";
 
 export type StepStatus = "running" | "done" | "error";
@@ -11,45 +9,6 @@ export interface Step {
   label: string;
   status: StepStatus;
 }
-
-export interface PredictionView {
-  survivalPercent: number;
-  interval: [number, number];
-  categoryAverage: { percent: number; range: [number, number] };
-  confidenceNotes: string[];
-  helps: string[];
-  hurts: string[];
-  lookalikes: {
-    vote: { survived: number; of: number } | null;
-    rows: LookalikeRow[];
-  };
-}
-
-export interface LookalikeRow {
-  rank: number;
-  outcome: string;
-  opened: string;
-  distance: string;
-  matched: { label: string; value: string; here: string }[];
-}
-
-export interface EvidenceClaim {
-  text: string;
-  chips: { tool: string; value: string; path: string }[];
-}
-
-export interface AnswerView {
-  kind: Answer["kind"];
-  headline: string;
-  /** Only on a prediction; comparison, area search, history and refusal cards come with #70 and #71. */
-  prediction: PredictionView | null;
-  caveats: string[];
-  followUps: string[];
-  evidence: EvidenceClaim[];
-  traceUrl: string | null;
-}
-
-type ToolLedger = Record<string, { tool: string; result?: unknown }>;
 
 export interface RunView {
   status: "idle" | "running" | "answered" | "failed";
@@ -75,74 +34,6 @@ export const initialRun: RunView = {
   card: null,
   connectionError: null,
 };
-
-const toPercent = (p: number) => Math.round(p * 100);
-
-const toRange = ([lo, hi]: [number, number]): [number, number] => [toPercent(lo), toPercent(hi)];
-
-const OUTCOMES: Record<Lookalike["outcome"], string> = { survival: "Lasted", closure: "Closed", lapse: "Lapsed" };
-
-const toLookalikeRow = (l: Lookalike): LookalikeRow => ({
-  rank: l.rank,
-  outcome: OUTCOMES[l.outcome],
-  opened: l.opening_month,
-  distance: `${Math.round(l.distance_m)} m away`,
-  matched: l.matched.map((m) => ({
-    label: featureLabel(m.feature),
-    value: formatFeatureValue(m.feature, m.value),
-    here: formatFeatureValue(m.feature, m.query_value),
-  })),
-});
-
-function atPointer(value: unknown, pointer: string): unknown {
-  return pointer
-    .split("/")
-    .slice(1)
-    .map((token) => token.replaceAll("~1", "/").replaceAll("~0", "~"))
-    .reduce<unknown>((node, key) => (node !== null && typeof node === "object" ? (node as Record<string, unknown>)[key] : undefined), value);
-}
-
-const showValue = (value: unknown) =>
-  value === undefined ? "not found" : typeof value === "string" ? value : JSON.stringify(value);
-
-const toEvidence = (claim: Claim, tools: ToolLedger): EvidenceClaim => ({
-  text: claim.text,
-  chips: (claim.refs ?? []).map((ref) => {
-    const source = tools[ref.tool_result];
-    return { tool: source?.tool ?? ref.tool_result, value: showValue(atPointer(source?.result, ref.path)), path: ref.path };
-  }),
-});
-
-function toPredictionView(scored: ScoredPlannedOpening): PredictionView {
-  const drivers = (direction: "up" | "down") =>
-    scored.drivers.filter((d) => d.direction === direction).map((d) => describeFeature(d.feature, d.value));
-  return {
-    survivalPercent: toPercent(scored.p),
-    interval: toRange(scored.interval),
-    categoryAverage: { percent: toPercent(scored.category_average.value), range: toRange(scored.category_average.range) },
-    confidenceNotes: scored.low_confidence.map((code) => LOW_CONFIDENCE[code]),
-    helps: drivers("up"),
-    hurts: drivers("down"),
-    lookalikes: {
-      vote: scored.lookalikes.vote ? { survived: scored.lookalikes.vote.survived, of: scored.lookalikes.vote.of } : null,
-      rows: (scored.lookalikes.results ?? []).map(toLookalikeRow),
-    },
-  };
-}
-
-function toAnswerView(answer: Answer, tools: ToolLedger, traceUrl: string | null): AnswerView {
-  const { headline, claims = [], follow_ups = [] } = answer.explanation;
-  return {
-    kind: answer.kind,
-    headline: headline.text,
-    // The Harness's validate never lets a prediction answer through without its prediction.
-    prediction: answer.kind === "prediction" ? toPredictionView(answer.prediction!) : null,
-    caveats: (answer.caveats ?? []).map((code) => CAVEATS[code]),
-    followUps: follow_ups,
-    evidence: [headline, ...claims].map((claim) => toEvidence(claim, tools)),
-    traceUrl,
-  };
-}
 
 const settle = (steps: Step[], status: StepStatus, where: (s: Step) => boolean = () => true) =>
   steps.map((s) => (s.status === "running" && where(s) ? { ...s, status } : s));

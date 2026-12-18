@@ -1,5 +1,5 @@
 /** Model feature → how a person reads it. Drivers and the Lookalike table both go through `describeFeature`. */
-export interface FeatureWording {
+interface FeatureWording {
   label: string;
   unit: string;
   format: (value: number) => string;
@@ -14,7 +14,7 @@ const RADII = [150, 400, 800] as const;
 const perRadius = (name: string, wording: (radius: number) => FeatureWording) =>
   Object.fromEntries(RADII.map((r) => [`${name}_${r}m`, wording(r)]));
 
-export const FEATURES: Record<string, FeatureWording> = {
+const FEATURES: Record<string, FeatureWording> = {
   ...perRadius("density", (r) => ({ label: `Businesses within ${r} m`, unit: "", format: count })),
   ...perRadius("same_category", (r) => ({ label: `Same-category businesses within ${r} m`, unit: "", format: count })),
   ...perRadius("exits", (r) => ({ label: `Businesses that closed within ${r} m in the last year`, unit: "", format: count })),
@@ -36,17 +36,20 @@ const fallback = (feature: string): FeatureWording => ({
   format: String,
 });
 
+const wordingFor = (feature: string) => FEATURES[feature] ?? fallback(feature);
+
 export function formatFeatureValue(feature: string, value: unknown): string {
-  const wording = FEATURES[feature] ?? fallback(feature);
+  const wording = wordingFor(feature);
   if (typeof value === "number") return `${wording.format(value)}${wording.unit}`;
   if (typeof value === "boolean") return value ? "yes" : "no";
   return value == null ? "not known" : String(value);
 }
 
-export function featureLabel(feature: string): string {
-  return (FEATURES[feature] ?? fallback(feature)).label;
+export interface FeatureReading {
+  label: string;
+  value: string;
 }
 
-export function describeFeature(feature: string, value: unknown): string {
-  return `${featureLabel(feature)}: ${formatFeatureValue(feature, value)}`;
+export function describeFeature(feature: string, value: unknown): FeatureReading {
+  return { label: wordingFor(feature).label, value: formatFeatureValue(feature, value) };
 }

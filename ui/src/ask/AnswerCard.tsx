@@ -1,6 +1,7 @@
 import { Anchor, Badge, Box, Button, Card, Group, List, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
 import { useState } from "react";
-import type { AnswerView, EvidenceClaim, PredictionView } from "../run/reducer";
+import type { AnswerView, EvidenceClaim, LookalikeRow, PredictionView } from "../run/answerView";
+import type { FeatureReading } from "../run/features";
 
 /** Layout A from #11: the verdict first, the detail below. */
 export function AnswerCard({
@@ -46,28 +47,28 @@ export function AnswerCard({
   );
 }
 
-function Prediction({ prediction: p }: { prediction: PredictionView }) {
+function Prediction({ prediction }: { prediction: PredictionView }) {
   const [showLookalikes, setShowLookalikes] = useState(false);
-  const { vote, rows } = p.lookalikes;
+  const { vote, rows } = prediction.lookalikes;
   return (
     <>
       <Group align="baseline" gap="sm">
         <Title order={2} fz={48} lh={1}>
-          {p.survivalPercent}%
+          {prediction.survivalPercent}%
         </Title>
         <Text c="dimmed">
-          chance of lasting its first licence term · likely {p.interval[0]}–{p.interval[1]}%
+          chance of lasting its first licence term · likely {prediction.interval[0]}–{prediction.interval[1]}%
         </Text>
       </Group>
-      <NumberLine prediction={p} />
-      {p.confidenceNotes.map((note) => (
+      <NumberLine prediction={prediction} />
+      {prediction.confidenceNotes.map((note) => (
         <Text key={note} size="sm">
           {note}
         </Text>
       ))}
       <SimpleGrid cols={{ base: 1, xs: 2 }}>
-        <Drivers title="Helps" items={p.helps} />
-        <Drivers title="Hurts" items={p.hurts} />
+        <Drivers title="Helps" items={prediction.helps} />
+        <Drivers title="Hurts" items={prediction.hurts} />
       </SimpleGrid>
       {vote && (
         <Text size="sm">
@@ -87,9 +88,9 @@ function Prediction({ prediction: p }: { prediction: PredictionView }) {
   );
 }
 
-function NumberLine({ prediction: p }: { prediction: PredictionView }) {
-  const [avgLo, avgHi] = p.categoryAverage.range;
-  const [lo, hi] = p.interval;
+function NumberLine({ prediction }: { prediction: PredictionView }) {
+  const [avgLo, avgHi] = prediction.categoryAverage.range;
+  const [lo, hi] = prediction.interval;
   return (
     <Box>
       <Box pos="relative" h={20} bg="gray.2" style={{ borderRadius: 4 }} aria-hidden>
@@ -103,7 +104,7 @@ function NumberLine({ prediction: p }: { prediction: PredictionView }) {
   );
 }
 
-function Drivers({ title, items }: { title: string; items: string[] }) {
+function Drivers({ title, items }: { title: string; items: FeatureReading[] }) {
   if (!items.length) return null;
   return (
     <Box>
@@ -111,15 +112,17 @@ function Drivers({ title, items }: { title: string; items: string[] }) {
         {title}
       </Text>
       <List size="sm" aria-label={title}>
-        {items.map((item) => (
-          <List.Item key={item}>{item}</List.Item>
+        {items.map(({ label, value }) => (
+          <List.Item key={label}>
+            {label}: {value}
+          </List.Item>
         ))}
       </List>
     </Box>
   );
 }
 
-function LookalikeTable({ rows }: { rows: PredictionView["lookalikes"]["rows"] }) {
+function LookalikeTable({ rows }: { rows: LookalikeRow[] }) {
   return (
     <Table fz="sm" aria-label="Similar past openings">
       <Table.Thead>

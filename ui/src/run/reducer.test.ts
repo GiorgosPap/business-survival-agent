@@ -88,8 +88,11 @@ describe("the card", () => {
 
   it("splits the drivers into what helps and what hurts, in plain words", () => {
     expect(play(PREDICTION_RUN).card?.prediction).toMatchObject({
-      helps: ["Same-category businesses within 150 m: 2", "Distance to the nearest train station: 220 m"],
-      hurts: ["Businesses that closed within 400 m in the last year: 7"],
+      helps: [
+        { label: "Same-category businesses within 150 m", value: "2" },
+        { label: "Distance to the nearest train station", value: "220 m" },
+      ],
+      hurts: [{ label: "Businesses that closed within 400 m in the last year", value: "7" }],
     });
   });
 
