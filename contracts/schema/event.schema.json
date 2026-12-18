@@ -16,6 +16,18 @@
         "answer": {
           "$ref": "#/$defs/Answer",
           "description": "the Answer (#11) as JSON"
+        },
+        "trace_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trace Url"
         }
       },
       "required": [

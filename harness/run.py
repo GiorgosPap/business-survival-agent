@@ -126,7 +126,7 @@ class Harness:
             ),
         )
         if result.answer:
-            events.emit(AnswerEvent, answer=result.answer.model_dump(mode="json"))
+            events.emit(AnswerEvent, answer=result.answer.model_dump(mode="json"), trace_url=trace.url())
         else:
             events.emit(RunFailed, reason=result.failure.reason, detail=result.failure.detail)
         return result
