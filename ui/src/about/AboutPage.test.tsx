@@ -14,7 +14,9 @@ function renderAt(path: string) {
     </MantineProvider>,
   );
   const doc = new DOMParser().parseFromString(html, "text/html");
-  return doc.querySelector("main")!;
+  const main = doc.querySelector("main");
+  expect(main).not.toBeNull();
+  return main as Element;
 }
 
 const headings = (main: Element) => [...main.querySelectorAll("h1, h2")].map((h) => h.textContent);
@@ -32,10 +34,29 @@ describe("the About page", () => {
   });
 
   it("quotes the 2020 result as PLAN.md words it, never as accuracy", () => {
-    const quote = plan.match(/Its 86% means: [^.]+\./)![0];
-    const text = renderAt("/about").textContent!;
+    const match = plan.match(/Its 86% means: [^.]+\./);
+    expect(match, "PLAN.md no longer words the 86% result as expected").not.toBeNull();
+    const text = renderAt("/about").textContent ?? "";
 
-    expect(text).toContain(quote);
+    expect(text).toContain(match?.[0]);
     expect(text).not.toMatch(/86% accura/i);
+  });
+
+  it("lists every data source ID that PLAN.md names", () => {
+    const tableRows = plan.split("\n").filter((line) => line.startsWith("|"));
+    const ids = tableRows.flatMap((row) => [...row.matchAll(/`([a-z0-9]{4}-[a-z0-9]{4})`/g)].map((m) => m[1]));
+    expect(ids).toContain("m6dm-c72p");
+    const text = renderAt("/about").textContent ?? "";
+
+    for (const id of new Set(ids)) expect(text).toContain(id);
+  });
+
+  it("names the leakage controls and label check as PLAN.md states them", () => {
+    const text = renderAt("/about").textContent ?? "";
+
+    expect(text).toMatch(/Area features/);
+    expect(text).toMatch(/harness binds the As-of Date/i);
+    expect(text).toMatch(/the agent checked 100 Openings/);
+    expect(text).not.toMatch(/by hand/);
   });
 });
