@@ -1,5 +1,6 @@
 import { Anchor, Badge, Box, Button, Card, Group, List, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
-import { useState } from "react";
+import { useDisclosure } from "@mantine/hooks";
+import type { ReactNode } from "react";
 import type { AnswerView, EvidenceClaim, LookalikeRow, PredictionView } from "../run/answerView";
 import type { FeatureReading } from "../run/features";
 
@@ -48,7 +49,7 @@ export function AnswerCard({
 }
 
 function Prediction({ prediction }: { prediction: PredictionView }) {
-  const [showLookalikes, setShowLookalikes] = useState(false);
+  const [showLookalikes, { toggle: toggleLookalikes }] = useDisclosure(false);
   const { vote, rows } = prediction.lookalikes;
   return (
     <>
@@ -76,9 +77,9 @@ function Prediction({ prediction }: { prediction: PredictionView }) {
           {rows.length > 0 && (
             <>
               {" "}
-              <Anchor component="button" type="button" size="sm" onClick={() => setShowLookalikes((v) => !v)}>
+              <DisclosureToggle open={showLookalikes} onToggle={toggleLookalikes}>
                 {showLookalikes ? "hide them" : "see them"}
-              </Anchor>
+              </DisclosureToggle>
             </>
           )}
         </Text>
@@ -93,9 +94,26 @@ function NumberLine({ prediction }: { prediction: PredictionView }) {
   const [lo, hi] = prediction.interval;
   return (
     <Box>
-      <Box pos="relative" h={20} bg="gray.2" style={{ borderRadius: 4 }} aria-hidden>
+      <Box
+        pos="relative"
+        h={20}
+        bg="gray.2"
+        style={{ borderRadius: 4 }}
+        role="img"
+        aria-label={`${prediction.survivalPercent}%, likely ${lo}–${hi}%, against a category average of ${avgLo}–${avgHi}%`}
+      >
         <Box pos="absolute" top={0} bottom={0} left={`${avgLo}%`} w={`${avgHi - avgLo}%`} bg="gray.4" />
-        <Box pos="absolute" top={4} h={12} left={`${lo}%`} w={`${Math.max(hi - lo, 1)}%`} bg="dark.7" style={{ borderRadius: 2 }} />
+        <Box pos="absolute" top={6} h={8} left={`${lo}%`} w={`${Math.max(hi - lo, 1)}%`} bg="dark.3" style={{ borderRadius: 2 }} />
+        <Box
+          data-mark="point"
+          pos="absolute"
+          top={0}
+          bottom={0}
+          left={`${prediction.survivalPercent}%`}
+          w={4}
+          bg="dark.7"
+          style={{ borderRadius: 2, transform: "translateX(-50%)" }}
+        />
       </Box>
       <Text size="xs" c="dimmed" mt={4}>
         category average {avgLo}–{avgHi}%
@@ -156,13 +174,13 @@ function LookalikeTable({ rows }: { rows: LookalikeRow[] }) {
 }
 
 function Evidence({ claims }: { claims: EvidenceClaim[] }) {
-  const [open, setOpen] = useState(false);
+  const [open, { toggle }] = useDisclosure(false);
   return (
     <Box>
       <Text size="sm">
-        <Anchor component="button" type="button" size="sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <DisclosureToggle open={open} onToggle={toggle}>
           See the evidence
-        </Anchor>
+        </DisclosureToggle>
       </Text>
       {open && (
         <List type="ordered" size="sm" spacing="xs" mt="xs" aria-label="Evidence">
@@ -189,5 +207,13 @@ function Evidence({ claims }: { claims: EvidenceClaim[] }) {
         </List>
       )}
     </Box>
+  );
+}
+
+function DisclosureToggle({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <Anchor component="button" type="button" size="sm" onClick={onToggle} aria-expanded={open}>
+      {children}
+    </Anchor>
   );
 }

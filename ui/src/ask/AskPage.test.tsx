@@ -54,9 +54,29 @@ describe("the prediction card", () => {
     expect(within(card).getByText("The model shows what goes with lasting, not what causes it.")).toBeTruthy();
   });
 
+  it("marks the point estimate on the number line, inside its interval and over the average band", async () => {
+    await askAndAnswer();
+    const line = screen.getByRole("img", { name: "61%, likely 55–67%, against a category average of 52–64%" });
+    expect((line.querySelector("[data-mark=point]") as HTMLElement).style.left).toBe("61%");
+  });
+
+  it("opens and closes the Lookalike table on \"see them\"", async () => {
+    await askAndAnswer();
+    const toggle = screen.getByRole("button", { name: "see them" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("table", { name: "Similar past openings" })).toBeNull();
+
+    await userEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "hide them" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("table", { name: "Similar past openings" })).toBeTruthy();
+  });
+
   it("opens the claims with tool, value and path chips on \"See the evidence\"", async () => {
     await askAndAnswer();
-    await userEvent.click(screen.getByRole("button", { name: "See the evidence" }));
+    const toggle = screen.getByRole("button", { name: "See the evidence" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
 
     const claim = screen.getByText("7 similar businesses closed within 400 m in the last year.").closest("li")!;
     expect(within(claim).getByText("score_openings")).toBeTruthy();
