@@ -1,7 +1,7 @@
 -- Stand-in `*_as_of` functions and their tables (#49), just enough for the fixture dataset to prove
 -- the 5 as-of edge cases of #28 through the read-only role. The real functions land with #32's
 -- tickets; delete each `stub_*` here when its real counterpart lands. Runs after grants.sql, whose
--- default privileges keep PUBLIC from executing these, so each needs its own GRANT below.
+-- global default privileges keep PUBLIC from executing these, so each needs its own GRANT below.
 
 -- One row per licence record. `status` is 'issued' for a licence term or 'C_LOC' for a change of
 -- location (a Relocation); `recorded_on` is when the record became visible (ADR 0001).

@@ -6,13 +6,13 @@ from .compose_seed import REPO_ROOT, compose_init_sql_files
 def test_the_base_stack_starts_with_an_empty_real_schema():
     files = compose_init_sql_files(REPO_ROOT / "docker-compose.yml")
 
-    assert [f.name for f in files] == ["schema.sql", "grants.sql"]
+    assert [f.name for f in files] == ["schema.sql", "grants.sql", "lockdown.sql"]
 
 
-def test_the_fixtures_override_seeds_the_fixture_dataset_after_the_schema_and_grants():
+def test_the_fixtures_override_seeds_the_fixture_dataset_before_the_lockdown():
     files = compose_init_sql_files(REPO_ROOT / "docker-compose.yml", REPO_ROOT / "docker-compose.fixtures.yml")
 
-    assert [f.name for f in files] == ["schema.sql", "grants.sql", "stub_as_of.sql", "fixtures.sql"]
+    assert [f.name for f in files] == ["schema.sql", "grants.sql", "stub_as_of.sql", "fixtures.sql", "lockdown.sql"]
 
 
 def test_a_read_only_mount_and_the_long_volume_syntax_are_both_read(tmp_path):

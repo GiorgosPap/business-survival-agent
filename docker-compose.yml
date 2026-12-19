@@ -8,11 +8,13 @@ services:
       - "5432:5432"
     volumes:
       # Schema and grants only, in that order; `docker-entrypoint-initdb.d` runs files
-      # alphabetically, hence the numbered names. Real data ingest is blocked on the Data & labels
+      # alphabetically, hence the numbered names. 20_lockdown.sql runs after the image's own
+      # 10_postgis.sh, to take back what its extensions grant to PUBLIC. Real data ingest is blocked on the Data & labels
       # pipeline (#17), so this stack starts with an empty, real schema. To seed the synthetic
       # fixture dataset instead, add docker-compose.fixtures.yml (see that file).
       - ./chicago_data_mcp/sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
       - ./chicago_data_mcp/sql/grants.sql:/docker-entrypoint-initdb.d/02_grants.sql
+      - ./chicago_data_mcp/sql/lockdown.sql:/docker-entrypoint-initdb.d/20_lockdown.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d chicago"]
       interval: 2s
