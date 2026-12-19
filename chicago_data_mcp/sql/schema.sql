@@ -9,6 +9,8 @@
 -- keeps a caller from redirecting it to a same-named function in another schema.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+-- The postgis image enables PostGIS only in the database it creates; a reset schema would lose it.
+CREATE EXTENSION IF NOT EXISTS postgis;
 
 CREATE TABLE community_areas (
     id INT PRIMARY KEY CHECK (id BETWEEN 1 AND 77),
