@@ -49,6 +49,8 @@ INSERT INTO stub_licence_terms (business_id, status, term_start, term_end, recor
     -- A plain Survival: an unbroken second term recorded long ago.
     ('biz-logan-diner', 'issued', '2015-01-01', '2016-12-31', '2015-01-01'),
     ('biz-logan-diner', 'issued', '2017-01-01', '2018-12-31', '2017-01-01'),
+    -- A C_LOC long after its first term: a later move, not a Relocation of this Opening.
+    ('biz-logan-diner', 'C_LOC', NULL, NULL, '2020-03-01'),
     -- Recorded after 2025-06-30: invisible on that as_of.
     ('biz-humboldt-bakery', 'issued', '2025-07-01', '2027-06-30', '2025-07-01'),
     -- A backdated renewal recorded on 2025-08-01: "not renewed" as of 2025-06-30, a Survival from 2025-08-02.

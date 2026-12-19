@@ -24,9 +24,10 @@ CREATE TABLE stub_rideshare_community_area (
     trips_per_km2_month REAL NOT NULL
 );
 
--- The Opening's outcome as seen on `as_of`: NULL while its first licence is not yet recorded,
--- 'relocation' once a C_LOC is recorded, 'wait_not_ended' until 12 months after the first term
--- ends, then 'survival' if an unbroken next term is recorded, else 'not_renewed' (ADR 0001).
+-- Reads only records visible on `as_of` (ADR 0001), so a backdated renewal cannot leak in early.
+-- Only a C_LOC recorded during the first term relocates the Opening: a later move happens after
+-- its outcome is already decided. The last label is 'not_renewed', not 'closure', because it is
+-- provisional: a renewal recorded later can still turn it into a Survival (ADR 0001).
 CREATE FUNCTION stub_opening_outcome_as_of(p_business_id TEXT, as_of DATE) RETURNS TEXT AS $$
     WITH visible AS (
         SELECT * FROM stub_licence_terms
@@ -37,7 +38,10 @@ CREATE FUNCTION stub_opening_outcome_as_of(p_business_id TEXT, as_of DATE) RETUR
     )
     SELECT CASE
         WHEN NOT EXISTS (SELECT 1 FROM first_term) THEN NULL
-        WHEN EXISTS (SELECT 1 FROM visible WHERE status = 'C_LOC') THEN 'relocation'
+        WHEN EXISTS (
+            SELECT 1 FROM visible, first_term
+            WHERE visible.status = 'C_LOC' AND visible.recorded_on BETWEEN first_term.term_start AND first_term.term_end
+        ) THEN 'relocation'
         WHEN (SELECT term_end FROM first_term) + INTERVAL '12 months' >= as_of THEN 'wait_not_ended'
         WHEN EXISTS (
             SELECT 1 FROM visible, first_term
@@ -47,7 +51,7 @@ CREATE FUNCTION stub_opening_outcome_as_of(p_business_id TEXT, as_of DATE) RETUR
     END;
 $$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
 
--- Lookalikes are past Openings whose outcome is known on `as_of`: a Survival or a not-renewed one.
+-- A Relocation or an unfinished wait has no outcome to learn from, so neither is a Lookalike.
 CREATE FUNCTION stub_lookalike_pool_as_of(p_category TEXT, as_of DATE)
 RETURNS TABLE (business_id TEXT, outcome TEXT) AS $$
     SELECT pool.business_id, pool.outcome
