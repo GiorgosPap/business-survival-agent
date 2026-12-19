@@ -189,3 +189,11 @@ docker compose up
 
 This starts Postgres with the real schema and the read-only role, and `chicago-data-mcp`
 on `:8001`. It starts with no Business data: that load is a follow-up ([#17](https://github.com/GiorgosPap/business-survival-agent/issues/17)).
+
+To start it with the synthetic fixture dataset that the tests use, add the fixtures override.
+Postgres loads seed files only into a new data volume, so remove the old volume first:
+
+```
+docker compose down -v
+docker compose -f docker-compose.yml -f docker-compose.fixtures.yml up
+```

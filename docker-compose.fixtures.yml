@@ -1,0 +1,11 @@
+# Seeds the synthetic fixture dataset (#49) that tests/chicago_data_mcp_server loads, never real
+# portal data. It is an override, not the default, so a live Run never answers from made-up businesses:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.fixtures.yml up
+#
+# The entrypoint runs these only on a fresh data volume: `docker compose down -v` first to reseed.
+services:
+  postgres:
+    volumes:
+      - ./chicago_data_mcp/sql/stub_as_of.sql:/docker-entrypoint-initdb.d/03_stub_as_of.sql
+      - ./chicago_data_mcp/sql/fixtures.sql:/docker-entrypoint-initdb.d/04_fixtures.sql

@@ -8,6 +8,7 @@ from urllib.parse import urlsplit, urlunsplit
 import psycopg
 import pytest
 import uvicorn
+import yaml
 
 from contracts import QueryContext
 
@@ -17,7 +18,8 @@ from harness.mcp import McpServers
 
 from .fake_geocoder import serve_fake_geocoder
 
-SQL_DIR = Path(__file__).resolve().parents[2] / "chicago_data_mcp" / "sql"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+INITDB_DIR = "/docker-entrypoint-initdb.d/"
 ADMIN_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "postgresql://postgres:devpass@127.0.0.1:55432/chicago")
 EARLY_AS_OF = date(2025, 6, 30)
 LATEST_DATA_DATE = date(2026, 1, 2)
@@ -25,6 +27,18 @@ LATEST_DATA_DATE = date(2026, 1, 2)
 
 def qc(as_of: date = EARLY_AS_OF) -> QueryContext:
     return QueryContext(as_of=as_of, run_id="r1")
+
+
+def compose_init_sql_files(*compose_files: str) -> list[Path]:
+    """The SQL files the `postgres` service runs on first start, in run order (the entrypoint sorts by name)."""
+    mounts = {}
+    for compose_file in compose_files:
+        service = yaml.safe_load((REPO_ROOT / compose_file).read_text())["services"]["postgres"]
+        for volume in service.get("volumes", []):
+            source, target = volume.split(":")
+            if target.startswith(INITDB_DIR):
+                mounts[target] = REPO_ROOT / source
+    return [mounts[target] for target in sorted(mounts)]
 
 
 def _as_role(url: str, user: str, password: str) -> str:
@@ -40,11 +54,11 @@ def _free_port() -> int:
 
 @pytest.fixture(scope="session")
 def readonly_database_url() -> str:
-    """Resets the schema and loads the fixtures (#28 Testing Decisions), once per test session."""
+    """Resets the schema and seeds it as `docker compose` with the fixtures override does, once per test session."""
     with psycopg.connect(ADMIN_DATABASE_URL, autocommit=True) as conn:
         conn.execute("DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;")
-        for name in ("schema.sql", "fixtures.sql", "grants.sql"):
-            conn.execute((SQL_DIR / name).read_text())
+        for sql_file in compose_init_sql_files("docker-compose.yml", "docker-compose.fixtures.yml"):
+            conn.execute(sql_file.read_text())
     return _as_role(ADMIN_DATABASE_URL, "app_readonly", "app_readonly")
 
 
