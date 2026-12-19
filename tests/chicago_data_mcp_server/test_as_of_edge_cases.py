@@ -38,14 +38,16 @@ def test_a_backdated_renewal_recorded_after_as_of_still_reads_not_renewed(readon
     assert _outcome(readonly_conn, "biz-wicker-tacos", date(2025, 8, 2)) == "survival"
 
 
-def test_an_opening_whose_12_month_wait_has_not_ended_is_not_a_lookalike(readonly_conn):
-    assert _outcome(readonly_conn, "biz-kedzie-noodles", AS_OF) == "wait_not_ended"
-    assert "biz-kedzie-noodles" not in _lookalike_pool(readonly_conn, "restaurants", AS_OF)
+@pytest.mark.parametrize("business_id", ["biz-kedzie-noodles", "biz-fullerton-pizza"], ids=["unrenewed", "renewed"])
+def test_an_opening_whose_12_month_wait_has_not_ended_is_not_a_lookalike(readonly_conn, business_id):
+    assert _outcome(readonly_conn, business_id, AS_OF) == "wait_not_ended"
+    assert business_id not in _lookalike_pool(readonly_conn, "restaurants", AS_OF)
 
 
-def test_a_c_loc_relocation_is_neither_a_survival_nor_a_closure(readonly_conn):
-    assert _outcome(readonly_conn, "biz-armitage-grill", AS_OF) == "relocation"
-    assert "biz-armitage-grill" not in _lookalike_pool(readonly_conn, "restaurants", AS_OF)
+@pytest.mark.parametrize("business_id", ["biz-armitage-grill", "biz-damen-deli"], ids=["renewed", "unrenewed"])
+def test_a_c_loc_relocation_is_neither_a_survival_nor_a_closure(readonly_conn, business_id):
+    assert _outcome(readonly_conn, business_id, AS_OF) == "relocation"
+    assert business_id not in _lookalike_pool(readonly_conn, "restaurants", AS_OF)
 
 
 def test_a_c_loc_recorded_after_the_first_term_does_not_undo_a_survival(readonly_conn):

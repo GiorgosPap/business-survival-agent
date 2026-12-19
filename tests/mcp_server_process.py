@@ -56,7 +56,7 @@ class McpServerProcess:
 
     async def call(self, tool: str, args: dict, query: QueryContext | None) -> tuple[bool, dict[str, Any]]:
         """Returns (ok, payload). `query=None` sends no QueryContext, to prove the server rejects that."""
-        meta = {QUERY_CONTEXT_META_KEY: query.model_dump(mode="json")} if query else None
+        meta = {QUERY_CONTEXT_META_KEY: query.model_dump(mode="json")} if query is not None else None
         async with self._session() as (session, _):
             result = await session.call_tool(tool, args, meta=meta)
         payload = result.structured_content
