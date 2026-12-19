@@ -12,22 +12,35 @@ async def test_the_server_reports_its_contract_version(chicago_data_mcp):
     assert versions == {"chicago-data-mcp": CONTRACT_VERSION}
 
 
-async def test_the_read_only_role_cannot_select_a_raw_table(readonly_database_url):
+def test_the_schema_has_postgis(admin_conn):
+    [(version,)] = admin_conn.execute("SELECT postgis_lib_version()").fetchall()
+
+    assert version.startswith("3.")
+
+
+def test_the_read_only_role_cannot_select_a_raw_table(readonly_conn):
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
-        with psycopg.connect(readonly_database_url, autocommit=True) as conn:
-            conn.execute("SELECT * FROM businesses")
+        readonly_conn.execute("SELECT * FROM businesses")
 
 
-async def test_the_read_only_role_cannot_write(readonly_database_url):
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "INSERT INTO community_areas (id, name) VALUES (99, 'Nowhere')",
+        "UPDATE businesses SET trading_name = 'x'",
+        "DELETE FROM businesses",
+        "CREATE TABLE intruder (id INT)",
+        "DROP TABLE businesses",
+    ],
+)
+def test_the_read_only_role_cannot_write_or_change_the_schema(readonly_conn, statement):
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
-        with psycopg.connect(readonly_database_url, autocommit=True) as conn:
-            conn.execute("DELETE FROM businesses")
+        readonly_conn.execute(statement)
 
 
-async def test_the_read_only_role_can_execute_no_function_but_the_as_of_ones(readonly_database_url):
+def test_the_read_only_role_can_execute_no_function_but_the_as_of_ones(readonly_conn):
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
-        with psycopg.connect(readonly_database_url, autocommit=True) as conn:
-            conn.execute("SELECT similarity('a', 'b')")
+        readonly_conn.execute("SELECT similarity('a', 'b')")
 
 
 async def test_the_latest_data_date_resource_reads_the_newest_recording_date(chicago_data_mcp):

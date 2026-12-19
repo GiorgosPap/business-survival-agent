@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Iterator
 import os
 import socket
 from datetime import date
@@ -6,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
+from psycopg.rows import dict_row
 import pytest
 import uvicorn
 import yaml
@@ -60,6 +62,18 @@ def readonly_database_url() -> str:
         for sql_file in compose_init_sql_files("docker-compose.yml", "docker-compose.fixtures.yml"):
             conn.execute(sql_file.read_text())
     return _as_role(ADMIN_DATABASE_URL, "app_readonly", "app_readonly")
+
+
+@pytest.fixture
+def admin_conn(readonly_database_url) -> Iterator[psycopg.Connection]:
+    with psycopg.connect(ADMIN_DATABASE_URL, autocommit=True) as conn:
+        yield conn
+
+
+@pytest.fixture
+def readonly_conn(readonly_database_url) -> Iterator[psycopg.Connection]:
+    with psycopg.connect(readonly_database_url, autocommit=True, row_factory=dict_row) as conn:
+        yield conn
 
 
 @pytest.fixture
