@@ -64,7 +64,9 @@ def test_an_unmasked_tract_reports_its_own_rideshare_figure(readonly_conn):
 
 
 def test_a_masked_tract_falls_back_to_its_community_area(readonly_conn):
-    assert _rideshare(readonly_conn, "17031230100", AS_OF) == [{"trips_per_km2_month": 80.0, "fallback": "community_area"}]
+    assert _rideshare(readonly_conn, "17031230100", AS_OF) == [
+        {"trips_per_km2_month": 80.0, "fallback": "community_area"}
+    ]
 
 
 @pytest.mark.parametrize("table", ["stub_licence_terms", "stub_rideshare_tract", "stub_rideshare_community_area"])

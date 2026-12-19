@@ -1,27 +1,21 @@
-import asyncio
-from collections.abc import Iterator
+import contextlib
 import os
-import socket
+import sys
+from collections.abc import Iterator
 from datetime import date
-from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
-from psycopg.rows import dict_row
 import pytest
-import uvicorn
-import yaml
+from psycopg.rows import dict_row
 
 from contracts import QueryContext
 
-from chicago_data_mcp.config import Settings
-from chicago_data_mcp.server import build_app
-from harness.mcp import McpServers
+from mcp_server_process import McpServerProcess, free_port, serve_mcp_server
 
+from .compose_seed import REPO_ROOT, compose_init_sql_files
 from .fake_geocoder import serve_fake_geocoder
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-INITDB_DIR = "/docker-entrypoint-initdb.d/"
 ADMIN_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "postgresql://postgres:devpass@127.0.0.1:55432/chicago")
 EARLY_AS_OF = date(2025, 6, 30)
 LATEST_DATA_DATE = date(2026, 1, 2)
@@ -31,35 +25,32 @@ def qc(as_of: date = EARLY_AS_OF) -> QueryContext:
     return QueryContext(as_of=as_of, run_id="r1")
 
 
-def compose_init_sql_files(*compose_files: str) -> list[Path]:
-    """The SQL files the `postgres` service runs on first start, in run order (the entrypoint sorts by name)."""
-    mounts = {}
-    for compose_file in compose_files:
-        service = yaml.safe_load((REPO_ROOT / compose_file).read_text())["services"]["postgres"]
-        for volume in service.get("volumes", []):
-            source, target = volume.split(":")
-            if target.startswith(INITDB_DIR):
-                mounts[target] = REPO_ROOT / source
-    return [mounts[target] for target in sorted(mounts)]
-
-
 def _as_role(url: str, user: str, password: str) -> str:
     parts = urlsplit(url)
     return urlunsplit((parts.scheme, f"{user}:{password}@{parts.hostname}:{parts.port}", parts.path, "", ""))
 
 
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+@contextlib.contextmanager
+def chicago_data_mcp_launch(database_url: str) -> Iterator[tuple[list[str], dict[str, str], int]]:
+    """How to start chicago-data-mcp as `docker compose` does, but against the test DB and a fake geocoder."""
+    with serve_fake_geocoder() as geocoder_base_url:
+        port = free_port()
+        env = {
+            "DATABASE_URL": database_url,
+            "GEOCODER_BASE_URL": geocoder_base_url,
+            "HOST": "127.0.0.1",
+            "PORT": str(port),
+        }
+        yield [sys.executable, "-m", "chicago_data_mcp.main"], env, port
 
 
 @pytest.fixture(scope="session")
 def readonly_database_url() -> str:
     """Resets the schema and seeds it as `docker compose` with the fixtures override does, once per test session."""
+    seed_files = compose_init_sql_files(REPO_ROOT / "docker-compose.yml", REPO_ROOT / "docker-compose.fixtures.yml")
     with psycopg.connect(ADMIN_DATABASE_URL, autocommit=True) as conn:
         conn.execute("DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;")
-        for sql_file in compose_init_sql_files("docker-compose.yml", "docker-compose.fixtures.yml"):
+        for sql_file in seed_files:
             conn.execute(sql_file.read_text())
     return _as_role(ADMIN_DATABASE_URL, "app_readonly", "app_readonly")
 
@@ -76,30 +67,9 @@ def readonly_conn(readonly_database_url) -> Iterator[psycopg.Connection]:
         yield conn
 
 
-@pytest.fixture
-async def chicago_data_mcp(readonly_database_url):
-    """The real chicago-data-mcp server, over real streamable HTTP, against the seeded Postgres."""
-    async with serve_fake_geocoder() as geocoder_base_url:
-        settings = Settings(database_url=readonly_database_url, geocoder_base_url=geocoder_base_url)
-        app = build_app(settings)
-        http_app = app.streamable_http_app()
-        port = _free_port()
-        config = uvicorn.Config(http_app, host="127.0.0.1", port=port, log_level="warning", lifespan="on")
-        server = uvicorn.Server(config)
-        task = asyncio.create_task(server.serve())
-        while not server.started:
-            if task.done():
-                task.result()
-            await asyncio.sleep(0.01)
-        try:
-            yield McpServers({"chicago-data-mcp": f"http://127.0.0.1:{port}/mcp"})
-        finally:
-            server.should_exit = True
-            await task
-
-
-async def call_without_query_context(servers: McpServers, tool: str, args: dict):
-    """Bypasses `McpServers.call`, which always attaches a QueryContext, to prove a server rejects a bare call."""
-    client = servers._clients["chicago-data-mcp"]
-    async with client:
-        return await client.call_tool_mcp(tool, args, meta={})
+@pytest.fixture(scope="session")
+def chicago_data_mcp(readonly_database_url) -> Iterator[McpServerProcess]:
+    """The real chicago-data-mcp server, its own process over real streamable HTTP, against the seeded Postgres."""
+    with chicago_data_mcp_launch(readonly_database_url) as (command, env, port):
+        with serve_mcp_server(command, env, port) as server:
+            yield server
