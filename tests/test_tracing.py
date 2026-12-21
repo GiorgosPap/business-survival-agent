@@ -1,11 +1,12 @@
 import json
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
 from fakes import (
     CAFE_SITE,
-    UI_MARKER,
+    UI_PIN_LAT,
     ScriptedChatModel,
     explanation,
     reply,
@@ -65,8 +66,8 @@ async def test_a_tool_span_logs_the_decoded_lat_lng_of_h3_ids_and_the_ui_part(ma
     [tool] = [s for s in langfuse.spans() if s.name == "score_openings"]
     latlng = json.loads(tool.attributes["langfuse.observation.metadata.h3_latlng"])
     assert latlng[CAFE_SITE] == pytest.approx([41.8729, -87.6487], abs=1e-4)
-    assert UI_MARKER in tool.attributes["langfuse.observation.metadata.ui"]
-    assert UI_MARKER not in tool.attributes["langfuse.observation.output"]
+    assert str(UI_PIN_LAT) in tool.attributes["langfuse.observation.metadata.ui"]
+    assert str(UI_PIN_LAT) not in tool.attributes["langfuse.observation.output"]
 
 
 async def test_the_trace_metadata_says_what_produced_the_run_and_how_it_ended(make_harness, models_mcp, langfuse):
@@ -102,3 +103,41 @@ async def test_with_tracing_off_a_run_still_answers_with_no_trace_id(make_harnes
 
     assert result.answer is not None
     assert result.trace_id is None
+
+
+def answer_event(events):
+    [answer] = [e for e in events if e.type == "answer"]
+    return answer
+
+
+async def test_the_answer_event_links_to_the_runs_trace_in_langfuse(make_harness, models_mcp, langfuse, monkeypatch):
+    models_mcp.reply("score_openings", score_openings_result())
+    monkeypatch.setattr(langfuse.client.api.projects, "get", lambda: SimpleNamespace(data=[SimpleNamespace(id="proj_1")]))
+    events = []
+
+    result = await make_harness(prediction_script(), langfuse=langfuse.client).run(
+        "Would a café survive here?", as_of=AS_OF, on_event=events.append
+    )
+
+    assert answer_event(events).trace_url == f"http://127.0.0.1:1/project/proj_1/traces/{result.trace_id}"
+
+
+async def test_with_no_reachable_langfuse_the_run_still_answers_with_no_trace_link(make_harness, models_mcp, langfuse):
+    models_mcp.reply("score_openings", score_openings_result())
+    events = []
+
+    result = await make_harness(prediction_script(), langfuse=langfuse.client).run(
+        "Would a café survive here?", as_of=AS_OF, on_event=events.append
+    )
+
+    assert result.answer is not None
+    assert answer_event(events).trace_url is None
+
+
+async def test_with_tracing_off_the_answer_event_has_no_trace_link(make_harness, models_mcp):
+    models_mcp.reply("score_openings", score_openings_result())
+    events = []
+
+    await make_harness(prediction_script()).run("Would a café survive here?", as_of=AS_OF, on_event=events.append)
+
+    assert answer_event(events).trace_url is None

@@ -123,7 +123,7 @@ The tests run it with a fake chat model and stub MCP servers.
 | Built (chicago-data-mcp, [#28](https://github.com/GiorgosPap/business-survival-agent/issues/28)) | Planned |
 |---|---|
 | `resolve_location`, `resolve_area`, `find_business` | `street_history` ([#58](https://github.com/GiorgosPap/business-survival-agent/issues/58)), `get_neighbourhood` ([#59](https://github.com/GiorgosPap/business-survival-agent/issues/59)) |
-| The read-only Postgres role; EXECUTE only on the `*_as_of` SQL functions | `models-mcp`: `score_openings`, `scan_area` ([#60](https://github.com/GiorgosPap/business-survival-agent/issues/60)) |
+| The `*_as_of` SQL functions: each read of the data goes through them | `models-mcp`: `score_openings`, `scan_area` ([#60](https://github.com/GiorgosPap/business-survival-agent/issues/60)) |
 | The Census Geocoder client | `places-mcp`: `get_busyness` ([#61](https://github.com/GiorgosPap/business-survival-agent/issues/61)) |
 | `docker compose up`; a small hand-built fixture database for tests | Real data: the Data & labels ingest pipeline ([#17](https://github.com/GiorgosPap/business-survival-agent/issues/17)) still has to load it |
 
@@ -172,6 +172,17 @@ GitHub Actions deploys it to GitHub Pages from `main` (Settings → Pages → So
 | `npm run test:e2e` | The Playwright smoke test on the demo build. Install the browser first with `npx playwright install chromium`. |
 | `npm run export-demo` | Runs each question in `scripts/demo-questions.json` on the local API and saves the Runs and `index.json`. Start the API first. |
 
+### Run the UI with mocks
+
+`scripts/mock_api.py` starts the real API and harness with stub MCP servers and a scripted model.
+You do not need Ollama, Docker or the MCP servers. Each question gets the same made-up café answer.
+
+```
+uv run python scripts/mock_api.py
+```
+
+Then start the UI in a second terminal (see "Run the UI").
+
 ### Run the tests
 
 The tests use a fake chat model and stub MCP servers.
@@ -196,5 +207,13 @@ TEST_DATABASE_URL=postgresql://postgres:devpass@127.0.0.1:55432/chicago uv run p
 docker compose up
 ```
 
-This starts Postgres with the real schema and the read-only role, and `chicago-data-mcp`
+This starts Postgres with the real schema, and `chicago-data-mcp`
 on `:8001`. It starts with no Business data: that load is a follow-up ([#17](https://github.com/GiorgosPap/business-survival-agent/issues/17)).
+
+To start it with the synthetic fixture dataset that the tests use, add the fixtures override.
+Postgres loads seed files only into a new data volume, so remove the old volume first:
+
+```
+docker compose down -v
+docker compose -f docker-compose.yml -f docker-compose.fixtures.yml up
+```

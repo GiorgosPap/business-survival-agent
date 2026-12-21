@@ -22,6 +22,18 @@ test("a visitor can skip a replay straight to its answer", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Skip to answer" })).toHaveCount(0);
 });
 
+test("a second recorded question stacks below the first, with its own skip", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Would a nail salon survive at 2000 W Division St?" }).click();
+  await page.getByRole("button", { name: "Skip to answer" }).click();
+  await page.getByRole("button", { name: "Would a café survive at 1200 N Milwaukee Ave?" }).click();
+  await expect(page.getByRole("button", { name: "Skip to answer" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Skip to answer" }).click();
+
+  await expect(page.getByLabel("Answer")).toHaveCount(2);
+  await expect(page.getByLabel("Answer").last().getByText("61%")).toBeVisible();
+});
+
 test("says so when the list of recorded questions does not load", async ({ page }) => {
   await page.route("**/data/runs/index.json", (route) => route.fulfill({ status: 404 }));
   await page.goto("./");

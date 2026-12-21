@@ -6,7 +6,7 @@ from langchain_core.messages import AIMessage
 
 from fakes import (
     CAFE_SITE,
-    UI_MARKER,
+    UI_PIN_LAT,
     ScriptedChatModel,
     explanation,
     reply,
@@ -71,7 +71,7 @@ async def test_the_model_never_sees_the_ui_part_of_a_result(make_harness, models
     await make_harness(model).run("Would a café survive here?", as_of=AS_OF)
 
     assert "0.612" in model.seen_text
-    assert UI_MARKER not in model.seen_text
+    assert str(UI_PIN_LAT) not in model.seen_text
 
 
 async def test_final_answer_asks_for_json_schema_output_with_no_tools_bound(make_harness, models_mcp):

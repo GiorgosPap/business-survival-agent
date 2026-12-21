@@ -24,7 +24,7 @@ async def models_mcp():
 
 @pytest.fixture
 async def chicago_data_mcp():
-    async with serve(StubServer("chicago-data-mcp", ("resolve_location", "street_history"), latest_data_date=LATEST_DATA_DATE)) as stub:
+    async with serve(StubServer("chicago-data-mcp", ("resolve_location", "street_history", "get_neighbourhood"), latest_data_date=LATEST_DATA_DATE)) as stub:
         yield stub
 
 

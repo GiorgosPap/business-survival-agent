@@ -12,7 +12,9 @@ INSERT INTO community_areas (id, name) VALUES
 
 -- The one tract our fake Census responses resolve to (#28 geocoder fake).
 INSERT INTO tract_community_area (tract_geoid, community_area_id) VALUES
-    ('17031211700', 22);
+    ('17031211700', 22),
+    -- A Tract whose rideshare figure the city masks (the masked-Tract edge case).
+    ('17031230100', 23);
 
 INSERT INTO businesses
     (business_id, legal_name, trading_name, category, address, location_h3, community_area_id, recorded_on, ended_recorded_on)
@@ -37,4 +39,42 @@ VALUES
     ('biz-starbrew-1', 'Starbrew Coffee Corp', 'Starbrew Coffee', 'cafes', '800 W Chicago Ave', '8f2664cad465558', 24, '2017-01-01', NULL),
     ('biz-starbrew-2', 'Starbrew Coffee Corp', 'Starbrew Coffee', 'cafes', '1200 W Madison St', '8f2664c1a4dbdb6', 28, '2017-01-01', NULL),
     -- In no Walk-in Category: still a Business find_business must return.
-    ('biz-lakeview-bank', 'Lakeview Savings Bank', 'Lakeview Savings Bank', 'banks', '3201 N Ashland Ave', '8f2664c16310d00', 6, '2010-01-01', NULL);
+    ('biz-lakeview-bank', 'Lakeview Savings Bank', 'Lakeview Savings Bank', 'banks', '3201 N Ashland Ave', '8f2664c16310d00', 6, '2010-01-01', NULL),
+    -- The as-of edge cases below (#28 Testing Decisions), read through stub_as_of.sql's functions.
+    ('biz-wicker-tacos', 'Wicker Tacos LLC', 'Wicker Tacos', 'restaurants', '1500 N Damen Ave', '8f2664cac1136cd', 22, '2022-01-01', NULL),
+    ('biz-kedzie-noodles', 'Kedzie Noodles LLC', 'Kedzie Noodles', 'restaurants', '2600 N Kedzie Ave', '8f2664ca1c83341', 22, '2023-07-01', NULL),
+    ('biz-armitage-grill', 'Armitage Grill LLC', 'Armitage Grill', 'restaurants', '2800 W Armitage Ave', '8f2664ca176c019', 22, '2021-01-01', NULL),
+    ('biz-damen-deli', 'Damen Deli LLC', 'Damen Deli', 'restaurants', '2300 N Damen Ave', '8f2664ca176c01a', 22, '2021-01-01', NULL),
+    ('biz-fullerton-pizza', 'Fullerton Pizza LLC', 'Fullerton Pizza', 'restaurants', '2500 W Fullerton Ave', '8f2664ca1c83342', 22, '2023-07-01', NULL);
+
+INSERT INTO stub_licence_terms (business_id, status, term_start, term_end, recorded_on) VALUES
+    -- A plain Survival: an unbroken second term recorded long ago.
+    ('biz-logan-diner', 'issued', '2015-01-01', '2016-12-31', '2015-01-01'),
+    ('biz-logan-diner', 'issued', '2017-01-01', '2018-12-31', '2017-01-01'),
+    -- A C_LOC long after its first term: a later move, not a Relocation of this Opening.
+    ('biz-logan-diner', 'C_LOC', NULL, NULL, '2020-03-01'),
+    -- Recorded after 2025-06-30: invisible on that as_of.
+    ('biz-humboldt-bakery', 'issued', '2025-07-01', '2027-06-30', '2025-07-01'),
+    -- A backdated renewal recorded on 2025-08-01: "not renewed" as of 2025-06-30, a Survival from 2025-08-02.
+    ('biz-wicker-tacos', 'issued', '2022-01-01', '2023-12-31', '2022-01-01'),
+    ('biz-wicker-tacos', 'issued', '2024-01-01', '2025-12-31', '2025-08-01'),
+    -- First term ends 2025-01-31, so its 12-month wait runs until 2026-01-31: not yet a Lookalike.
+    ('biz-kedzie-noodles', 'issued', '2023-07-01', '2025-01-31', '2023-07-01'),
+    -- A C_LOC Relocation, followed by a renewal that would otherwise make it a Survival.
+    ('biz-armitage-grill', 'issued', '2021-01-01', '2022-12-31', '2021-01-01'),
+    ('biz-armitage-grill', 'C_LOC', NULL, NULL, '2022-06-01'),
+    ('biz-armitage-grill', 'issued', '2023-01-01', '2024-12-31', '2023-01-01'),
+    -- A C_LOC Relocation never renewed: it must not read as a Closure either.
+    ('biz-damen-deli', 'issued', '2021-01-01', '2022-12-31', '2021-01-01'),
+    ('biz-damen-deli', 'C_LOC', NULL, NULL, '2022-05-01'),
+    -- Renewed, but its 12-month wait runs until 2026-01-31: the wait holds for survivors too (ADR 0001).
+    ('biz-fullerton-pizza', 'issued', '2023-07-01', '2025-01-31', '2023-07-01'),
+    ('biz-fullerton-pizza', 'issued', '2025-02-01', '2027-01-31', '2025-01-15');
+
+INSERT INTO stub_rideshare_tract (tract_geoid, trips_per_km2_month) VALUES
+    ('17031211700', 120.5),
+    ('17031230100', NULL);
+
+INSERT INTO stub_rideshare_community_area (community_area_id, trips_per_km2_month) VALUES
+    (22, 95.0),
+    (23, 80.0);

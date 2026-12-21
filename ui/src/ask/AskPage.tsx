@@ -1,11 +1,28 @@
 import { Alert, Anchor, Button, Group, Paper, Stack, Text, Textarea } from "@mantine/core";
 import { type FormEvent, useEffect, useReducer, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { DEMO, RUN_LOCALLY_URL } from "../demo";
 import { demoRuns, loadDemoIndex } from "../run/demoRuns";
-import { initialRun, runReducer } from "../run/reducer";
+import { failureText } from "../run/messages";
+import { conversationReducer, initialConversation, type RunView } from "../run/reducer";
 import { liveRuns, type RunHandle, type RunSource } from "../run/runSource";
 import { AnswerCard } from "./AnswerCard";
+import { isDebug } from "./debug";
 import { StepList } from "./StepList";
+
+interface RunBlockProps {
+  run: RunView;
+  onFollowUp: (question: string) => void;
+  busy: boolean;
+  debug: boolean;
+  onSkip?: () => void;
+}
+
+interface ChipsProps {
+  examples: string[];
+  disabled: boolean;
+  onPick: (question: string) => void;
+}
 
 const EXAMPLES = [
   "Would a café survive at 1200 N Milwaukee Ave?",
@@ -13,7 +30,7 @@ const EXAMPLES = [
   "Where in Logan Square should I open a café?",
 ];
 
-function useExamples() {
+const useExamples = () => {
   const [examples, setExamples] = useState<string[]>(DEMO ? [] : EXAMPLES);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -26,29 +43,30 @@ function useExamples() {
       });
   }, []);
   return { examples, failed };
-}
+};
 
-export function AskPage({ runs = DEMO ? demoRuns : liveRuns }: { runs?: RunSource }) {
-  const [view, dispatch] = useReducer(runReducer, initialRun);
+export const AskPage = ({ runs = DEMO ? demoRuns : liveRuns }: { runs?: RunSource }) => {
+  const [conversation, dispatch] = useReducer(conversationReducer, initialConversation);
   const [draft, setDraft] = useState("");
   const { examples, failed: examplesFailed } = useExamples();
-  const run = useRef<RunHandle | null>(null);
+  const debug = isDebug(useSearchParams()[0]);
+  const activeRun = useRef<RunHandle | null>(null);
   const [canSkip, setCanSkip] = useState(false);
-  useEffect(() => () => run.current?.stop(), []);
+  useEffect(() => () => activeRun.current?.stop(), []);
 
-  const running = view.status === "running";
+  const running = conversation.runs.at(-1)?.status === "running";
 
   const ask = (text: string) => {
     const question = text.trim();
     if (!question || running) return;
-    run.current?.stop();
+    activeRun.current?.stop();
     dispatch({ type: "asked", question });
     setDraft("");
-    run.current = runs(question, null, {
+    activeRun.current = runs(question, conversation.threadId, {
       onEvent: (event) => dispatch({ type: "event", event }),
       onError: (message) => dispatch({ type: "unreachable", message }),
     });
-    setCanSkip(Boolean(run.current.skip));
+    setCanSkip(Boolean(activeRun.current.skip));
   };
 
   const submit = (e: FormEvent) => {
@@ -96,28 +114,45 @@ export function AskPage({ runs = DEMO ? demoRuns : liveRuns }: { runs?: RunSourc
         </form>
       )}
 
-      {view.question && (
-        <Paper bg="gray.1" px="md" py="xs" radius="lg" maw="80%" style={{ alignSelf: "flex-end" }}>
-          <Text>{view.question}</Text>
+      {conversation.runs.map((run, i) => (
+        <RunBlock
+          key={i}
+          run={run}
+          onFollowUp={ask}
+          busy={running}
+          debug={debug}
+          onSkip={canSkip && run.status === "running" ? () => activeRun.current?.skip?.() : undefined}
+        />
+      ))}
+    </Stack>
+  );
+};
+
+const RunBlock = ({ run, onFollowUp, busy, debug, onSkip }: RunBlockProps) => {
+  return (
+    <>
+      {run.question && (
+        <Paper bg="gray.1" px="md" py="xs" radius="lg" maw="80%" style={{ alignSelf: "flex-end" }} aria-label="You asked">
+          <Text>{run.question}</Text>
         </Paper>
       )}
-      <StepList steps={view.steps} />
-      {running && canSkip && (
-        <Anchor component="button" type="button" size="sm" onClick={() => run.current?.skip?.()} style={{ alignSelf: "flex-start" }}>
+      <StepList steps={run.steps} debug={debug} />
+      {onSkip && (
+        <Anchor component="button" type="button" size="sm" onClick={onSkip} style={{ alignSelf: "flex-start" }}>
           Skip to answer
         </Anchor>
       )}
-      {view.card && <AnswerCard card={view.card} />}
-      {view.status === "failed" && (
+      {run.card && <AnswerCard card={run.card} onFollowUp={onFollowUp} busy={busy} />}
+      {run.status === "failed" && (
         <Alert color="red" variant="light" title="No answer this time">
-          {view.connectionError ?? "The agent could not finish this question. Try a simpler question, or ask again."}
+          {run.connectionError ?? (run.failure && failureText(run.failure))}
         </Alert>
       )}
-    </Stack>
+    </>
   );
-}
+};
 
-function Chips({ examples, disabled, onPick }: { examples: string[]; disabled: boolean; onPick: (q: string) => void }) {
+const Chips = ({ examples, disabled, onPick }: ChipsProps) => {
   return (
     <Group gap="xs">
       {examples.map((example) => (
@@ -127,4 +162,4 @@ function Chips({ examples, disabled, onPick }: { examples: string[]; disabled: b
       ))}
     </Group>
   );
-}
+};
