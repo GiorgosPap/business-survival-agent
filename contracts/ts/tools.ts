@@ -358,6 +358,7 @@ years?: number
 }
 export interface StreetHistoryResult {
 by_year: YearCounts[]
+totals: StreetTotals
 active_on_as_of: number
 /**
  * at most 20
@@ -368,6 +369,14 @@ recent_exits: {
 }
 export interface YearCounts {
 year: number
+openings: number
+exits: number
+lapses: number
+}
+/**
+ * over every year in by_year, so the LLM never has to add
+ */
+export interface StreetTotals {
 openings: number
 exits: number
 lapses: number
@@ -400,4 +409,4 @@ field: string
 problem: string
 }
 
-export const CONTRACT_VERSION = "1.1.0";
+export const CONTRACT_VERSION = "1.2.0";

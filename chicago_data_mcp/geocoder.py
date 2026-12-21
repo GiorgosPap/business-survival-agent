@@ -8,6 +8,10 @@ from contracts import ToolError
 from chicago_data_mcp.mcp_result import ToolFailure
 
 
+# The Census Bureau's ID for the City of Chicago. Its name in the response is "Chicago city", not "Chicago".
+CHICAGO_PLACE_GEOID = "1714000"
+
+
 @dataclass(frozen=True)
 class GeocodedAddress:
     matched_address: str
@@ -46,7 +50,7 @@ class CensusGeocoder:
         match = matches[0]
         geographies = match["geographies"]
         places = geographies.get("Incorporated Places", [])
-        if not any(place.get("NAME") == "Chicago" for place in places):
+        if not any(place.get("GEOID") == CHICAGO_PLACE_GEOID for place in places):
             raise ToolFailure(ToolError(code="OUTSIDE_CHICAGO", message="the address given is outside Chicago"))
         tracts = geographies.get("Census Tracts", [])
         if not tracts:

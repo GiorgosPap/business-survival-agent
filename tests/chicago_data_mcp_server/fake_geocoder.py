@@ -18,7 +18,7 @@ _IN_CHICAGO_RESPONSE = {
                 "matchedAddress": "2200 N MILWAUKEE AVE, CHICAGO, IL, 60647",
                 "coordinates": {"x": -87.7076, "y": 41.9289},
                 "geographies": {
-                    "Incorporated Places": [{"NAME": "Chicago"}],
+                    "Incorporated Places": [{"NAME": "Chicago city", "GEOID": "1714000"}],
                     "Census Tracts": [{"GEOID": "17031211700"}],
                 },
             }
@@ -33,7 +33,7 @@ _OUTSIDE_CHICAGO_RESPONSE = {
                 "matchedAddress": "1 INFINITE LOOP, CUPERTINO, CA, 95014",
                 "coordinates": {"x": -122.0312, "y": 37.3318},
                 "geographies": {
-                    "Incorporated Places": [{"NAME": "Cupertino"}],
+                    "Incorporated Places": [{"NAME": "Cupertino city", "GEOID": "0617610"}],
                     "Census Tracts": [{"GEOID": "06085504506"}],
                 },
             }

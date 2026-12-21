@@ -24,6 +24,11 @@ class Matching:
     ambiguity_margin: float = field(default_factory=lambda: _env_float("AMBIGUITY_MARGIN", "0.1"))
 
 
+# A licence stays "active" this long after it expires, because many renewals are recorded late (ADR 0001):
+# of the unbroken ones, 60-75% are recorded by the expiry date and 85-92% within 90 days (2016-25).
+LATE_RENEWAL_DAYS = 90
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str = field(

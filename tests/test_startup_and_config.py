@@ -68,7 +68,7 @@ async def test_the_result_names_the_prompt_hashes_and_the_model_per_role(make_ha
 
     tool_set = json.dumps({name: t.description for name, t in TOOLS.items()}, sort_keys=True)
     assert result.prompt_hashes == {
-        "tool_caller": sha8(prompts.TOOL_CALLER),
+        "tool_caller": sha8(prompts.TOOL_CALLER + prompts.PREDICTS + prompts.CANNOT_PREDICT),
         "final_answer": sha8(prompts.FINAL_ANSWER),
         "tools": sha8(tool_set),
     }
@@ -125,5 +125,11 @@ def test_server_urls_come_from_config_overridable_by_the_environment(monkeypatch
     config = Config()
 
     assert config.servers["models-mcp"] == "http://models.internal:9000/mcp"
-    assert set(config.servers) == {"chicago-data-mcp", "places-mcp", "models-mcp"}
+    assert set(config.servers) == {"chicago-data-mcp", "models-mcp"}
     assert config.routing["score_openings"] == "models-mcp"
+
+
+def test_reasoning_for_the_final_answer_can_be_turned_off_by_the_environment(monkeypatch):
+    monkeypatch.setenv("FINAL_ANSWER_REASONING", "false")
+
+    assert Config().models["final_answer"].kwargs["reasoning"] is False

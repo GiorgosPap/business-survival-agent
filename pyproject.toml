@@ -15,14 +15,14 @@ dependencies = [
     "psycopg[binary,pool]>=3.2",
     "fastapi>=0.165.2",
     "uvicorn>=0.55.0",
+    "httpx>=0.29.0",
+    "pyyaml>=6.0.4",
 ]
 
 [dependency-groups]
 dev = [
-    "httpx>=0.29.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
-    "pyyaml>=6.0.4",
 ]
 
 [build-system]
@@ -37,5 +37,5 @@ module-name = ["contracts", "agent", "harness", "api", "chicago_data_mcp"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
-pythonpath = ["tests"]
+pythonpath = [".", "tests"]
 filterwarnings = ["ignore::langchain_core._api.LangChainBetaWarning"]

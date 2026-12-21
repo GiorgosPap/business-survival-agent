@@ -1,8 +1,6 @@
-"""The chicago-data-mcp server (#28): `resolve_location`, `resolve_area` and `find_business`.
+"""The chicago-data-mcp server (#28): `resolve_location`, `resolve_area`, `find_business` and `street_history`.
 
-`street_history` is left for a follow-up ticket; it needs the licence table the Data & labels
-pipeline (#17) has not been built yet. `get_neighbourhood` belongs to the same follow-up, waiting
-on the Features & baselines field lists (#18).
+`get_neighbourhood` is left for a follow-up ticket, waiting on the Features & baselines field lists (#33).
 """
 
 import contextlib
@@ -26,6 +24,7 @@ from chicago_data_mcp.geocoder import CensusGeocoder
 from chicago_data_mcp.location import resolve_location
 from chicago_data_mcp.mcp_result import ToolFailure, to_mcp
 from chicago_data_mcp.query_context import NO_DATA_LOADED, bind_query_context, latest_data_date
+from chicago_data_mcp.street import street_history
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +52,10 @@ def build_app(settings: Settings, db: Database | None = None, geocoder: CensusGe
         db,
         "find_business",
         lambda args, query: find_business(db, settings.matching, args.name_query, args.community_area, query.as_of),
+    )
+
+    _add_tool(
+        server, db, "street_history", lambda args, query: street_history(db, args, query.exclude_business_ids, query.as_of)
     )
 
     @server.resource(LATEST_DATA_DATE_URI)

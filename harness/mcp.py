@@ -19,13 +19,15 @@ class McpServers:
     def __init__(self, urls: Mapping[str, str]) -> None:
         self._clients = {name: MCPAdapter(url).client for name, url in urls.items()}
 
-    async def contract_versions(self) -> dict[str, str]:
-        versions = {}
+    async def describe(self) -> tuple[dict[str, str], set[str]]:
+        """Each server's contract version, and every tool the servers offer between them."""
+        versions, tools = {}, set()
         for name, client in self._clients.items():
             async with client:
                 # #28 publishes the contract version as the server version in the MCP handshake.
                 versions[name] = client.server_info.version
-        return versions
+                tools |= {tool.name for tool in await client.list_tools()}
+        return versions, tools
 
     async def latest_data_date(self, server: str) -> date:
         client = self._clients[server]

@@ -25,9 +25,9 @@ interface ChipsProps {
 }
 
 const EXAMPLES = [
-  "Would a café survive at 1200 N Milwaukee Ave?",
-  "Which of 1200 N Milwaukee Ave and 2000 W Division St is better for a nail salon?",
-  "Where in Logan Square should I open a café?",
+  "How many cafés opened and closed between 1200 and 2000 N Milwaukee Ave in the last 5 years?",
+  "What happened to restaurants between 1800 and 2100 W Division St?",
+  "How many businesses closed from 2300 to 2800 N Milwaukee Ave in the last 3 years?",
 ];
 
 const useExamples = () => {

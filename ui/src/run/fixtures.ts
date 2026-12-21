@@ -118,3 +118,26 @@ export const RETRY_RUN: RunEvent[] = [
   },
   { t: 4200, type: "tool_result", id: "tr_02", ms: 300, ok: { result: { location: CAFE_SITE } } },
 ];
+
+export const HISTORY_RUN: RunEvent[] = [
+  PREDICTION_RUN[0],
+  PREDICTION_RUN[1],
+  {
+    t: 900,
+    type: "answer",
+    answer: {
+      kind: "history",
+      run_id: "run_01",
+      question: "How many cafés opened here?",
+      as_of: "2026-10-31",
+      explanation: { kind: "history", headline: { text: "6 cafés opened and 4 closed." } },
+      history: {
+        by_year: [
+          { year: 2025, openings: 4, exits: 1, lapses: 0 },
+          { year: 2026, openings: 2, exits: 3, lapses: 1 },
+        ],
+        active_on_as_of: 17,
+      },
+    },
+  },
+];

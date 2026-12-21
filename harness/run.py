@@ -6,7 +6,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from agent.prompts import PROMPT_HASHES
-from contracts import CONTRACT_VERSION, AnswerEvent, QueryContext, RunFailed, RunStarted
+from contracts import CONTRACT_VERSION, TOOLS, AnswerEvent, QueryContext, RunFailed, RunStarted
 from harness.budget import Budget
 from harness.config import Config
 from harness.context import RunCtx
@@ -35,18 +35,20 @@ class Harness:
         self._limits = config.limits
         self._clock = config.clock
         self._latest_data_date: date | None = None
+        self._tools: tuple[str, ...] = ()
         self._langfuse = config.langfuse()
         self._shipper = config.evidentrace()
 
     async def start(self) -> None:
-        """Checks every server's contract version and reads the latest data date. Runs once."""
+        """Checks every server's contract version, and reads which tools they serve and the latest data date. Runs once."""
         if self._latest_data_date is not None:
             return
-        versions = await self._servers.contract_versions()
+        versions, served = await self._servers.describe()
         wrong = {name: v for name, v in versions.items() if v != CONTRACT_VERSION}
         if wrong:
             found = ", ".join(f"{name} is {v}" for name, v in wrong.items())
             raise ContractMismatch(f"harness expects contract {CONTRACT_VERSION}; {found}")
+        self._tools = tuple(name for name in TOOLS if name in served)
         self._latest_data_date = await self._servers.latest_data_date(self._config.data_date_server)
 
     async def run(
@@ -78,6 +80,7 @@ class Harness:
             as_of_defaulted=as_of_defaulted,
             servers=self._servers,
             routing=self._routing,
+            tools=self._tools,
             models=self._models,
             events=events,
             budget=budget,

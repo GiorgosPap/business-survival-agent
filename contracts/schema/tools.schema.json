@@ -1,5 +1,5 @@
 {
-  "contract_version": "1.1.0",
+  "contract_version": "1.2.0",
   "tools": {
     "resolve_location": {
       "description_version": 1,
@@ -1432,7 +1432,7 @@
       }
     },
     "street_history": {
-      "description_version": 2,
+      "description_version": 3,
       "args": {
         "properties": {
           "street": {
@@ -1477,6 +1477,29 @@
       },
       "result": {
         "$defs": {
+          "StreetTotals": {
+            "properties": {
+              "openings": {
+                "title": "Openings",
+                "type": "integer"
+              },
+              "exits": {
+                "title": "Exits",
+                "type": "integer"
+              },
+              "lapses": {
+                "title": "Lapses",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "openings",
+              "exits",
+              "lapses"
+            ],
+            "title": "StreetTotals",
+            "type": "object"
+          },
           "YearCounts": {
             "properties": {
               "year": {
@@ -1514,6 +1537,10 @@
             "title": "By Year",
             "type": "array"
           },
+          "totals": {
+            "$ref": "#/$defs/StreetTotals",
+            "description": "over every year in by_year, so the LLM never has to add"
+          },
           "active_on_as_of": {
             "title": "Active On As Of",
             "type": "integer"
@@ -1530,6 +1557,7 @@
         },
         "required": [
           "by_year",
+          "totals",
           "active_on_as_of",
           "recent_exits"
         ],

@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => ({
   server: {
     proxy: {
       // The Runs API (`uv run uvicorn api.main:app --factory --port 8000`) on the same origin, so no CORS.
-      "/api": { target: "http://localhost:8000", rewrite: (path) => path.replace(/^\/api/, "") },
+      "/api": { target: process.env.API_URL ?? "http://localhost:8000", rewrite: (path) => path.replace(/^\/api/, "") },
     },
   },
   test: {

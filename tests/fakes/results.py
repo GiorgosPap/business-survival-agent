@@ -80,6 +80,7 @@ def street_history_result() -> dict[str, Any]:
             {"year": 2023, "openings": 4, "exits": 1, "lapses": 0},
             {"year": 2024, "openings": 2, "exits": 3, "lapses": 1},
         ],
+        "totals": {"openings": 6, "exits": 4, "lapses": 1},
         "active_on_as_of": 17,
         "recent_exits": [],
     }

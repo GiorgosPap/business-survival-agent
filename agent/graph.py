@@ -19,20 +19,21 @@ from harness import nodes
 from harness.context import RunCtx, State
 from harness.retries import model_error, with_model_retry
 
-TOOL_SCHEMAS = [
-    {
+TOOL_SCHEMAS = {
+    t.name: {
         "type": "function",
         "function": {"name": t.name, "description": t.description, "parameters": t.args.model_json_schema()},
     }
     for t in TOOLS.values()
-]
+}
 
 
 async def tool_caller(state: State, runtime: Runtime[RunCtx]) -> State:
     if "failure" in (spent := runtime.context.budget.check()):
         return spent
     runtime.context.events.phase("planning")
-    model = with_model_retry(runtime.context.models["tool_caller"].bind_tools(TOOL_SCHEMAS))
+    schemas = [TOOL_SCHEMAS[name] for name in runtime.context.tools]
+    model = with_model_retry(runtime.context.models["tool_caller"].bind_tools(schemas))
     try:
         message = await model.ainvoke(state["messages"], {"metadata": {"role": "tool_caller"}})
     except Exception as e:

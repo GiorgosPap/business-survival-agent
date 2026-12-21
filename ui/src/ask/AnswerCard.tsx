@@ -1,7 +1,7 @@
 import { Anchor, Badge, Box, Button, Card, Group, List, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import type { ReactNode } from "react";
-import type { AnswerView, EvidenceClaim, LookalikeRow, PredictionView } from "../run/answerView";
+import type { AnswerView, EvidenceClaim, HistoryView, LookalikeRow, PredictionView } from "../run/answerView";
 import type { FeatureReading } from "../run/features";
 
 /** Layout A from #11: the verdict first, the detail below. */
@@ -19,6 +19,7 @@ export const AnswerCard = ({
       <Stack gap="md">
         <Text fw={500}>{card.headline}</Text>
         {card.prediction && <Prediction prediction={card.prediction} />}
+        {card.history && <History history={card.history} />}
         <Evidence claims={card.evidence} />
         {card.followUps.length > 0 && (
           <Group gap="xs">
@@ -85,6 +86,39 @@ const Prediction = ({ prediction }: { prediction: PredictionView }) => {
         </Text>
       )}
       {showLookalikes && <LookalikeTable rows={rows} />}
+    </>
+  );
+};
+
+const History = ({ history }: { history: HistoryView }) => {
+  return (
+    <>
+      <Group align="baseline" gap="sm">
+        <Title order={2} fz={48} lh={1}>
+          {history.active}
+        </Title>
+        <Text c="dimmed">open on {history.asOf}</Text>
+      </Group>
+      <Table fz="sm" aria-label="Openings and closings per year">
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Year</Table.Th>
+            <Table.Th>Opened</Table.Th>
+            <Table.Th>Closed or not renewed</Table.Th>
+            <Table.Th>Came back after over a year</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {history.years.map((y) => (
+            <Table.Tr key={y.year}>
+              <Table.Td>{y.year}</Table.Td>
+              <Table.Td>{y.opened}</Table.Td>
+              <Table.Td>{y.closed}</Table.Td>
+              <Table.Td>{y.lapsed}</Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
     </>
   );
 };
