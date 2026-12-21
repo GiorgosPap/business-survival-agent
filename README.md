@@ -164,7 +164,8 @@ A test fails when the types and the schema are not the same.
 To run the UI tests, use `npm test`. To do a check of the types, use `npm run typecheck`.
 
 The replay demo is the same UI. It does not use the API. It replays the Runs in `ui/public/data/runs/`.
-GitHub Actions deploys it to GitHub Pages from `main` (Settings → Pages → Source: GitHub Actions).
+The `pages` workflow deploys it to GitHub Pages. Start it manually, after real Runs are recorded (#72).
+Before the first deploy, set Settings → Pages → Source to GitHub Actions. The deploy replaces the prototype site.
 
 | Command | Result |
 |---|---|

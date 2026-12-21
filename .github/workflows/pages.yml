@@ -1,7 +1,6 @@
 name: pages
+# Manual only: the shipped Runs are hand-written (#72), and a deploy replaces the prototype served from docs/.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
