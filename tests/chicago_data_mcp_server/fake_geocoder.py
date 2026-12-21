@@ -3,7 +3,7 @@
 import contextlib
 import json
 import threading
-from collections.abc import AsyncIterator
+from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -67,8 +67,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-@contextlib.asynccontextmanager
-async def serve_fake_geocoder() -> AsyncIterator[str]:
+@contextlib.contextmanager
+def serve_fake_geocoder() -> Iterator[str]:
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
