@@ -1,4 +1,4 @@
-"""The read-only connection pool. Every query goes through a `*_as_of` SQL function (#28, #35)."""
+"""The connection pool. Every query goes through a `*_as_of` SQL function (#28, #35)."""
 
 from collections.abc import Sequence
 from typing import Any

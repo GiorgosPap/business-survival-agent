@@ -15,20 +15,46 @@ export const PREDICTION: Answer = {
       text: "A café here has a better-than-average chance of lasting its first licence term.",
       refs: [{ tool_result: "tr_02", path: "/openings/0/p" }],
     },
+    claims: [
+      {
+        text: "7 similar businesses closed within 400 m in the last year.",
+        refs: [{ tool_result: "tr_02", path: "/openings/0/drivers/1/value" }],
+      },
+    ],
+    follow_ups: ["What about a bakery instead?", "What happened on this street?"],
   },
-  caveats: ["as_of_today"],
+  caveats: ["as_of_today", "that_not_why"],
   prediction: {
     location: CAFE_SITE,
     category: "cafes",
     p: 0.612,
     interval: [0.55, 0.67],
     category_average: { value: 0.58, range: [0.52, 0.64] },
-    low_confidence: [],
-    drivers: [{ feature: "exits_400m", value: 7, direction: "down" }],
+    low_confidence: ["near_category_average"],
+    drivers: [
+      { feature: "same_category_150m", value: 2, direction: "up" },
+      { feature: "exits_400m", value: 7, direction: "down" },
+      { feature: "cta_distance_m", value: 220, direction: "up" },
+    ],
     seen_in_training: false,
-    lookalikes: { results: [], vote: { survived: 3, of: 5, share: 0.6 } },
+    lookalikes: {
+      results: [
+        {
+          business_id: "b_17",
+          rank: 1,
+          distance_m: 640,
+          opening_month: "2021-05",
+          community_area: 24,
+          outcome: "survival",
+          matched: [{ feature: "exits_400m", value: 6, query_value: 7 }],
+        },
+      ],
+      vote: { survived: 3, of: 5, share: 0.6 },
+    },
   },
 };
+
+const SCORED = { openings: [PREDICTION.prediction], too_close_to_call: [] };
 
 /** A prediction Run as the API streams it (same order as tests/test_api.py). */
 export const PREDICTION_RUN: RunEvent[] = [
@@ -57,8 +83,8 @@ export const PREDICTION_RUN: RunEvent[] = [
     tool: "score_openings",
     args: { openings: [{ location: CAFE_SITE, category: "cafes" }] },
   },
-  { t: 5900, type: "tool_result", id: "tr_02", ms: 700, ok: { result: { openings: [] } } },
+  { t: 5900, type: "tool_result", id: "tr_02", ms: 700, ok: { result: SCORED } },
   { t: 6000, type: "phase", phase: "writing" },
   { t: 14000, type: "phase", phase: "checking" },
-  { t: 14100, type: "answer", answer: { ...PREDICTION } },
+  { t: 14100, type: "answer", answer: { ...PREDICTION }, trace_url: "http://localhost:3000/project/p1/traces/abc" },
 ];
