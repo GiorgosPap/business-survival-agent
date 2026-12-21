@@ -7,5 +7,5 @@
 services:
   postgres:
     volumes:
-      - ./chicago_data_mcp/sql/stub_as_of.sql:/docker-entrypoint-initdb.d/03_stub_as_of.sql
-      - ./chicago_data_mcp/sql/fixtures.sql:/docker-entrypoint-initdb.d/04_fixtures.sql
+      - ./chicago_data_mcp/sql/stub_as_of.sql:/docker-entrypoint-initdb.d/02_stub_as_of.sql
+      - ./chicago_data_mcp/sql/fixtures.sql:/docker-entrypoint-initdb.d/03_fixtures.sql

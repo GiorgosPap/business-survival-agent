@@ -7,6 +7,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY contracts/ contracts/
 COPY agent/ agent/
+COPY api/ api/
 COPY harness/ harness/
 COPY chicago_data_mcp/ chicago_data_mcp/
 

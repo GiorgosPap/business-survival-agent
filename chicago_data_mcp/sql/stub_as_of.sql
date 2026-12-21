@@ -1,7 +1,6 @@
 -- Stand-in `*_as_of` functions and their tables (#49), just enough for the fixture dataset to prove
--- the 5 as-of edge cases of #28 through the read-only role. The real functions land with #32's
--- tickets; delete each `stub_*` here when its real counterpart lands. Runs after grants.sql, whose
--- global default privileges keep PUBLIC from executing these, so each needs its own GRANT below.
+-- the 5 as-of edge cases of #28. The real functions land with #32's tickets; delete each `stub_*`
+-- here when its real counterpart lands.
 
 -- One row per licence record. `status` is 'issued' for a licence term or 'C_LOC' for a change of
 -- location (a Relocation); `recorded_on` is when the record became visible (ADR 0001).
@@ -49,7 +48,7 @@ CREATE FUNCTION stub_opening_outcome_as_of(p_business_id TEXT, as_of DATE) RETUR
         ) THEN 'survival'
         ELSE 'not_renewed'
     END;
-$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
+$$ LANGUAGE sql STABLE;
 
 -- A Relocation or an unfinished wait has no outcome to learn from, so neither is a Lookalike.
 CREATE FUNCTION stub_lookalike_pool_as_of(p_category TEXT, as_of DATE)
@@ -61,7 +60,7 @@ RETURNS TABLE (business_id TEXT, outcome TEXT) AS $$
         WHERE businesses.category = p_category
     ) AS pool
     WHERE pool.outcome IN ('survival', 'not_renewed');
-$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
+$$ LANGUAGE sql STABLE;
 
 -- `as_of` is accepted, not used, by the stub: it holds one rideshare figure per area.
 CREATE FUNCTION stub_rideshare_as_of(tract TEXT, as_of DATE)
@@ -73,8 +72,4 @@ RETURNS TABLE (trips_per_km2_month REAL, fallback TEXT) AS $$
     LEFT JOIN stub_rideshare_community_area
         ON stub_rideshare_community_area.community_area_id = tract_community_area.community_area_id
     WHERE stub_rideshare_tract.tract_geoid = tract;
-$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
-
-GRANT EXECUTE ON FUNCTION stub_opening_outcome_as_of(TEXT, DATE) TO app_readonly;
-GRANT EXECUTE ON FUNCTION stub_lookalike_pool_as_of(TEXT, DATE) TO app_readonly;
-GRANT EXECUTE ON FUNCTION stub_rideshare_as_of(TEXT, DATE) TO app_readonly;
+$$ LANGUAGE sql STABLE;

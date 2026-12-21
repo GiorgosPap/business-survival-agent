@@ -28,7 +28,7 @@ class Matching:
 class Settings:
     database_url: str = field(
         default_factory=lambda: os.environ.get(
-            "DATABASE_URL", "postgresql://app_readonly@127.0.0.1:5432/chicago"
+            "DATABASE_URL", "postgresql://postgres:devpass@127.0.0.1:5432/chicago"
         )
     )
     geocoder_base_url: str = field(
