@@ -79,6 +79,7 @@ export interface AnswerEvent {
 t: number
 type: "answer"
 answer: Answer
+trace_url?: (string | null)
 }
 /**
  * the Answer (#11) as JSON
@@ -183,6 +184,7 @@ highlighted_total: number
  * at most 10, best p0 first
  */
 highlighted: HighlightedCell[]
+ui?: (ScanAreaUi | null)
 }
 export interface HighlightedCell {
 cell: string
@@ -192,6 +194,16 @@ p: number
  * @maxItems 2
  */
 interval: [number, number]
+}
+/**
+ * The full scored grid, for the heat map: the LLM sees only `highlighted`.
+ */
+export interface ScanAreaUi {
+grid: GridCell[]
+}
+export interface GridCell {
+cell: string
+p: number
 }
 export interface History {
 by_year: YearCounts[]

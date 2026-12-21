@@ -2,7 +2,7 @@ import { Alert, Button, Group, Paper, Stack, Text, Textarea } from "@mantine/cor
 import { type FormEvent, useEffect, useReducer, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { failureText } from "../run/messages";
-import { initialRun, runReducer } from "../run/reducer";
+import { conversationReducer, initialConversation, type RunView } from "../run/reducer";
 import { liveRuns, type RunSource } from "../run/runSource";
 import { AnswerCard } from "./AnswerCard";
 import { isDebug } from "./debug";
@@ -14,14 +14,14 @@ const EXAMPLES = [
   "Where in Logan Square should I open a café?",
 ];
 
-export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
-  const [view, dispatch] = useReducer(runReducer, initialRun);
+export const AskPage = ({ runs = liveRuns }: { runs?: RunSource }) => {
+  const [conversation, dispatch] = useReducer(conversationReducer, initialConversation);
   const [draft, setDraft] = useState("");
   const debug = isDebug(useSearchParams()[0]);
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
-  const running = view.status === "running";
+  const running = conversation.runs.at(-1)?.status === "running";
 
   const ask = (text: string) => {
     const question = text.trim();
@@ -29,7 +29,7 @@ export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
     stop.current?.();
     dispatch({ type: "asked", question });
     setDraft("");
-    stop.current = runs(question, null, {
+    stop.current = runs(question, conversation.threadId, {
       onEvent: (event) => dispatch({ type: "event", event }),
       onError: (message) => dispatch({ type: "unreachable", message }),
     });
@@ -71,18 +71,35 @@ export function AskPage({ runs = liveRuns }: { runs?: RunSource }) {
         </Stack>
       </form>
 
-      {view.question && (
-        <Paper bg="gray.1" px="md" py="xs" radius="lg" maw="80%" style={{ alignSelf: "flex-end" }}>
-          <Text>{view.question}</Text>
-        </Paper>
-      )}
-      <StepList steps={view.steps} debug={debug} />
-      {view.card && <AnswerCard card={view.card} />}
-      {view.status === "failed" && (
-        <Alert color="red" variant="light" title="No answer this time">
-          {view.connectionError ?? (view.failure && failureText(view.failure))}
-        </Alert>
-      )}
+      {conversation.runs.map((run, i) => (
+        <RunBlock key={i} run={run} onFollowUp={ask} busy={running} debug={debug} />
+      ))}
     </Stack>
   );
+};
+
+interface RunBlockProps {
+  run: RunView;
+  onFollowUp: (question: string) => void;
+  busy: boolean;
+  debug: boolean;
 }
+
+const RunBlock = ({ run, onFollowUp, busy, debug }: RunBlockProps) => {
+  return (
+    <>
+      {run.question && (
+        <Paper bg="gray.1" px="md" py="xs" radius="lg" maw="80%" style={{ alignSelf: "flex-end" }} aria-label="You asked">
+          <Text>{run.question}</Text>
+        </Paper>
+      )}
+      <StepList steps={run.steps} debug={debug} />
+      {run.card && <AnswerCard card={run.card} onFollowUp={onFollowUp} busy={busy} />}
+      {run.status === "failed" && (
+        <Alert color="red" variant="light" title="No answer this time">
+          {run.connectionError ?? (run.failure && failureText(run.failure))}
+        </Alert>
+      )}
+    </>
+  );
+};

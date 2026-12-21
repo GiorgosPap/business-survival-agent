@@ -4,6 +4,7 @@ Tracing is on when `LANGFUSE_PUBLIC_KEY` is set (with `LANGFUSE_SECRET_KEY` and 
 """
 
 import contextlib
+import logging
 import os
 from collections.abc import Iterator
 from typing import Any
@@ -14,6 +15,8 @@ from langfuse import Langfuse, propagate_attributes
 from langfuse.langchain import CallbackHandler
 
 from harness.guards import h3_ids
+
+log = logging.getLogger(__name__)
 
 
 def default_langfuse() -> Langfuse | None:
@@ -44,6 +47,17 @@ class RunTrace:
             self.trace_id = self._langfuse.get_current_trace_id()
             yield
         self._langfuse.flush()
+
+    def url(self) -> str | None:
+        """The trace's page in the Langfuse UI, or None when tracing is off or Langfuse cannot be reached."""
+        if self._langfuse is None or self.trace_id is None:
+            return None
+        try:
+            # Looks up the project ID once per client, over the network.
+            return self._langfuse.get_trace_url(trace_id=self.trace_id)
+        except Exception as e:
+            log.warning("no Langfuse trace link: %s: %s", type(e).__name__, e)
+            return None
 
     def callbacks(self) -> list[BaseCallbackHandler]:
         if self._langfuse is None:

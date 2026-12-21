@@ -8,7 +8,7 @@ const MARK: Record<StepStatus, { glyph: string; color: string; label: string }> 
   error: { glyph: "✗", color: "red", label: "failed" },
 };
 
-function StepLine({ step, debug }: { step: Step; debug: boolean }) {
+const StepLine = ({ step, debug }: { step: Step; debug: boolean }) => {
   const [open, { toggle }] = useDisclosure(false);
   const mark = MARK[step.status];
   const details = debug && step.kind === "tool";
@@ -37,9 +37,9 @@ function StepLine({ step, debug }: { step: Step; debug: boolean }) {
       )}
     </Stack>
   );
-}
+};
 
-export function StepList({ steps, debug = false }: { steps: Step[]; debug?: boolean }) {
+export const StepList = ({ steps, debug = false }: { steps: Step[]; debug?: boolean }) => {
   if (!steps.length) return null;
   return (
     <Stack gap={4} component="ol" aria-label="Steps" style={{ listStyle: "none", padding: 0, margin: 0 }}>
@@ -48,4 +48,4 @@ export function StepList({ steps, debug = false }: { steps: Step[]; debug?: bool
       ))}
     </Stack>
   );
-}
+};

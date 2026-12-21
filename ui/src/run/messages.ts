@@ -1,5 +1,10 @@
 import type { RunFailed, ToolError } from "../contracts/event";
 
+export interface Failure {
+  why: string;
+  hint: string;
+}
+
 export const TOOL_ERROR_REASONS: Record<ToolError["code"], string> = {
   OUTSIDE_CHICAGO: "That place is outside Chicago",
   ADDRESS_NOT_FOUND: "Address not found",
@@ -13,11 +18,6 @@ export const TOOL_ERROR_REASONS: Record<ToolError["code"], string> = {
 
 export const toolErrorWhy = (code: ToolError["code"], runEnded: boolean) =>
   runEnded ? TOOL_ERROR_REASONS[code] : `${TOOL_ERROR_REASONS[code]}, trying again`;
-
-export interface Failure {
-  why: string;
-  hint: string;
-}
 
 const SIMPLIFY = "Try a simpler question.";
 const RETRY = "Try asking again.";
