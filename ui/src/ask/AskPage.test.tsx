@@ -1,9 +1,10 @@
 import { MantineProvider } from "@mantine/core";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunEvent } from "../contracts/event";
-import { PREDICTION_RUN, QUESTION } from "../run/fixtures";
+import { PREDICTION_RUN, QUESTION, RETRY_RUN } from "../run/fixtures";
 import type { RunHandlers, RunSource } from "../run/runSource";
 import { AskPage } from "./AskPage";
 
@@ -17,17 +18,19 @@ const fakeRuns = () => {
   return { source, started, play };
 };
 
-const renderAsk = (source: RunSource) => {
+const renderAsk = (source: RunSource, url = "/") => {
   render(
     <MantineProvider>
-      <AskPage runs={source} />
+      <MemoryRouter initialEntries={[url]}>
+        <AskPage runs={source} />
+      </MemoryRouter>
     </MantineProvider>,
   );
 };
 
-const askAndAnswer = async () => {
+const askAndAnswer = async (url?: string) => {
   const runs = fakeRuns();
-  renderAsk(runs.source);
+  renderAsk(runs.source, url);
   await userEvent.type(screen.getByRole("textbox", { name: "Your question" }), QUESTION);
   await userEvent.click(screen.getByRole("button", { name: "Ask" }));
   runs.play(PREDICTION_RUN);
@@ -120,5 +123,28 @@ describe("a Conversation", () => {
     const runs = await askAndAnswer();
     await userEvent.type(screen.getByRole("textbox", { name: "Your question" }), "And a bakery?{Enter}");
     expect(runs.started.at(-1)).toMatchObject({ question: "And a bakery?", threadId: "th_01" });
+  });
+
+  it("says why a follow-up failed, and keeps the first Run's card", async () => {
+    const runs = await askAndAnswer();
+    await userEvent.type(screen.getByRole("textbox", { name: "Your question" }), "And a bakery?{Enter}");
+    runs.play([...RETRY_RUN.slice(0, 4), { t: 9000, type: "run_failed", reason: "tool_calls" }]);
+
+    expect(screen.getAllByRole("article", { name: "Answer" })).toHaveLength(1);
+    expect(screen.getByRole("alert").textContent).toContain("It needed more than 12 data lookups. Try a simpler question.");
+    expect(screen.getByText("Address not found")).toBeTruthy();
+  });
+});
+
+describe("debug mode", () => {
+  it("shows a tool step's raw call and result with ?debug=1", async () => {
+    await askAndAnswer("/?debug=1");
+    await userEvent.click(screen.getAllByRole("button", { name: "details" })[0]);
+    expect(screen.getByText(/"type": "tool_call"/).textContent).toContain('"type": "tool_result"');
+  });
+
+  it("has no details toggle without it", async () => {
+    await askAndAnswer();
+    expect(screen.queryByRole("button", { name: "details" })).toBeNull();
   });
 });

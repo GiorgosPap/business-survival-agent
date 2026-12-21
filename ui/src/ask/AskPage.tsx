@@ -1,8 +1,11 @@
 import { Alert, Button, Group, Paper, Stack, Text, Textarea } from "@mantine/core";
 import { type FormEvent, useEffect, useReducer, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { failureText } from "../run/messages";
 import { conversationReducer, initialConversation, type RunView } from "../run/reducer";
 import { liveRuns, type RunSource } from "../run/runSource";
 import { AnswerCard } from "./AnswerCard";
+import { isDebug } from "./debug";
 import { StepList } from "./StepList";
 
 const EXAMPLES = [
@@ -14,6 +17,7 @@ const EXAMPLES = [
 export const AskPage = ({ runs = liveRuns }: { runs?: RunSource }) => {
   const [conversation, dispatch] = useReducer(conversationReducer, initialConversation);
   const [draft, setDraft] = useState("");
+  const debug = isDebug(useSearchParams()[0]);
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
@@ -68,13 +72,20 @@ export const AskPage = ({ runs = liveRuns }: { runs?: RunSource }) => {
       </form>
 
       {conversation.runs.map((run, i) => (
-        <RunBlock key={i} run={run} onFollowUp={ask} busy={running} />
+        <RunBlock key={i} run={run} onFollowUp={ask} busy={running} debug={debug} />
       ))}
     </Stack>
   );
 };
 
-const RunBlock = ({ run, onFollowUp, busy }: { run: RunView; onFollowUp: (question: string) => void; busy: boolean }) => {
+interface RunBlockProps {
+  run: RunView;
+  onFollowUp: (question: string) => void;
+  busy: boolean;
+  debug: boolean;
+}
+
+const RunBlock = ({ run, onFollowUp, busy, debug }: RunBlockProps) => {
   return (
     <>
       {run.question && (
@@ -82,11 +93,11 @@ const RunBlock = ({ run, onFollowUp, busy }: { run: RunView; onFollowUp: (questi
           <Text>{run.question}</Text>
         </Paper>
       )}
-      <StepList steps={run.steps} />
+      <StepList steps={run.steps} debug={debug} />
       {run.card && <AnswerCard card={run.card} onFollowUp={onFollowUp} busy={busy} />}
       {run.status === "failed" && (
         <Alert color="red" variant="light" title="No answer this time">
-          {run.connectionError ?? "The agent could not finish this question. Try a simpler question, or ask again."}
+          {run.connectionError ?? (run.failure && failureText(run.failure))}
         </Alert>
       )}
     </>
