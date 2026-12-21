@@ -1,12 +1,28 @@
-import { Alert, Button, Group, Paper, Stack, Text, Textarea } from "@mantine/core";
+import { Alert, Anchor, Button, Group, Paper, Stack, Text, Textarea } from "@mantine/core";
 import { type FormEvent, useEffect, useReducer, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { DEMO, RUN_LOCALLY_URL } from "../demo";
+import { demoRuns, loadDemoIndex } from "../run/demoRuns";
 import { failureText } from "../run/messages";
 import { conversationReducer, initialConversation, type RunView } from "../run/reducer";
-import { liveRuns, type RunSource } from "../run/runSource";
+import { liveRuns, type RunHandle, type RunSource } from "../run/runSource";
 import { AnswerCard } from "./AnswerCard";
 import { isDebug } from "./debug";
 import { StepList } from "./StepList";
+
+interface RunBlockProps {
+  run: RunView;
+  onFollowUp: (question: string) => void;
+  busy: boolean;
+  debug: boolean;
+  onSkip?: () => void;
+}
+
+interface ChipsProps {
+  examples: string[];
+  disabled: boolean;
+  onPick: (question: string) => void;
+}
 
 const EXAMPLES = [
   "Would a café survive at 1200 N Milwaukee Ave?",
@@ -14,25 +30,43 @@ const EXAMPLES = [
   "Where in Logan Square should I open a café?",
 ];
 
-export const AskPage = ({ runs = liveRuns }: { runs?: RunSource }) => {
+const useExamples = () => {
+  const [examples, setExamples] = useState<string[]>(DEMO ? [] : EXAMPLES);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!DEMO) return;
+    loadDemoIndex()
+      .then((runs) => setExamples(runs.map((r) => r.question)))
+      .catch((error: unknown) => {
+        console.error(error);
+        setFailed(true);
+      });
+  }, []);
+  return { examples, failed };
+};
+
+export const AskPage = ({ runs = DEMO ? demoRuns : liveRuns }: { runs?: RunSource }) => {
   const [conversation, dispatch] = useReducer(conversationReducer, initialConversation);
   const [draft, setDraft] = useState("");
+  const { examples, failed: examplesFailed } = useExamples();
   const debug = isDebug(useSearchParams()[0]);
-  const stop = useRef<(() => void) | null>(null);
-  useEffect(() => () => stop.current?.(), []);
+  const activeRun = useRef<RunHandle | null>(null);
+  const [canSkip, setCanSkip] = useState(false);
+  useEffect(() => () => activeRun.current?.stop(), []);
 
   const running = conversation.runs.at(-1)?.status === "running";
 
   const ask = (text: string) => {
     const question = text.trim();
     if (!question || running) return;
-    stop.current?.();
+    activeRun.current?.stop();
     dispatch({ type: "asked", question });
     setDraft("");
-    stop.current = runs(question, conversation.threadId, {
+    activeRun.current = runs(question, conversation.threadId, {
       onEvent: (event) => dispatch({ type: "event", event }),
       onError: (message) => dispatch({ type: "unreachable", message }),
     });
+    setCanSkip(Boolean(activeRun.current.skip));
   };
 
   const submit = (e: FormEvent) => {
@@ -42,50 +76,59 @@ export const AskPage = ({ runs = liveRuns }: { runs?: RunSource }) => {
 
   return (
     <Stack gap="lg">
-      <form onSubmit={submit}>
+      {DEMO ? (
         <Stack gap="xs">
-          <Group align="flex-end" wrap="nowrap">
-            <Textarea
-              flex={1}
-              autosize
-              minRows={1}
-              aria-label="Your question"
-              placeholder="Ask about opening a business at a Chicago address"
-              value={draft}
-              onChange={(e) => setDraft(e.currentTarget.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
-              }}
-            />
-            <Button type="submit" disabled={running || !draft.trim()}>
-              Ask
-            </Button>
-          </Group>
-          <Group gap="xs">
-            {EXAMPLES.map((example) => (
-              <Button key={example} variant="light" size="compact-sm" radius="xl" disabled={running} onClick={() => ask(example)}>
-                {example}
-              </Button>
-            ))}
-          </Group>
+          <Alert variant="light">
+            Demo: replays real recorded runs. <Anchor href={RUN_LOCALLY_URL}>Run it locally</Anchor> to ask your own
+            questions.
+          </Alert>
+          {examplesFailed && (
+            <Alert color="red" variant="light">
+              Could not load the recorded questions. Reload the page to try again.
+            </Alert>
+          )}
+          <Chips examples={examples} disabled={running} onPick={ask} />
         </Stack>
-      </form>
+      ) : (
+        <form onSubmit={submit}>
+          <Stack gap="xs">
+            <Group align="flex-end" wrap="nowrap">
+              <Textarea
+                flex={1}
+                autosize
+                minRows={1}
+                aria-label="Your question"
+                placeholder="Ask about opening a business at a Chicago address"
+                value={draft}
+                onChange={(e) => setDraft(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
+                }}
+              />
+              <Button type="submit" disabled={running || !draft.trim()}>
+                Ask
+              </Button>
+            </Group>
+            <Chips examples={examples} disabled={running} onPick={ask} />
+          </Stack>
+        </form>
+      )}
 
       {conversation.runs.map((run, i) => (
-        <RunBlock key={i} run={run} onFollowUp={ask} busy={running} debug={debug} />
+        <RunBlock
+          key={i}
+          run={run}
+          onFollowUp={ask}
+          busy={running}
+          debug={debug}
+          onSkip={canSkip && run.status === "running" ? () => activeRun.current?.skip?.() : undefined}
+        />
       ))}
     </Stack>
   );
 };
 
-interface RunBlockProps {
-  run: RunView;
-  onFollowUp: (question: string) => void;
-  busy: boolean;
-  debug: boolean;
-}
-
-const RunBlock = ({ run, onFollowUp, busy, debug }: RunBlockProps) => {
+const RunBlock = ({ run, onFollowUp, busy, debug, onSkip }: RunBlockProps) => {
   return (
     <>
       {run.question && (
@@ -94,6 +137,11 @@ const RunBlock = ({ run, onFollowUp, busy, debug }: RunBlockProps) => {
         </Paper>
       )}
       <StepList steps={run.steps} debug={debug} />
+      {onSkip && (
+        <Anchor component="button" type="button" size="sm" onClick={onSkip} style={{ alignSelf: "flex-start" }}>
+          Skip to answer
+        </Anchor>
+      )}
       {run.card && <AnswerCard card={run.card} onFollowUp={onFollowUp} busy={busy} />}
       {run.status === "failed" && (
         <Alert color="red" variant="light" title="No answer this time">
@@ -101,5 +149,17 @@ const RunBlock = ({ run, onFollowUp, busy, debug }: RunBlockProps) => {
         </Alert>
       )}
     </>
+  );
+};
+
+const Chips = ({ examples, disabled, onPick }: ChipsProps) => {
+  return (
+    <Group gap="xs">
+      {examples.map((example) => (
+        <Button key={example} variant="light" size="compact-sm" radius="xl" disabled={disabled} onClick={() => onPick(example)}>
+          {example}
+        </Button>
+      ))}
+    </Group>
   );
 };

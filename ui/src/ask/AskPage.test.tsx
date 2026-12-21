@@ -12,7 +12,7 @@ const fakeRuns = () => {
   const started: { question: string; threadId: string | null; handlers: RunHandlers }[] = [];
   const source: RunSource = (question, threadId, handlers) => {
     started.push({ question, threadId, handlers });
-    return () => {};
+    return { stop: () => {} };
   };
   const play = (events: RunEvent[]) => act(() => events.forEach((e) => started.at(-1)!.handlers.onEvent(e)));
   return { source, started, play };

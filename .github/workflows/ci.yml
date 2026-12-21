@@ -34,11 +34,14 @@ jobs:
         working-directory: ui
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: ui/.nvmrc
           cache: npm
           cache-dependency-path: ui/package-lock.json
       - run: npm ci
-      - run: npx vitest run
-      - run: npx tsc --noEmit -p .
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      # Builds the demo and replays its recorded Runs: no API, no backend.
+      - run: npm run test:e2e

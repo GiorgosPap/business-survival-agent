@@ -1,0 +1,7 @@
+{
+  "runs": [
+    { "id": "cafe-milwaukee", "question": "Would a café survive at 1200 N Milwaukee Ave?" },
+    { "id": "nail-salon-division", "question": "Would a nail salon survive at 2000 W Division St?" },
+    { "id": "bank-refusal", "question": "Will a bank branch survive at 1200 N Milwaukee Ave?" }
+  ]
+}
