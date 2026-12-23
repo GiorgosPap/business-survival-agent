@@ -167,6 +167,42 @@ def test_code_beats_a_variable_which_beats_the_environment_which_beats_the_defau
     assert Config(models=in_code).models == in_code
 
 
+@pytest.mark.parametrize(
+    ("in_environment", "variables", "expected"),
+    [
+        (
+            RoleModel("ollama:small", {"reasoning": False, "num_ctx": 8192}),
+            {"WRITE_ANSWER_MODEL": "ollama:other"},
+            RoleModel("ollama:other", {"reasoning": False, "num_ctx": 8192}),
+        ),
+        (
+            RoleModel("ollama:small"),
+            {"WRITE_ANSWER_REASONING": "false"},
+            RoleModel("ollama:small", {"reasoning": False}),
+        ),
+        (
+            RoleModel("ollama:small", {"num_ctx": 8192}),
+            {"WRITE_ANSWER_MODEL": "openai:gpt", "WRITE_ANSWER_REASONING": "false"},
+            RoleModel("openai:gpt"),
+        ),
+        (
+            RoleModel("openai:gpt", {"max_tokens": 100}),
+            {"WRITE_ANSWER_MODEL": "ollama:other"},
+            RoleModel("ollama:other", {"reasoning": True, "num_ctx": 32768, "num_predict": 4096}),
+        ),
+    ],
+    ids=["model-keeps-options", "reasoning-is-added", "hosted-gets-no-ollama-options", "hosted-to-ollama-gets-defaults"],
+)
+def test_a_model_variable_changes_only_what_it_names(monkeypatch, in_environment, variables, expected):
+    e2e = Environment(prompt_versions={"gather_facts": 1, "write_answer": 1}, models={"write_answer": in_environment})
+    monkeypatch.setattr(config_module, "ENVIRONMENTS", {"e2e": e2e})
+    monkeypatch.setenv("APP_ENV", "e2e")
+    for name, value in variables.items():
+        monkeypatch.setenv(name, value)
+
+    assert Config().models["write_answer"] == expected
+
+
 def test_the_summary_names_what_runs_without_any_server_url(monkeypatch):
     monkeypatch.setenv("MODELS_MCP_URL", "http://user:secret@models.internal/mcp")
 

@@ -121,14 +121,19 @@ def _prompt_versions(environment: Environment, variables: _Variables) -> dict[st
     }
 
 
+def _is_ollama(model: str) -> bool:
+    return model.startswith("ollama:")
+
+
 def _models(environment: Environment, variables: _Variables) -> dict[str, RoleModel]:
     models = {**ROLE_MODELS, **environment.models}
     for role in ROLES:
         if name := getattr(variables, f"{role}_model"):
-            # The Ollama options mean nothing to another provider.
-            models[role] = RoleModel(name, ROLE_MODELS[role].kwargs if name.startswith("ollama:") else {})
+            # One provider's options mean nothing to another.
+            options = models[role] if _is_ollama(models[role].model) else ROLE_MODELS[role]
+            models[role] = RoleModel(name, options.kwargs if _is_ollama(name) else {})
     writer = models["write_answer"]
-    if variables.write_answer_reasoning is not None and "reasoning" in writer.kwargs:
+    if variables.write_answer_reasoning is not None and _is_ollama(writer.model):
         models["write_answer"] = replace(
             writer, kwargs={**writer.kwargs, "reasoning": variables.write_answer_reasoning}
         )

@@ -13,7 +13,7 @@ The harness already supports swapping providers per role — no code change need
   WRITE_ANSWER_MODEL=anthropic:claude-sonnet-5-5
   ```
 
-**Gotcha:** `Limits.price()` (in `harness/config.py`) returns `$0` for any model string not also added to `usd_per_mtok`. Spend tracking against the `cost_usd=0.50`/run budget silently reports $0 until that map is populated with the exact model string and its per-token price.
+**Gotcha:** `Limits.price()` (in `harness/_internal/budget.py`) returns `$0` for any model string not also added to `usd_per_mtok`. Spend tracking against the `cost_usd=0.50`/run budget silently reports $0 until that map is populated with the exact model string and its per-token price.
 
 ## Cost — per 1M tokens, input / output
 
