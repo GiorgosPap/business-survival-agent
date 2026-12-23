@@ -99,7 +99,7 @@ const History = ({ history }: { history: HistoryView }) => {
         </Title>
         <Text c="dimmed">open on {history.asOf}</Text>
       </Group>
-      <Table fz="sm" aria-label="Openings and closings per year">
+      <Table fz="sm" aria-label="Openings, Exits and Lapses per year">
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Year</Table.Th>
@@ -112,9 +112,9 @@ const History = ({ history }: { history: HistoryView }) => {
           {history.years.map((y) => (
             <Table.Tr key={y.year}>
               <Table.Td>{y.year}</Table.Td>
-              <Table.Td>{y.opened}</Table.Td>
-              <Table.Td>{y.closed}</Table.Td>
-              <Table.Td>{y.lapsed}</Table.Td>
+              <Table.Td>{y.openings}</Table.Td>
+              <Table.Td>{y.exits}</Table.Td>
+              <Table.Td>{y.lapses}</Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>

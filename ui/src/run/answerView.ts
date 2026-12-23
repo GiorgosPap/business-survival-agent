@@ -38,7 +38,7 @@ export interface EvidenceClaim {
 export interface HistoryView {
   asOf: string;
   active: number;
-  years: { year: number; opened: number; closed: number; lapsed: number }[];
+  years: { year: number; openings: number; exits: number; lapses: number }[];
 }
 
 export interface AnswerView {
@@ -114,7 +114,7 @@ const toPredictionView = (scored: ScoredPlannedOpening): PredictionView => {
 const toHistoryView = (history: History, asOf: string): HistoryView => ({
   asOf,
   active: history.active_on_as_of,
-  years: history.by_year.map((y) => ({ year: y.year, opened: y.openings, closed: y.exits, lapsed: y.lapses })),
+  years: history.by_year.map((y) => ({ year: y.year, openings: y.openings, exits: y.exits, lapses: y.lapses })),
 });
 
 export const toAnswerView = (answer: Answer, tools: ToolCallRecords, traceUrl: string | null): AnswerView => {

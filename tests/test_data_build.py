@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from chicago_data_mcp.address import Street, StreetAddress, parse_address, parse_street
+from chicago_data_mcp.address import Street, StreetAddress, parse_address, parse_street, street_readings
 from data.build import BUSINESS_COLUMNS, business_row, read_licences
 from data.categories import NOT_WALK_IN, categorise
 
@@ -54,6 +54,8 @@ def business(*rows: dict[str, str]) -> dict:
         ("3400 N BROADWAY  1ST", StreetAddress(3400, Street("BROADWAY", "N"))),
         ("2300 N ST LOUIS AVE", StreetAddress(2300, Street("ST LOUIS", "N", "AVE"))),
         ("10600 S AVENUE L", StreetAddress(10600, Street("AVENUE L", "S"))),
+        ("1500 W NORTH AVE", StreetAddress(1500, Street("NORTH", "W", "AVE"))),
+        ("7100 S SOUTH SHORE DR", StreetAddress(7100, Street("SOUTH SHORE", "S", "DR"))),
         ("CITYWIDE", None),
     ],
 )
@@ -64,6 +66,19 @@ def test_a_licence_address_is_reduced_to_its_number_and_street(text, expected):
 @pytest.mark.parametrize("text", ["N Milwaukee Ave", "north milwaukee avenue", "N. Milwaukee Ave., Chicago"])
 def test_the_ways_a_user_writes_a_street_give_one_street(text):
     assert parse_street(text) == Street("MILWAUKEE", "N", "AVE")
+
+
+@pytest.mark.parametrize(
+    ("text", "readings"),
+    [
+        ("North Ave", [Street("NORTH", None, "AVE")]),
+        ("North Avenue, Chicago", [Street("NORTH", None, "AVE")]),
+        ("South Shore Dr", [Street("SHORE", "S", "DR"), Street("SOUTH SHORE", None, "DR")]),
+        ("S South Shore Dr", [Street("SOUTH SHORE", "S", "DR")]),
+    ],
+)
+def test_a_street_named_with_a_direction_word_is_read_both_ways_when_it_could_be_either(text, readings):
+    assert street_readings(text) == readings
 
 
 @pytest.mark.parametrize(
@@ -107,6 +122,16 @@ def test_a_business_older_than_recorded_activities_takes_the_first_category_that
     )
 
     assert row["category"] == "cafes"
+
+
+def test_the_address_is_the_one_first_recorded_so_a_later_record_cannot_move_the_business():
+    row = business(
+        portal_row(),
+        portal_row(license_id="2", application_type="RENEW", license_start_date="2024-01-01T00:00:00.000",
+                   date_issued="2024-01-05T00:00:00.000", address="1530 N MILWAUKEE AVE"),
+    )  # fmt: skip
+
+    assert (row["address"], row["street_number"]) == ("1520 N MILWAUKEE AVE 1ST", 1520)
 
 
 def test_a_revoked_licence_ends_on_the_day_it_was_revoked():

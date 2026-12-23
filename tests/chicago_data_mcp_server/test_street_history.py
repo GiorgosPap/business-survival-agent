@@ -44,6 +44,23 @@ async def test_recent_exits_come_newest_first_without_a_name_and_worded_as_of_th
     assert not any(name in str(payload) for name in ("Quill", "Ember", "Zephyr", "LLC"))
 
 
+async def test_recent_exits_stop_at_20(chicago_data_mcp):
+    augusta = {"street": "W Augusta Blvd", "from_number": 2000, "to_number": 2099}
+
+    ok, payload = await chicago_data_mcp.call("street_history", augusta, qc())
+
+    assert ok
+    assert payload["totals"]["exits"] == 21
+    assert len(payload["recent_exits"]) == 20
+
+
+async def test_a_business_that_relocated_is_not_counted_as_open_on_the_street(chicago_data_mcp):
+    ok, payload = await chicago_data_mcp.call("street_history", DIVISION, qc(as_of=date(2023, 2, 1)))
+
+    assert ok
+    assert payload["active_on_as_of"] == 4
+
+
 async def test_a_backdated_renewal_undoes_the_exit_only_from_the_day_after_it_was_recorded(chicago_data_mcp):
     _, on_the_day = await chicago_data_mcp.call("street_history", DIVISION, qc(as_of=date(2025, 8, 1)))
     _, day_after = await chicago_data_mcp.call("street_history", DIVISION, qc(as_of=date(2025, 8, 2)))
@@ -84,6 +101,7 @@ async def test_a_street_without_its_direction_is_ambiguous_when_both_halves_have
         ({"street": "W Nowhere Ave"}, "NO_MATCH"),
         ({"category": "banks"}, "UNSUPPORTED_CATEGORY"),
         ({"years": 11}, "INVALID_ARGUMENT"),
+        ({"years": 0}, "INVALID_ARGUMENT"),
         ({"street": " "}, "INVALID_ARGUMENT"),
     ],
 )

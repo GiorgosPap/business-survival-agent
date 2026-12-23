@@ -108,7 +108,7 @@ describe("the history card", () => {
 
     expect(within(card).getByRole("heading", { name: "17" })).toBeTruthy();
     expect(within(card).getByText("open on 2026-10-31")).toBeTruthy();
-    const rows = within(within(card).getByRole("table", { name: "Openings and closings per year" })).getAllByRole("row");
+    const rows = within(within(card).getByRole("table", { name: "Openings, Exits and Lapses per year" })).getAllByRole("row");
     expect(rows.slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent))).toEqual([
       ["2025", "4", "1", "0"],
       ["2026", "2", "3", "1"],

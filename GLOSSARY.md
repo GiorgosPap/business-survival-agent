@@ -11,7 +11,7 @@ One account trading at one site, identified by the licence account and site numb
 _Avoid_: Store, shop, venue, unit, licence
 
 **Opening**:
-The first licence ever issued to a **Business**; its opening date is the day that licence's term starts, not the day it was issued.
+The first licence ever issued to a **Business**; its opening date is the day that licence's term starts, not the day it was issued. A **Business** whose first licence came with a **Relocation**, or is older than the licence records, has no **Opening**.
 _Avoid_: Launch, start, new venue
 
 **Planned Opening**:
@@ -23,19 +23,19 @@ The first licence term of an **Opening** was renewed into an unbroken next term.
 _Avoid_: Success, renewal rate, staying open
 
 **Closure**:
-An **Opening** without **Survival**: its first licence was never renewed, was revoked, or was only taken up again after more than a year (a **Lapse**).
+An **Opening** without **Survival**: its first licence was never renewed, was revoked, or was taken up again only after a break. A break of more than a year is also a **Lapse**.
 _Avoid_: Failure, death, shutdown
 
 **Exit**:
-A **Business** of any age whose licence ran out without renewal, or was revoked. A **Closure** is an **Exit** at the end of the first licence term.
+A **Business** of any age whose licence ran out or was revoked and was not renewed by the **As-of Date**. A return within a year undoes the **Exit**; a return after more than a year makes it a **Lapse** instead. A **Closure** is stricter: any break after the first term counts.
 _Avoid_: Closure (only the first term), churn (only allowed in the model feature names `churn_*`, which follow the Features & baselines spec, #33), shutdown
 
 **Lapse**:
-A **Business** whose licence ended and was renewed only after a gap of more than a year. Counted as a **Closure** and flagged.
+A **Business** whose licence ended and was renewed only after a gap of more than a year. Counted as a **Closure** and flagged; counted on its own, never as an **Exit**.
 _Avoid_: Late renewal, reopening
 
 **Relocation**:
-A **Business** that formally moves to a new address. Excluded from both **Survival** and **Closure**.
+A **Business** that formally moves to a new address. Excluded from **Survival**, **Closure** and **Exit**, and no longer counted at its old address.
 _Avoid_: Move, change of location
 
 ### Categories
