@@ -1,4 +1,5 @@
 import type { Driver } from "../contracts/answer";
+import { RING_RADII_M } from "./geo";
 
 export type FeatureValue = Driver["value"] | null | undefined;
 
@@ -19,9 +20,8 @@ const percent = (v: number) => String(Math.round(v * 100));
 const ratio = (v: number) => v.toFixed(1);
 const dollars = (v: number) => `$${Math.round(v).toLocaleString("en-US")}`;
 
-const RADII = [150, 400, 800] as const;
 const perRadius = (name: string, wording: (radius: number) => FeatureWording) =>
-  Object.fromEntries(RADII.map((r) => [`${name}_${r}m`, wording(r)]));
+  Object.fromEntries(RING_RADII_M.map((r) => [`${name}_${r}m`, wording(r)]));
 
 const FEATURES: Record<string, FeatureWording> = {
   ...perRadius("density", (r) => ({ label: `Businesses within ${r} m`, unit: "", format: count })),

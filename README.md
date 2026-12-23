@@ -166,6 +166,8 @@ npm install
 npm run dev
 ```
 
+The map uses OpenFreeMap tiles. Set `VITE_MAP_STYLE_URL` to use a different MapLibre style.
+
 The TS types of the events and the Answer come from `contracts/schema/`. Do not edit them.
 When the schema changes, write the types again with `npm run gen:types`.
 A test fails when the types and the schema are not the same.
@@ -179,7 +181,7 @@ Before the first deploy, set Settings → Pages → Source to GitHub Actions. Th
 | Command | Result |
 |---|---|
 | `npm run build:demo` | The demo build (`VITE_DEMO=1`) in `dist/`, for `/business-survival-agent/` |
-| `npm run test:e2e` | The Playwright smoke test on the demo build. Install the browser first with `npx playwright install chromium`. |
+| `npm run test:e2e` | The Playwright tests on the demo build: the replay and the map. Install the browser first with `npx playwright install chromium`. |
 | `npm run export-demo` | Runs each question in `scripts/demo-questions.json` on the local API and saves the Runs and `index.json`. Start the API first. |
 
 ### Run the UI with mocks
