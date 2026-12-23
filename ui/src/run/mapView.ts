@@ -38,26 +38,26 @@ export const evidencePlaces = (map: MapView): NamedPin[] => [
 
 export const addToMap = (map: MapView, tool: string | undefined, toolUi: ToolOk["ui"]): MapView => {
   if (!toolUi) return map;
-  // The casts are safe: the server validates `ui` against the tool's contract, which these types are generated from.
+  // The cast is safe: the server validates `ui` against the tool's contract, which these types are generated from.
   const ui = toolUi as MapUi;
   switch (tool) {
     case "resolve_location":
-      return addPins(map, [ui as LocationUi]);
+      return ui.lat === undefined || ui.lng === undefined ? map : addPins(map, [{ lat: ui.lat, lng: ui.lng }]);
     // A follow-up can score the earlier site without resolving its address again.
     case "score_openings":
-      return addPins(map, (ui as ScoreOpeningsUi).sites);
-    case "get_neighbourhood": {
-      const { same_category_neighbours, recent_exits } = ui as NeighbourhoodUi;
+      return addPins(map, ui.sites ?? []);
+    case "get_neighbourhood":
       return {
         ...map,
-        sameCategory: merge(map.sameCategory, same_category_neighbours),
-        recentExits: merge(map.recentExits, recent_exits),
+        sameCategory: merge(map.sameCategory, ui.same_category_neighbours ?? []),
+        recentExits: merge(map.recentExits, ui.recent_exits ?? []),
       };
-    }
-    case "get_busyness": {
-      const { cta_stations, divvy_docks } = ui as BusynessUi;
-      return { ...map, ctaStations: merge(map.ctaStations, cta_stations), divvyDocks: merge(map.divvyDocks, divvy_docks) };
-    }
+    case "get_busyness":
+      return {
+        ...map,
+        ctaStations: merge(map.ctaStations, ui.cta_stations ?? []),
+        divvyDocks: merge(map.divvyDocks, ui.divvy_docks ?? []),
+      };
     default:
       return map;
   }
