@@ -85,6 +85,7 @@ source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "h3" },
+    { name = "httpx" },
     { name = "langchain", extra = ["mcp"] },
     { name = "langchain-core" },
     { name = "langchain-ollama" },
@@ -93,21 +94,21 @@ dependencies = [
     { name = "mcp" },
     { name = "psycopg", extra = ["binary", "pool"] },
     { name = "pydantic" },
+    { name = "pyyaml" },
     { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
-    { name = "pyyaml" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.165.2" },
     { name = "h3", specifier = ">=4" },
+    { name = "httpx", specifier = ">=0.29.0" },
     { name = "langchain", extras = ["mcp"], specifier = ">=1.5.2" },
     { name = "langchain-core", specifier = ">=1.9.1" },
     { name = "langchain-ollama", specifier = ">=1.2.0" },
@@ -116,15 +117,14 @@ requires-dist = [
     { name = "mcp", specifier = ">=2.3.0" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.2" },
     { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "uvicorn", specifier = ">=0.55.0" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx", specifier = ">=0.29.0" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
-    { name = "pyyaml", specifier = ">=6.0.4" },
 ]
 
 [[package]]

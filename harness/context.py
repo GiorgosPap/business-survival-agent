@@ -21,6 +21,7 @@ class RunCtx:
     as_of_defaulted: bool
     servers: McpServers
     routing: dict[str, str]
+    tools: tuple[str, ...]
     models: dict[str, BaseChatModel]
     events: EventStream
     budget: Budget

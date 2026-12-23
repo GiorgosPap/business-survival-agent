@@ -12,6 +12,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from fakes import StubServer, serve
 from harness import Config, Harness
 from harness.evidentrace import NullShipper
+from harness.tracing import exports
 
 LATEST_DATA_DATE = "2025-03-31"
 
@@ -53,6 +54,7 @@ def langfuse():
         base_url="http://127.0.0.1:1",
         tracer_provider=TracerProvider(),
         span_exporter=exporter,
+        should_export_span=exports,
     )
     yield InMemoryLangfuse(client, exporter)
     client.shutdown()

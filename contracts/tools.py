@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-CONTRACT_VERSION = "1.1.0"
+CONTRACT_VERSION = "1.2.0"
 
 H3_PATTERN = r"^[0-9a-f]{15}$"
 H3 = Annotated[str, Field(pattern=H3_PATTERN)]
@@ -325,8 +325,15 @@ class YearCounts(BaseModel):
     lapses: int
 
 
+class StreetTotals(BaseModel):
+    openings: int
+    exits: int
+    lapses: int
+
+
 class StreetHistoryResult(BaseModel):
     by_year: list[YearCounts]
+    totals: StreetTotals = Field(description="over every year in by_year, so the LLM never has to add")
     active_on_as_of: int
     recent_exits: list[dict] = Field(description="at most 20")
 
@@ -396,7 +403,7 @@ TOOLS: dict[str, ToolSpec] = {
         ),
         ToolSpec(
             name="street_history",
-            description_version=2,
+            description_version=3,
             args=StreetHistoryArgs,
             result=StreetHistoryResult,
         ),

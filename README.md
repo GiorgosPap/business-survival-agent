@@ -122,19 +122,28 @@ The tests run it with a fake chat model and stub MCP servers.
 
 | Built (chicago-data-mcp, [#28](https://github.com/GiorgosPap/business-survival-agent/issues/28)) | Planned |
 |---|---|
-| `resolve_location`, `resolve_area`, `find_business` | `street_history` ([#58](https://github.com/GiorgosPap/business-survival-agent/issues/58)), `get_neighbourhood` ([#59](https://github.com/GiorgosPap/business-survival-agent/issues/59)) |
+| `resolve_location`, `resolve_area`, `find_business`, `street_history` | `get_neighbourhood` ([#59](https://github.com/GiorgosPap/business-survival-agent/issues/59)) |
 | The `*_as_of` SQL functions: each read of the data goes through them | `models-mcp`: `score_openings`, `scan_area` ([#60](https://github.com/GiorgosPap/business-survival-agent/issues/60)) |
 | The Census Geocoder client | `places-mcp`: `get_busyness` ([#61](https://github.com/GiorgosPap/business-survival-agent/issues/61)) |
-| `docker compose up`; a small hand-built fixture database for tests | Real data: the Data & labels ingest pipeline ([#17](https://github.com/GiorgosPap/business-survival-agent/issues/17)) still has to load it |
+| Real business licences and Walk-in Categories: `data.ingest`, `data.build` | The other sources and the labels of the Data & labels spec ([#32](https://github.com/GiorgosPap/business-survival-agent/issues/32)) |
 
 ### Run the API
 
-The API starts the harness. It needs the three MCP servers and Ollama.
-If one server is not available, the API does not start.
+The API starts the harness. It needs Ollama and `chicago-data-mcp` with real data.
+The other two servers are not built. To use one, set `PLACES_MCP_URL` or `MODELS_MCP_URL`.
+The agent gets only the tools that the connected servers offer.
 
 ```
-uv run uvicorn api.main:app --factory --port 8000
+ollama pull qwen3.5:4b
+TOOL_CALLER_MODEL=ollama:qwen3.5:4b FINAL_ANSWER_MODEL=ollama:qwen3.5:4b FINAL_ANSWER_REASONING=false \
+  uv run uvicorn api.main:app --factory --port 8000
 ```
+
+Without the two variables, the harness uses `qwen3.5:9b`.
+
+To send traces to Langfuse, copy `.env.example` to `.env` and write your keys in it.
+Then use `uv run --env-file .env` as an alternative to `uv run`. The harness does not read `.env` itself.
+`LANGFUSE_TRACING_ENVIRONMENT` keeps your local Runs apart from other traces.
 
 | Request | Result |
 |---|---|
@@ -149,7 +158,7 @@ To write the JSON Schema of the events, the Answer and the tool contracts, use `
 ### Run the UI
 
 The UI is a React app in `ui/`. It needs Node 22 (see `ui/.nvmrc`).
-The UI sends `/api/...` requests to the API on port 8000. Start the API first.
+The UI sends `/api/...` requests to the API on port 8000. Set `API_URL` to use a different address. Start the API first.
 
 ```
 cd ui
@@ -209,7 +218,16 @@ docker compose up
 ```
 
 This starts Postgres with the real schema, and `chicago-data-mcp`
-on `:8001`. It starts with no Business data: that load is a follow-up ([#17](https://github.com/GiorgosPap/business-survival-agent/issues/17)).
+on `:8001`. It starts with no Business data. To load the real business licences, get one snapshot
+and put it in Postgres:
+
+```
+uv run python -m data.ingest
+uv run python -m data.build
+```
+
+`data.ingest` writes to `data/raw/`, which git ignores. `data.build` replaces all the rows in the tables.
+Set `SOCRATA_APP_TOKEN` if the portal limits your requests.
 
 To start it with the synthetic fixture dataset that the tests use, add the fixtures override.
 Postgres loads seed files only into a new data volume, so remove the old volume first:

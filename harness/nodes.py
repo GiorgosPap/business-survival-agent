@@ -33,7 +33,7 @@ async def bind_context(state: State, runtime: Runtime[RunCtx]) -> State:
     return {
         "messages": [
             RemoveMessage(id=REMOVE_ALL_MESSAGES),
-            SystemMessage(prompts.tool_caller()),
+            SystemMessage(prompts.tool_caller(runtime.context.tools)),
             *earlier,
             HumanMessage(state["question"]),
         ],
@@ -67,7 +67,7 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
 
     try:
         for call in state["messages"][-1].tool_calls:
-            rejected = guards.check_call(call["name"], call["args"], seen)
+            rejected = guards.check_call(call["name"], call["args"], seen, ctx.tools)
             server = HARNESS if rejected else ctx.routing[call["name"]]
             for attempt in range(2):
                 if "failure" in (spent := ctx.budget.check()):
@@ -77,7 +77,7 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
                 result_id = f"tr_{issued:02d}"
                 ctx.events.emit(ToolCall, id=result_id, server=server, tool=call["name"], args=call["args"])
                 started = time.monotonic()
-                with ctx.trace.tool(call["name"], call["args"]) as span:
+                with ctx.trace.tool(call["name"], call["args"], result_id=result_id, server=server) as span:
                     if rejected:
                         ok, payload = False, rejected.model_dump(exclude_none=True)
                     else:

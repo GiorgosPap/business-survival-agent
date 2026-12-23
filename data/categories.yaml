@@ -1,0 +1,192 @@
+# Licence activities -> Walk-in Categories, promoted from the prototype of #4. The category IDs are
+# those of contracts.WALK_IN_CATEGORIES. Built from the distinct `business_activity` values of
+# Chicago Openings 2020-2023 (Business Licenses r5kz-chrr).
+version: "0.2"
+
+# A Business with any of these is excluded outright: no fixed premises, or a
+# temporary / shared / mobile setup whose surroundings say little.
+hard_exclude:
+  licence_types:
+    - Peddler License
+    - Pop-Up Retail User
+    - Pop-Up Establishment Host - Tier II
+    - Pop-Up Food Est. User - Tier I
+    - Pop-Up Food Est. User - Tier II
+    - Special Event Liquor
+    - Special Event Food
+    - Indoor Special Event
+    - Shared Kitchen User (Long Term)     # dark kitchens / caterers renting a shared kitchen
+    - Shared Kitchen User (Short Term)
+    - Mobile Food License                # food trucks, carts
+  activity_patterns:                     # case-insensitive substrings
+    - (Home Based Business)
+    - Flea Market
+    - Mobile Merchant
+
+# Decision (Q3): these activities set a category only when no other walk-in activity does
+# (salons, gyms, laundromats tick them to sell drinks and snacks at the counter).
+weak_activities:
+  - Retail Sales of General Merchandise and Non-Perishable Food
+
+# A Business with several walk-in activities takes the first category in this order.
+precedence:
+  - cafes   # Decision (Q2): coffee/bakery activity outranks cooked food
+  - restaurants
+  - convenience
+  - phones
+  - clothing
+  - personal_care
+  - fitness
+  - furniture_home
+  - neighbourhood_services
+  - general_merchandise
+
+categories:
+  # Decision (Q1): no Bars category. Licences cannot tell a bar from a restaurant with
+  # an incidental-liquor licence, so Tavern holders fold into Restaurants.
+  restaurants:
+    name: Restaurants & food to go
+    licence_types:
+      - Tavern
+    activities:
+      - Tavern - Consumption of Liquor on Premises
+      - Sale of Liquor Until 4am, Monday - Saturday and 5am on Sunday
+      - Sale of Food Prepared Onsite With Dining Area
+      - Preparation of Food and Dining on Premises With Seating
+      - Sale of Food Prepared Onsite Without Dining Area
+      - Expedited Restaurant with On-Premises Consumption
+      - Expedited Restaurant without On-Premises Consumption
+      - Preparation of Food, Coffee or Drinks          # borderline: could be cafés
+
+  cafes:
+    name: Cafés, bakeries, delis
+    activities:
+      - Preparation and Sale of Coffee and/or Drinks
+      - Operation of a Deli, Butcher or Bakery
+
+  convenience:
+    name: Convenience & grocery
+    activities:
+      - Retail Sales of General Merchandise and Non-Perishable Food   # dollar / corner stores
+      - Retail Sales of Perishable Foods
+      - Retail Sales of Fresh Fruits and Vegetables (Leafy and Non Leafy Vegetables)
+      - Retail Sales of Fresh Fruits
+      - Retail Sales of Non-Leafy Vegetables
+      - Retail Sale of Food for Offsite Consumption
+      - Retail Sales and Wholesale of Perishable Foods
+      - Retail Sales of Packaged Liquor                 # borderline: liquor stores
+      - Retail Sales of Packaged Liquor on Sundays from 8AM - 11AM
+      - Retail Sales of Live Poultry
+
+  phones:
+    name: Phones & electronics (incl. repair)
+    activities:
+      - Retail Sales of Cell Phones and Accessories
+      - Retail Sales of New Electronics and Accessories
+      - Retail Sales of Used Electronics
+      - Buying and Reselling of Used Cell Phones
+      - Electronic Equipment Repair
+      - Selling Cable, Satellite, or Internet Services  # carrier storefronts
+
+  clothing:
+    name: Clothing & jewellery (incl. alterations)
+    activities:
+      - Retail Sales of Clothing / Accessories / Shoes
+      - Retail Sales of Jewelry and Jewelry Repair
+      - Clothing Alterations
+      - Shoe / Leather Goods Repair
+
+  personal_care:
+    name: Personal care (hair, nails, skin, massage)
+    activities:
+      - Hair Services
+      - Skincare Services
+      - Nail Services
+      - Hair, Nail, and Skin Care Services
+      - Provide Waxing Services
+      - Provide Full Body Massage Services
+      - Provide Foot Massage - Fully Clothed/No Disrobing
+      - Provide Chair Massage - Fully Clothed/No Disrobing
+      - Provide Non-Invasive Cupping Therapy
+      - Tattoo / Permanent Body Art and Make-Up / Micro Blading
+      - Engage in Microblading Activities
+      - Engage in Body Piercing
+      - Enagage in Ear Piercing Services
+      - Operation of a Tanning Facility
+
+  fitness:
+    name: Fitness
+    activities:
+      - Provide Fitness Classes
+      - Fitness Training On and Off Premises
+      - Operation of a Health Club
+      - Guide Clients in Yoga Instruction
+      - Training in The Arts of Combat and Self-Defense, Music, Art, Gymnastics, or Dance for Adults
+      - Training in the Arts of Combat and Self-Defense for Both Adults and Children (Less Than 40% Children)
+
+  # Decision (Q4): kept on its own although ~33 test Openings a year make it unlikely to be supported.
+  furniture_home:
+    name: Furniture & home
+    activities:
+      - Sale of Furniture
+      - Retail Sales of Appliances
+      - Retail Sales of Carpet and/or Flooring
+      - Rental of Furniture
+
+  # Decision (Q5): auto services stay in. PLAN §2's "vehicles" means sales, towing and parking.
+  neighbourhood_services:
+    name: Neighbourhood services (laundromat, tax prep, auto repair)
+    activities:
+      - Operation of a Laundromat - Self Service
+      - Retail Sales of Laundry Cleaning Products       # sold inside laundromats
+      - Operation of a Laundry Service - Drop Off Only
+      - Operation of a Laundry Service
+      - Operation of a Dry Cleaning - Drop Off Location
+      - Operation of Dry Cleaning Service - Plant On Premises
+      - Operation of Dry Cleaning Facility- Self Service Machines
+      - Provide Tax Preparation Services
+      - Shipping / Printing Services
+      - Payment Center
+      - Immigration Services
+      - Provide Animal Grooming Services
+      - Motor Vehicle Repair -  Engine and Transmission Work
+      - Motor Vehicle Repair - Engine and Body Work
+      - Motor Vehicle Repair - No Engine Work/No Body Work
+      - Engine and Body Work w/ Spray Booth
+      - Engine Repairs and/or Service/Installation of Transmissions
+      - Installation/Repair/Changing of Tires
+      - Provide Oil Change Services
+      - Provide Oil Change and Tire Repair Services
+      - Install/Replace Car Batteries
+      - Window Tinting, Body Work, Painting
+      - Provide Window Tinting Services
+      - Operation of a Hand Car Wash
+      - Operation of an Automatic Car Wash
+      - Provide Auto Detailing Services
+
+  general_merchandise:
+    name: General merchandise
+    activities:
+      - Retail Sales of General Merchandise
+      - Retail Sales of Flowers
+      - Sale of Art
+      - Retail Sale of Funeral Related Items
+      - Pharmacy / Photo Services
+      - Retail Sales of Animal Treats and Animal Food
+      - Operate a Pet Shop / Sales of Animals
+      - Buying and Reselling of Used Goods That Are Not Valuable (No Articles Made of Precious Metals or Precious Gems)
+      - Buying and Reselling of Used Children's Products
+      - Retail Sales of Musical Instruments
+      - Retail Sales of Outdoor Equipment and Supplies
+      - Sale of Balloons, Balloon Bouquets and Decor
+
+# Anything not listed above is excluded. Notable ones, and why:
+#   offices, consulting, finance, real estate, staffing   -> offices (PLAN §2)
+#   tobacco licences                                       -> tobacco (PLAN §2); a store keeps
+#                                                             its other category if it has one
+#   vehicle sales/rental, towing, garages, valet, filling   -> vehicles (PLAN §2)
+#   Consumption of Liquor on Premises (incidental)          -> rides on the food licence
+#   childcare, tutoring, children's instruction            -> not walk-in retail
+#   hotels, shared housing, vacation rental, vets, clinics  -> not walk-in retail
+#   Miscellaneous Commercial / Personal Services            -> too vague to place
+#   amusement, event venues, wholesale, manufacturing       -> not walk-in retail

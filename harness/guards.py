@@ -1,7 +1,7 @@
 """Checks on each tool call the LLM makes, before any server sees it."""
 
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from typing import Any
 
 from pydantic import ValidationError
@@ -21,12 +21,11 @@ def h3_ids(value: Any) -> set[str]:
     return set().union(*(h3_ids(v) for v in value))
 
 
-def check_call(tool: str, args: dict, seen: Iterable[str]) -> ToolError | None:
-    spec = TOOLS.get(tool)
-    if spec is None:
-        return _invalid(f"unknown tool {tool!r}", f"Call one of: {', '.join(sorted(TOOLS))}.")
+def check_call(tool: str, args: dict, seen: Iterable[str], served: Collection[str]) -> ToolError | None:
+    if tool not in served:
+        return _invalid(f"unknown tool {tool!r}", f"Call one of: {', '.join(sorted(served))}.")
     try:
-        spec.args.model_validate(args)
+        TOOLS[tool].args.model_validate(args)
     except ValidationError as e:
         return invalid_arguments(tool, e)
     unseen = sorted(h3_ids(args) - set(seen))

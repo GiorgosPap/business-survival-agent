@@ -1,7 +1,9 @@
 """The harness's one config file: models per role, server URLs, tool → server routing, Run budgets.
 
 Environment variables override the defaults: `TOOL_CALLER_MODEL`, `FINAL_ANSWER_MODEL`,
-and `<SERVER>_URL` (e.g. `MODELS_MCP_URL`).
+`FINAL_ANSWER_REASONING` (`false` for a small model that thinks until its tokens run out)
+and `<SERVER>_URL` (e.g. `MODELS_MCP_URL`). A server with no default URL is used only when its
+variable is set: `places-mcp` and `models-mcp` are not built yet.
 """
 
 import os
@@ -35,8 +37,6 @@ ROUTING: Mapping[str, str] = MappingProxyType(
 SERVER_URLS: Mapping[str, str] = MappingProxyType(
     {
         "chicago-data-mcp": "http://127.0.0.1:8001/mcp",
-        "places-mcp": "http://127.0.0.1:8002/mcp",
-        "models-mcp": "http://127.0.0.1:8003/mcp",
     }
 )
 
@@ -73,11 +73,18 @@ def role_models() -> dict[str, RoleModel]:
         else:
             # The Ollama options mean nothing to another provider.
             models[role] = RoleModel(override)
+    if os.environ.get("FINAL_ANSWER_REASONING", "").lower() == "false" and "reasoning" in models["final_answer"].kwargs:
+        writer = models["final_answer"]
+        models["final_answer"] = RoleModel(writer.model, {**writer.kwargs, "reasoning": False})
     return models
 
 
 def server_urls() -> dict[str, str]:
-    return {name: os.environ.get(f"{name.upper().replace('-', '_')}_URL", url) for name, url in SERVER_URLS.items()}
+    urls = dict(SERVER_URLS)
+    for name in ROUTING.values():
+        if url := os.environ.get(f"{name.upper().replace('-', '_')}_URL"):
+            urls[name] = url
+    return urls
 
 
 def init_role_model(role_model: RoleModel) -> BaseChatModel:

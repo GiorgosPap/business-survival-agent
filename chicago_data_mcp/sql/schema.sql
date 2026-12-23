@@ -31,8 +31,36 @@ CREATE TABLE businesses (
     location_h3 TEXT NOT NULL,
     community_area_id INT NOT NULL REFERENCES community_areas (id),
     recorded_on DATE NOT NULL,
-    ended_recorded_on DATE
+    ended_recorded_on DATE,
+    -- The address, normalised by chicago_data_mcp/address.py. NULL when it has no street number.
+    street_number INT,
+    street_direction TEXT,
+    street_name TEXT,
+    street_suffix TEXT,
+    -- NULL when the first record is not an ISSUE: the Business moved here, or is older than the portal.
+    opening_date DATE,
+    opening_recorded_on DATE
 );
+
+CREATE INDEX businesses_street ON businesses (street_name, street_number);
+
+-- One row per licence record. `ended_on` is the day a licence was cancelled or revoked before its
+-- term ran out. No foreign key: a Business without coordinates has licences but no `businesses` row,
+-- and its C_LOC record still says that another site moved there.
+CREATE TABLE licences (
+    licence_id TEXT PRIMARY KEY,
+    business_id TEXT NOT NULL,
+    account_number TEXT NOT NULL,
+    licence_code TEXT NOT NULL,
+    application_type TEXT NOT NULL,
+    term_start DATE NOT NULL,
+    term_end DATE NOT NULL,
+    recorded_on DATE NOT NULL,
+    ended_on DATE
+);
+
+CREATE INDEX licences_business ON licences (business_id);
+CREATE INDEX licences_relocations ON licences (account_number) WHERE application_type = 'C_LOC';
 
 CREATE INDEX businesses_trading_name_trgm ON businesses USING gin (trading_name gin_trgm_ops);
 CREATE INDEX businesses_legal_name_trgm ON businesses USING gin (legal_name gin_trgm_ops);
@@ -41,7 +69,7 @@ CREATE INDEX community_areas_name_trgm ON community_areas USING gin (name gin_tr
 -- The first as_of that sees every loaded record: the day after the newest recording, because
 -- only facts recorded strictly before as_of count (ADR 0001). NULL while no Business is loaded.
 CREATE FUNCTION latest_data_date() RETURNS DATE AS $$
-    SELECT max(recorded_on) + 1 FROM businesses;
+    SELECT GREATEST((SELECT max(recorded_on) FROM businesses), (SELECT max(recorded_on) FROM licences)) + 1;
 $$ LANGUAGE sql STABLE;
 
 -- `as_of` is accepted, not used: the Community Area list and the number/name mapping do not
@@ -79,4 +107,75 @@ RETURNS TABLE (business_id TEXT, category TEXT, address TEXT, location_h3 TEXT, 
     FROM businesses
     WHERE businesses.recorded_on < as_of
         AND (p_community_area_id IS NULL OR businesses.community_area_id = p_community_area_id);
+$$ LANGUAGE sql STABLE;
+
+-- What the portal showed on `as_of`: a renewal recorded later is absent, and a cancellation or
+-- revocation dated later has not cut the term short yet (ADR 0001).
+CREATE FUNCTION licences_as_of(as_of DATE)
+RETURNS TABLE (business_id TEXT, account_number TEXT, licence_code TEXT, application_type TEXT, term_start DATE, term_end DATE) AS $$
+    SELECT licences.business_id, licences.account_number, licences.licence_code, licences.application_type, licences.term_start,
+        CASE WHEN licences.ended_on < as_of THEN LEAST(licences.term_end, licences.ended_on) ELSE licences.term_end END
+    FROM licences
+    WHERE licences.recorded_on < as_of;
+$$ LANGUAGE sql STABLE;
+
+-- One row per unbroken licence spell of each walk-in Business on a stretch of street. A gap of up to
+-- a year does not break a spell, because only a longer one is a Lapse (GLOSSARY.md). `lapsed` marks a
+-- spell that a later one follows. `relocated` marks a last spell that ends in a C_LOC to another site.
+-- A NULL direction or suffix, on either side, matches any.
+CREATE FUNCTION street_spells_as_of(
+    p_street_name TEXT, p_direction TEXT, p_suffix TEXT, p_from INT, p_to INT, p_exclude TEXT[], as_of DATE
+)
+RETURNS TABLE (
+    business_id TEXT, category TEXT, street_direction TEXT, opening_date DATE,
+    spell_end DATE, lapsed BOOLEAN, relocated BOOLEAN
+) AS $$
+    WITH site AS (
+        SELECT * FROM businesses
+        WHERE businesses.street_name = p_street_name
+            AND businesses.street_number BETWEEN p_from AND p_to
+            AND (p_direction IS NULL OR businesses.street_direction IS NULL OR businesses.street_direction = p_direction)
+            AND (p_suffix IS NULL OR businesses.street_suffix IS NULL OR businesses.street_suffix = p_suffix)
+            AND businesses.category <> 'other'
+            AND businesses.business_id <> ALL (p_exclude)
+    ),
+    term AS (
+        SELECT visible.*,
+            max(visible.term_end) OVER (
+                PARTITION BY visible.business_id ORDER BY visible.term_start, visible.term_end
+                ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+            ) AS covered_until
+        FROM licences_as_of(as_of) AS visible
+        JOIN site ON site.business_id = visible.business_id
+        WHERE visible.term_start < as_of
+    ),
+    numbered AS (
+        SELECT term.*, count(*) FILTER (WHERE term.term_start > term.covered_until + 365) OVER (
+            PARTITION BY term.business_id ORDER BY term.term_start, term.term_end
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS spell
+        FROM term
+    ),
+    spell AS (
+        SELECT numbered.business_id, numbered.account_number, numbered.spell,
+            min(numbered.term_start) AS spell_start, max(numbered.term_end) AS spell_end,
+            array_agg(DISTINCT numbered.licence_code) AS licence_codes,
+            numbered.spell < max(numbered.spell) OVER (PARTITION BY numbered.business_id) AS lapsed
+        FROM numbered
+        GROUP BY numbered.business_id, numbered.account_number, numbered.spell
+    )
+    SELECT site.business_id, site.category, site.street_direction,
+        CASE WHEN site.opening_recorded_on < as_of THEN site.opening_date END,
+        spell.spell_end, spell.lapsed,
+        NOT spell.lapsed AND EXISTS (
+            SELECT 1 FROM licences_as_of(as_of) AS move
+            WHERE move.application_type = 'C_LOC'
+                AND move.account_number = spell.account_number
+                AND move.business_id <> spell.business_id
+                AND move.licence_code = ANY (spell.licence_codes)
+                AND move.term_start > spell.spell_start
+                AND move.term_start <= spell.spell_end + 30
+        )
+    FROM spell
+    JOIN site ON site.business_id = spell.business_id;
 $$ LANGUAGE sql STABLE;

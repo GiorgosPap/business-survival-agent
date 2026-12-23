@@ -19,22 +19,25 @@ from harness import nodes
 from harness.context import RunCtx, State
 from harness.retries import model_error, with_model_retry
 
-TOOL_SCHEMAS = [
-    {
+TOOL_SCHEMAS = {
+    t.name: {
         "type": "function",
         "function": {"name": t.name, "description": t.description, "parameters": t.args.model_json_schema()},
     }
     for t in TOOLS.values()
-]
+}
 
 
 async def tool_caller(state: State, runtime: Runtime[RunCtx]) -> State:
     if "failure" in (spent := runtime.context.budget.check()):
         return spent
     runtime.context.events.phase("planning")
-    model = with_model_retry(runtime.context.models["tool_caller"].bind_tools(TOOL_SCHEMAS))
+    schemas = [TOOL_SCHEMAS[name] for name in runtime.context.tools]
+    model = with_model_retry(runtime.context.models["tool_caller"].bind_tools(schemas))
     try:
-        message = await model.ainvoke(state["messages"], {"metadata": {"role": "tool_caller"}})
+        message = await model.ainvoke(
+            state["messages"], {"run_name": "select-tools-with-retry", "metadata": {"role": "tool_caller"}}
+        )
     except Exception as e:
         return {**model_error(e), "usage": runtime.context.budget.usage()}
     return {"messages": [message], "usage": runtime.context.budget.usage()}
@@ -48,7 +51,8 @@ async def final_answer(state: State, runtime: Runtime[RunCtx]) -> State:
     usage = runtime.context.budget.usage
     try:
         explanation = await with_model_retry(model).ainvoke(
-            [*state["messages"], HumanMessage(prompts.final_answer())], {"metadata": {"role": "final_answer"}}
+            [*state["messages"], HumanMessage(prompts.final_answer())],
+            {"run_name": "write-answer-with-retry", "metadata": {"role": "final_answer"}},
         )
     except (ValidationError, OutputParserException) as e:
         return {"explanation_error": str(e), "usage": usage()}

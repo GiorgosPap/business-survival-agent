@@ -1,4 +1,4 @@
-import type { Answer, Claim, Lookalike, ScoredPlannedOpening } from "../contracts/answer";
+import type { Answer, Claim, History, Lookalike, ScoredPlannedOpening } from "../contracts/answer";
 import { CAVEATS, LOW_CONFIDENCE } from "./caveats";
 import { describeFeature, type FeatureReading, type FeatureValue, formatFeatureValue } from "./features";
 
@@ -35,11 +35,18 @@ export interface EvidenceClaim {
   chips: { tool: string; value: string; path: string }[];
 }
 
+export interface HistoryView {
+  asOf: string;
+  active: number;
+  years: { year: number; openings: number; exits: number; lapses: number }[];
+}
+
 export interface AnswerView {
   kind: Answer["kind"];
   headline: string;
-  /** Only on a prediction; comparison, area search, history and refusal cards come with #70 and #71. */
+  /** Only on a prediction; comparison, area search and refusal cards come with #70 and #71. */
   prediction: PredictionView | null;
+  history: HistoryView | null;
   caveats: string[];
   followUps: string[];
   evidence: EvidenceClaim[];
@@ -104,6 +111,12 @@ const toPredictionView = (scored: ScoredPlannedOpening): PredictionView => {
   };
 };
 
+const toHistoryView = (history: History, asOf: string): HistoryView => ({
+  asOf,
+  active: history.active_on_as_of,
+  years: history.by_year.map((y) => ({ year: y.year, openings: y.openings, exits: y.exits, lapses: y.lapses })),
+});
+
 export const toAnswerView = (answer: Answer, tools: ToolCallRecords, traceUrl: string | null): AnswerView => {
   const { headline, claims = [], follow_ups = [] } = answer.explanation;
   return {
@@ -111,6 +124,7 @@ export const toAnswerView = (answer: Answer, tools: ToolCallRecords, traceUrl: s
     headline: headline.text,
     // The Harness's validate never lets a prediction answer through without its prediction.
     prediction: answer.kind === "prediction" ? toPredictionView(answer.prediction!) : null,
+    history: answer.kind === "history" ? toHistoryView(answer.history!, answer.as_of) : null,
     caveats: (answer.caveats ?? []).map((code) => CAVEATS[code]),
     followUps: follow_ups,
     evidence: [headline, ...claims].map((claim) => toEvidence(claim, tools)),

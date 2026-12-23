@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunEvent } from "../contracts/event";
-import { PREDICTION_RUN, QUESTION, RETRY_RUN } from "../run/fixtures";
+import { HISTORY_RUN, PREDICTION_RUN, QUESTION, RETRY_RUN } from "../run/fixtures";
 import type { RunHandlers, RunSource } from "../run/runSource";
 import { AskPage } from "./AskPage";
 
@@ -28,12 +28,12 @@ const renderAsk = (source: RunSource, url = "/") => {
   );
 };
 
-const askAndAnswer = async (url?: string) => {
+const askAndAnswer = async (url?: string, events: RunEvent[] = PREDICTION_RUN) => {
   const runs = fakeRuns();
   renderAsk(runs.source, url);
   await userEvent.type(screen.getByRole("textbox", { name: "Your question" }), QUESTION);
   await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-  runs.play(PREDICTION_RUN);
+  runs.play(events);
   return runs;
 };
 
@@ -98,6 +98,21 @@ describe("the prediction card", () => {
     vi.stubEnv("VITE_DEMO", "1");
     await askAndAnswer();
     expect(screen.queryByRole("link", { name: "trace" })).toBeNull();
+  });
+});
+
+describe("the history card", () => {
+  it("shows how many are open, then the counts per year", async () => {
+    await askAndAnswer("/", HISTORY_RUN);
+    const card = screen.getByRole("article", { name: "Answer" });
+
+    expect(within(card).getByRole("heading", { name: "17" })).toBeTruthy();
+    expect(within(card).getByText("open on 2026-10-31")).toBeTruthy();
+    const rows = within(within(card).getByRole("table", { name: "Openings, Exits and Lapses per year" })).getAllByRole("row");
+    expect(rows.slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent))).toEqual([
+      ["2025", "4", "1", "0"],
+      ["2026", "2", "3", "1"],
+    ]);
   });
 });
 

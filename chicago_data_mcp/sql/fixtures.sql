@@ -78,3 +78,52 @@ INSERT INTO stub_rideshare_tract (tract_geoid, trips_per_km2_month) VALUES
 INSERT INTO stub_rideshare_community_area (community_area_id, trips_per_km2_month) VALUES
     (22, 95.0),
     (23, 80.0);
+
+-- One stretch of Division Street for street_history (#55), counted as of 2025-06-30.
+INSERT INTO businesses
+    (business_id, legal_name, trading_name, category, address, location_h3, community_area_id, recorded_on, ended_recorded_on,
+     street_number, street_direction, street_name, street_suffix, opening_date, opening_recorded_on)
+VALUES
+    ('501-1', 'Late Papers LLC', 'Quill Espresso', 'cafes', '1901 W DIVISION ST', '8f2664cac1136ce', 24, '2021-03-01', NULL, 1901, 'W', 'DIVISION', 'ST', '2021-03-01', '2021-03-01'),
+    ('502-1', 'Never Renewed LLC', 'Ember Grillhouse', 'restaurants', '1910 W DIVISION ST 1ST', '8f2664cac1136ce', 24, '2022-05-01', '2024-04-30', 1910, 'W', 'DIVISION', 'ST', '2022-05-01', '2022-05-01'),
+    ('503-1', 'Came Back LLC', 'Walnut Tavern', 'restaurants', '1920 W DIVISION ST', '8f2664cac1136ce', 24, '2019-01-01', NULL, 1920, 'W', 'DIVISION', 'ST', '2019-01-01', '2019-01-01'),
+    ('504-1', 'Moved Away LLC', 'Velvet Hem', 'clothing', '1930 W DIVISION ST', '8f2664cac1136ce', 24, '2021-01-01', '2022-12-31', 1930, 'W', 'DIVISION', 'ST', '2021-01-01', '2021-01-01'),
+    ('505-1', 'Revoked LLC', 'Zephyr Roasters', 'cafes', '1940 W DIVISION ST', '8f2664cac1136ce', 24, '2023-01-01', '2024-03-15', 1940, 'W', 'DIVISION', 'ST', '2023-01-01', '2023-01-01'),
+    ('506-1', 'Office LLC', 'Ledger Accounting', 'other', '1950 W DIVISION ST 4TH', '8f2664cac1136ce', 24, '2022-01-01', NULL, 1950, 'W', 'DIVISION', 'ST', '2022-01-01', '2022-01-01'),
+    ('507-1', 'Just Expired LLC', 'Cobalt Nails', 'personal_care', '1960 W DIVISION ST', '8f2664cac1136ce', 24, '2023-06-01', '2025-05-31', 1960, 'W', 'DIVISION', 'ST', '2023-06-01', '2023-06-01'),
+    ('508-1', 'Other Half LLC', 'Pebble Pho', 'restaurants', '1970 E DIVISION ST', '8f2664cac1136ce', 24, '2024-01-01', NULL, 1970, 'E', 'DIVISION', 'ST', '2024-01-01', '2024-01-01');
+
+INSERT INTO licences
+    (licence_id, business_id, account_number, licence_code, application_type, term_start, term_end, recorded_on, ended_on)
+VALUES
+    -- Its last renewal is backdated: recorded on 2025-08-01, five months after the term it continues.
+    ('L1', '501-1', '501', '1010', 'ISSUE', '2021-03-01', '2023-02-28', '2021-03-01', NULL),
+    ('L2', '501-1', '501', '1010', 'RENEW', '2023-03-01', '2025-02-28', '2023-02-20', NULL),
+    ('L3', '501-1', '501', '1010', 'RENEW', '2025-03-01', '2027-02-28', '2025-08-01', NULL),
+    ('L4', '502-1', '502', '1010', 'ISSUE', '2022-05-01', '2024-04-30', '2022-05-01', NULL),
+    -- Unlicensed for 17 months, then back: a Lapse in 2020, not an Exit.
+    ('L5', '503-1', '503', '1010', 'ISSUE', '2019-01-01', '2020-12-31', '2019-01-01', NULL),
+    ('L6', '503-1', '503', '1010', 'RENEW', '2022-06-01', '2026-05-31', '2022-06-01', NULL),
+    -- A Relocation to site 2, which is not on this street.
+    ('L7', '504-1', '504', '1010', 'ISSUE', '2021-01-01', '2022-12-31', '2021-01-01', NULL),
+    ('L8', '504-2', '504', '1010', 'C_LOC', '2022-11-01', '2024-10-31', '2022-10-20', NULL),
+    -- Revoked in the middle of its term.
+    ('L9', '505-1', '505', '1010', 'ISSUE', '2023-01-01', '2024-12-31', '2023-01-01', '2024-03-15'),
+    ('L10', '506-1', '506', '1010', 'ISSUE', '2022-01-01', '2026-12-31', '2022-01-01', NULL),
+    -- Expired 30 days before 2025-06-30: still inside the wait for a late renewal.
+    ('L11', '507-1', '507', '1010', 'ISSUE', '2023-06-01', '2025-05-31', '2023-06-01', NULL),
+    ('L12', '508-1', '508', '1010', 'ISSUE', '2024-01-01', '2025-12-31', '2024-01-01', NULL);
+
+-- 21 Exits on one stretch of Augusta Boulevard, one more than street_history lists.
+INSERT INTO businesses
+    (business_id, legal_name, trading_name, category, address, location_h3, community_area_id, recorded_on, ended_recorded_on,
+     street_number, street_direction, street_name, street_suffix, opening_date, opening_recorded_on)
+SELECT '6' || lpad(n::text, 2, '0') || '-1', 'Qx ' || n, 'Qx ' || n, 'cafes', (2000 + n) || ' W AUGUSTA BLVD', '8f2664cac1136ce', 24,
+    '2022-01-01', '2023-12-31', 2000 + n, 'W', 'AUGUSTA', 'BLVD', '2022-01-01', '2022-01-01'
+FROM generate_series(1, 21) AS n;
+
+INSERT INTO licences
+    (licence_id, business_id, account_number, licence_code, application_type, term_start, term_end, recorded_on, ended_on)
+SELECT 'A' || n, '6' || lpad(n::text, 2, '0') || '-1', '6' || lpad(n::text, 2, '0'), '1010', 'ISSUE',
+    '2022-01-01', '2023-12-31', '2022-01-01', NULL
+FROM generate_series(1, 21) AS n;
