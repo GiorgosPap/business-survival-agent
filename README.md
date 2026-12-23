@@ -161,6 +161,9 @@ GATHER_FACTS_MODEL=ollama:qwen3.5:4b WRITE_ANSWER_MODEL=ollama:qwen3.5:4b WRITE_
 
 Without the two variables, the harness uses `qwen3.5:9b`.
 
+To use Anthropic or OpenAI, write the API key in `.env` and name the model, for example
+`WRITE_ANSWER_MODEL=anthropic:claude-sonnet-5-6`. See [docs/llm-providers.md](docs/llm-providers.md).
+
 To send traces to Langfuse, copy `.env.example` to `.env` and write your keys in it.
 Then use `uv run --env-file .env` as an alternative to `uv run`. The harness does not read `.env` itself.
 `LANGFUSE_TRACING_ENVIRONMENT` keeps your local Runs apart from other traces.

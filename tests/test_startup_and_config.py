@@ -66,7 +66,7 @@ async def test_the_result_names_the_prompt_hashes_and_the_model_per_role(make_ha
 
 
 async def test_an_environment_variable_overrides_the_model_of_one_role(monkeypatch, stub_servers, models_mcp):
-    monkeypatch.setenv("WRITE_ANSWER_MODEL", "anthropic:claude-haiku-4-5")
+    monkeypatch.setenv("WRITE_ANSWER_MODEL", "anthropic:claude-haiku-5-5")
     models_mcp.reply("score_openings", score_openings_result())
     model = ScriptedChatModel.of(*ONE_RUN)
     asked = []
@@ -77,8 +77,8 @@ async def test_an_environment_variable_overrides_the_model_of_one_role(monkeypat
 
     result = await Harness(Config(servers=stub_servers, model_factory=factory)).run("Would a café survive here?")
 
-    assert result.models == {"gather_facts": "ollama:qwen3.5:9b", "write_answer": "anthropic:claude-haiku-4-5"}
-    assert sorted(asked) == ["anthropic:claude-haiku-4-5", "ollama:qwen3.5:9b"]
+    assert result.models == {"gather_facts": "ollama:qwen3.5:9b", "write_answer": "anthropic:claude-haiku-5-5"}
+    assert sorted(asked) == ["anthropic:claude-haiku-5-5", "ollama:qwen3.5:9b"]
 
 
 async def test_an_ollama_override_keeps_the_role_reasoning_and_ollama_limits(monkeypatch, stub_servers, models_mcp):
@@ -139,6 +139,27 @@ def test_a_wrong_variable_stops_the_config(monkeypatch, variable, value, problem
         Config()
 
 
+def test_a_hosted_model_with_no_price_stops_the_config(monkeypatch):
+    monkeypatch.setenv("WRITE_ANSWER_MODEL", "openai:gpt-unpriced")
+
+    with pytest.raises(ValueError, match="no price for 'openai:gpt-unpriced'"):
+        Config()
+
+
+@pytest.mark.parametrize(
+    ("model", "client"),
+    [("anthropic:claude-haiku-5-5", "ChatAnthropic"), ("openai:gpt-6-luna", "ChatOpenAI")],
+)
+def test_a_hosted_model_is_built_from_its_name_and_api_key(monkeypatch, model, client):
+    from harness.config import init_role_model
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setenv("WRITE_ANSWER_MODEL", model)
+
+    assert type(init_role_model(Config().models["write_answer"])).__name__ == client
+
+
 def test_an_empty_variable_counts_as_not_set(monkeypatch):
     defaults = Config()
     for variable in ("APP_ENV", "GATHER_FACTS_PROMPT_VERSION", "WRITE_ANSWER_MODEL", "WRITE_ANSWER_REASONING"):
@@ -182,11 +203,11 @@ def test_code_beats_a_variable_which_beats_the_environment_which_beats_the_defau
         ),
         (
             RoleModel("ollama:small", {"num_ctx": 8192}),
-            {"WRITE_ANSWER_MODEL": "openai:gpt", "WRITE_ANSWER_REASONING": "false"},
-            RoleModel("openai:gpt"),
+            {"WRITE_ANSWER_MODEL": "openai:gpt-6-luna", "WRITE_ANSWER_REASONING": "false"},
+            RoleModel("openai:gpt-6-luna"),
         ),
         (
-            RoleModel("openai:gpt", {"max_tokens": 100}),
+            RoleModel("openai:gpt-6-luna", {"max_tokens": 100}),
             {"WRITE_ANSWER_MODEL": "ollama:other"},
             RoleModel("ollama:other", {"reasoning": True, "num_ctx": 32768, "num_predict": 4096}),
         ),

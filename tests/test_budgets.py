@@ -11,7 +11,7 @@ from fakes import (
     score_openings_result,
     tool_call,
 )
-from harness import Limits
+from harness import Limits, Price
 from harness.config import ROLES, RoleModel
 
 AS_OF = date(2025, 6, 30)
@@ -37,12 +37,16 @@ class SteppingClock:
         return self.now
 
 
-def looping_model(calls: int = 30, tokens_per_call: int = 15) -> ScriptedChatModel:
+def looping_model(calls: int = 30, tokens_per_call: int = 15, output_tokens: int = 0) -> ScriptedChatModel:
     """A model that resolves the café's address, then keeps asking for the same score and never writes an answer."""
     script = [tool_call("resolve_location", RESOLVE_CAFE, "c0")]
     script += [tool_call("score_openings", SCORE_CAFE, f"c{i}") for i in range(1, calls)]
     for message in script:
-        message.usage_metadata = {"input_tokens": tokens_per_call, "output_tokens": 0, "total_tokens": tokens_per_call}
+        message.usage_metadata = {
+            "input_tokens": tokens_per_call - output_tokens,
+            "output_tokens": output_tokens,
+            "total_tokens": tokens_per_call,
+        }
     return ScriptedChatModel.of(*script)
 
 
@@ -91,10 +95,10 @@ def every_role(model: str) -> dict[str, RoleModel]:
 
 async def test_a_hosted_run_past_50_cents_ends_as_cost_with_no_answer(make_harness, models_mcp):
     models_mcp.reply("score_openings", score_openings_result())
-    priced = Limits(usd_per_mtok={HOSTED: 10.0})
+    priced = Limits(usd_per_mtok={HOSTED: Price(input=5.0, output=25.0)})
 
     result = await make_harness(
-        looping_model(tokens_per_call=20_000), limits=priced, models=every_role(HOSTED)
+        looping_model(tokens_per_call=20_000, output_tokens=5_000), limits=priced, models=every_role(HOSTED)
     ).run(QUESTION, as_of=AS_OF)
 
     assert result.answer is None
@@ -108,7 +112,7 @@ async def test_an_ollama_model_costs_nothing_even_when_a_price_is_listed(make_ha
     local = "ollama:qwen-test"
 
     result = await make_harness(
-        looping_model(tokens_per_call=20_000), limits=Limits(usd_per_mtok={local: 10.0}), models=every_role(local)
+        looping_model(tokens_per_call=20_000), limits=Limits(usd_per_mtok={local: Price(input=10.0, output=10.0)}), models=every_role(local)
     ).run(QUESTION, as_of=AS_OF)
 
     assert result.failure.reason == "tokens"
