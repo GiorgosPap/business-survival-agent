@@ -240,7 +240,7 @@ Each Python package is a deep module: much behaviour behind a small interface.
 ```
 harness/
   __init__.py      entry point: Harness, Config, Answer
-  run.py           one Run from start to end
+  harness.py       the Harness class: one Run from start to end
   config.py        the settings
   tracing.py       the export to Langfuse
   evidentrace.py   the export to Evidentrace

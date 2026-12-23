@@ -3,7 +3,7 @@ from harness._internal.failures import Failure
 from harness.agent.prompts import Prompts, UnknownPromptVersion
 from harness.agent.result import Answer, RunResult, ToolCallRecord, Usage
 from harness.config import Config
-from harness.run import ContractMismatch, Harness
+from harness.harness import ContractMismatch, Harness
 
 __all__ = [
     "Answer",
