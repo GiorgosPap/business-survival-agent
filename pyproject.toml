@@ -17,10 +17,12 @@ dependencies = [
     "uvicorn>=0.55.0",
     "httpx>=0.29.0",
     "pyyaml>=6.0.4",
+    "pydantic-settings>=2.16.4",
 ]
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.18",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.8",
@@ -32,7 +34,7 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = ""
-module-name = ["contracts", "agent", "harness", "api", "chicago_data_mcp"]
+module-name = ["contracts", "harness", "api", "chicago_data_mcp"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -51,3 +53,25 @@ select = ["E4", "E7", "E9", "F", "B", "I"]
 [tool.ruff.lint.per-file-ignores]
 # It sets sys.path before it imports.
 "scripts/mock_api.py" = ["E402"]
+
+[tool.importlinter]
+root_packages = ["api", "chicago_data_mcp", "contracts", "data", "harness", "tests"]
+
+[[tool.importlinter.contracts]]
+id = "private"
+name = "Private modules stay inside their package"
+type = "private_modules"
+broken_contract_guidance = "Import the package's entry point, or add what you need to it."
+
+[[tool.importlinter.contracts]]
+id = "acyclic"
+name = "No cycles inside a package"
+type = "acyclic_siblings"
+ancestors = ["api", "chicago_data_mcp", "contracts", "data", "harness"]
+
+[[tool.importlinter.contracts]]
+id = "agent-inside-harness"
+name = "Only the harness imports harness.agent"
+type = "protected"
+protected_modules = ["harness.agent"]
+allowed_importers = ["harness"]

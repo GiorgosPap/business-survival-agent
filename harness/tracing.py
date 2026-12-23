@@ -16,12 +16,12 @@ from langfuse import Langfuse, is_default_export_span, propagate_attributes
 from langfuse.langchain import CallbackHandler
 from opentelemetry.sdk.trace import ReadableSpan
 
-from harness.guards import h3_ids
+from harness._internal.guards import h3_ids
 
 log = logging.getLogger(__name__)
 
 # Evaluators and dashboards filter on these names, so they name the step, not the model class.
-LLM_CALL_NAMES = {"tool_caller": "select-tools", "final_answer": "write-answer"}
+LLM_CALL_NAMES = {"gather_facts": "gather-facts", "write_answer": "write-answer"}
 
 
 def default_langfuse() -> Langfuse | None:

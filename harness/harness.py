@@ -6,15 +6,17 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from agent.prompts import PROMPT_HASHES
 from contracts import CONTRACT_VERSION, TOOLS, AnswerEvent, QueryContext, RunFailed, RunStarted
 from harness import evidentrace
-from harness.budget import Budget
+from harness._internal.budget import Budget
+from harness._internal.events import EventStream
+from harness._internal.failures import failed
+from harness._internal.mcp import McpServers
+from harness.agent.context import RunCtx
+from harness.agent.graph import build_graph
+from harness.agent.prompts import Prompts
+from harness.agent.result import RunResult
 from harness.config import Config
-from harness.context import RunCtx
-from harness.events import EventStream
-from harness.mcp import McpServers
-from harness.result import RunResult, failed
 from harness.tracing import LLM_CALL_NAMES, RunTrace
 
 
@@ -24,10 +26,8 @@ class ContractMismatch(RuntimeError):
 
 class Harness:
     def __init__(self, config: Config) -> None:
-        # agent.graph imports harness nodes, so a top-level import breaks `import agent.graph` run first.
-        from agent.graph import build_graph
-
         self._config = config
+        self._prompts = Prompts(config.prompt_versions)
         self._servers = McpServers(config.servers)
         self._routing = dict(config.routing)
         self._model_names = {role: m.model for role, m in config.models.items()}
@@ -86,6 +86,7 @@ class Harness:
             routing=self._routing,
             tools=self._tools,
             models=self._models,
+            prompts=self._prompts,
             events=events,
             budget=budget,
             trace=trace,
@@ -94,7 +95,9 @@ class Harness:
             "run_id": query.run_id,
             "thread_id": thread_id,
             "as_of": as_of.isoformat(),
-            "prompt_hashes": PROMPT_HASHES,
+            "app_env": self._config.environment,
+            "prompt_versions": dict(self._prompts.versions),
+            "prompt_hashes": self._prompts.hashes,
             "models": self._model_names,
         }
         graph_config = {"configurable": {"thread_id": thread_id}, "callbacks": [budget, *trace.callbacks()]}
@@ -112,7 +115,9 @@ class Harness:
                 run_id=query.run_id,
                 thread_id=thread_id,
                 usage=budget.usage(),
-                prompt_hashes=PROMPT_HASHES,
+                app_env=self._config.environment,
+                prompt_versions=self._prompts.versions,
+                prompt_hashes=self._prompts.hashes,
                 models=self._model_names,
                 trace_id=trace.trace_id,
             )

@@ -9,8 +9,8 @@ import os
 from collections.abc import Callable
 from typing import Any, Protocol
 
-from agent.explanation import Explanation
-from harness.pointers import resolve
+from harness._internal.pointers import resolve
+from harness.agent.explanation import Explanation
 
 log = logging.getLogger(__name__)
 

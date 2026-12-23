@@ -3,8 +3,9 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, model_validator
 
-from agent.explanation import AnswerKind, Explanation, RefusalReason
-from contracts import ErrorCode, FailureReason, ScanAreaResult, ScoredPlannedOpening, YearCounts
+from contracts import ErrorCode, ScanAreaResult, ScoredPlannedOpening, YearCounts
+from harness._internal.failures import Failure
+from harness.agent.explanation import AnswerKind, Explanation, RefusalReason
 
 
 class ToolCallRecord(BaseModel):
@@ -23,16 +24,6 @@ class Usage(BaseModel):
     tokens: int
     wall_ms: int
     cost_usd: float
-
-
-class Failure(BaseModel):
-    reason: FailureReason
-    detail: str | list[str] | None = None
-
-
-def failed(reason: FailureReason, detail: str | list[str] | None = None) -> dict:
-    """The graph-state update that ends a Run as a couldn't-finish."""
-    return {"failure": Failure(reason=reason, detail=detail).model_dump()}
 
 
 class Comparison(BaseModel):
@@ -75,6 +66,8 @@ class RunResult(BaseModel):
     failure: Failure | None = None
     tool_call_records: list[ToolCallRecord]
     usage: Usage
+    app_env: str
+    prompt_versions: dict[str, int]
     prompt_hashes: dict[str, str]
     models: dict[str, str]
     trace_id: str | None = None

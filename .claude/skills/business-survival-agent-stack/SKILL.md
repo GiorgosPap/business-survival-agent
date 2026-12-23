@@ -48,7 +48,7 @@ Long-running processes go in `run_in_background` Bash calls, never foreground. S
 API with the small model:
 
 ```
-TOOL_CALLER_MODEL=ollama:qwen3.5:4b FINAL_ANSWER_MODEL=ollama:qwen3.5:4b FINAL_ANSWER_REASONING=false \
+GATHER_FACTS_MODEL=ollama:qwen3.5:4b WRITE_ANSWER_MODEL=ollama:qwen3.5:4b WRITE_ANSWER_REASONING=false \
   uv run uvicorn api.main:app --factory --port 8000
 ```
 

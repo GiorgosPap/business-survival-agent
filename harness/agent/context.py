@@ -7,9 +7,10 @@ from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 
 from contracts import QueryContext
-from harness.budget import Budget
-from harness.events import EventStream
-from harness.mcp import McpServers
+from harness._internal.budget import Budget
+from harness._internal.events import EventStream
+from harness._internal.mcp import McpServers
+from harness.agent.prompts import Prompts
 from harness.tracing import RunTrace
 
 
@@ -23,6 +24,7 @@ class RunCtx:
     routing: dict[str, str]
     tools: tuple[str, ...]
     models: dict[str, BaseChatModel]
+    prompts: Prompts
     events: EventStream
     budget: Budget
     trace: RunTrace

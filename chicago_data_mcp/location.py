@@ -4,8 +4,8 @@ from datetime import date
 
 import h3
 
-from chicago_data_mcp.db import Database
-from chicago_data_mcp.geocoder import CensusGeocoder
+from chicago_data_mcp._internal.db import Database
+from chicago_data_mcp._internal.geocoder import CensusGeocoder
 from chicago_data_mcp.mcp_result import ToolFailure
 from contracts import CommunityArea, LocationUi, ResolveLocationResult, ToolError
 

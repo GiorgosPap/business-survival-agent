@@ -74,14 +74,14 @@ async def test_the_model_never_sees_the_ui_part_of_a_result(make_harness, models
     assert str(UI_PIN_LAT) not in model.seen_text
 
 
-async def test_final_answer_asks_for_json_schema_output_with_no_tools_bound(make_harness, models_mcp):
+async def test_write_answer_asks_for_json_schema_output_with_no_tools_bound(make_harness, models_mcp):
     models_mcp.reply("score_openings", score_openings_result())
     model = prediction_script()
 
     await make_harness(model).run("Would a café survive here?", as_of=AS_OF)
 
-    *tool_caller_calls, final_call = model.calls
-    assert all(c["kwargs"].get("tools") for c in tool_caller_calls)
+    *gather_facts_calls, final_call = model.calls
+    assert all(c["kwargs"].get("tools") for c in gather_facts_calls)
     assert final_call["kwargs"].get("structured_output_method") == "json_schema"
     assert "tools" not in final_call["kwargs"]
 

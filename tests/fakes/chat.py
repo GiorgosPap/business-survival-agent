@@ -59,7 +59,7 @@ def explanation(
     refs: Iterable[dict] = ({"tool_result": "tr_01", "path": "/openings/0/p"},),
     refusal_reason: str | None = None,
 ) -> AIMessage:
-    """The final_answer model's reply: a explanation as JSON text."""
+    """The write_answer model's reply: a explanation as JSON text."""
     if claims is None:
         claims = [{"text": "The model gives 61%.", "refs": list(refs)}]
     body = {

@@ -4,7 +4,7 @@ import httpx
 import ollama
 from langchain_core.runnables import Runnable
 
-from harness.result import failed
+from harness._internal.failures import failed
 
 MODEL_RETRY_WAIT_S = 2.0
 

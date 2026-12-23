@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from chicago_data_mcp.db import Database
+from chicago_data_mcp._internal.db import Database
 from chicago_data_mcp.mcp_result import ToolFailure
 from contracts import QUERY_CONTEXT_META_KEY, QueryContext, ToolError
 
