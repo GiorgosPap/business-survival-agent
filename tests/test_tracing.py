@@ -1,4 +1,5 @@
 import json
+import threading
 from datetime import date
 from types import SimpleNamespace
 
@@ -103,6 +104,87 @@ async def test_with_tracing_off_a_run_still_answers_with_no_trace_id(make_harnes
 
     assert result.answer is not None
     assert result.trace_id is None
+
+
+def attribute(span, name):
+    return span.attributes.get(f"langfuse.observation.{name}")
+
+
+async def test_a_tool_span_sits_under_the_tools_step_and_names_its_result_and_server(make_harness, models_mcp, langfuse):
+    models_mcp.reply("score_openings", score_openings_result())
+
+    await make_harness(prediction_script(), langfuse=langfuse.client).run("Would a café survive here?", as_of=AS_OF)
+
+    spans = langfuse.spans()
+    names = {s.context.span_id: s.name for s in spans}
+    called = [s for s in spans if kind(s) == "tool"]
+    assert [names[s.parent.span_id] for s in called] == ["tools", "tools"]
+    assert [json.loads(attribute(s, "metadata.tool_result")) for s in called] == ["tr_01", "tr_02"]
+    assert [json.loads(attribute(s, "metadata.server")) for s in called] == ["chicago-data-mcp", "models-mcp"]
+
+
+async def test_fastmcps_own_client_spans_are_left_out(langfuse):
+    provider = langfuse.client._resources.tracer_provider
+    for scope in ("fastmcp", "openinference.instrumentation.demo"):
+        with provider.get_tracer(scope).start_as_current_span(scope, attributes={"gen_ai.operation.name": "execute_tool"}):
+            pass
+
+    assert [s.name for s in langfuse.spans()] == ["openinference.instrumentation.demo"]
+
+
+async def test_an_llm_call_is_named_after_its_step_not_its_model_class(make_harness, models_mcp, langfuse):
+    models_mcp.reply("score_openings", score_openings_result())
+
+    await make_harness(prediction_script(), langfuse=langfuse.client).run("Would a café survive here?", as_of=AS_OF)
+
+    spans = langfuse.spans()
+    assert [s.name for s in spans if kind(s) == "generation"] == ["select-tools"] * 3 + ["write-answer"]
+    assert "ScriptedChatModel" not in {s.name for s in spans}
+
+
+async def test_the_root_span_reads_as_text_and_keeps_the_full_answer_in_metadata(make_harness, models_mcp, langfuse):
+    models_mcp.reply("score_openings", score_openings_result())
+
+    result = await make_harness(prediction_script(), langfuse=langfuse.client).run(
+        "Would a café survive here?", as_of=AS_OF
+    )
+
+    [root] = [s for s in langfuse.spans() if s.parent is None]
+    assert attribute(root, "output") == "Likely to survive\n- The model gives 61%."
+    assert json.loads(attribute(root, "metadata.result"))["answer"] == result.answer.model_dump(mode="json")
+    assert attribute(root, "level") != "ERROR"
+
+
+async def test_a_couldnt_finish_run_is_an_error_on_the_root_span(make_harness, langfuse):
+    model = ScriptedChatModel.of(RuntimeError("model is gone"))
+
+    await make_harness(model, langfuse=langfuse.client).run("Would a café survive here?", as_of=AS_OF)
+
+    [root] = [s for s in langfuse.spans() if s.parent is None]
+    assert attribute(root, "level") == "ERROR"
+    assert attribute(root, "status_message") == "model_error: RuntimeError: model is gone"
+    assert trace_metadata([root])["outcome"] == "model_error"
+
+
+async def test_traces_are_sent_off_the_event_loop(make_harness, models_mcp, langfuse, monkeypatch):
+    models_mcp.reply("score_openings", score_openings_result())
+    threads = []
+    monkeypatch.setattr(langfuse.client, "flush", lambda: threads.append(threading.current_thread()))
+
+    await make_harness(prediction_script(), langfuse=langfuse.client).run("Would a café survive here?", as_of=AS_OF)
+
+    assert threads and threading.main_thread() not in threads
+
+
+async def test_two_runs_in_one_task_are_two_traces_with_their_own_outcome(make_harness, langfuse):
+    model = ScriptedChatModel.of(RuntimeError("first"), RuntimeError("second"))
+    harness = make_harness(model, langfuse=langfuse.client)
+
+    results = [await harness.run("Would a café survive here?", as_of=AS_OF) for _ in range(2)]
+
+    roots = [s for s in langfuse.spans() if s.parent is None]
+    assert [f"{s.context.trace_id:032x}" for s in roots] == [r.trace_id for r in results]
+    assert [trace_metadata([s])["run_id"] for s in roots] == [r.run_id for r in results]
 
 
 def answer_event(events):

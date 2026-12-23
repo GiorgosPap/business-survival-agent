@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from collections.abc import Callable, Iterable
 from datetime import date
@@ -14,7 +15,7 @@ from harness import evidentrace
 from harness.events import EventStream
 from harness.mcp import McpServers
 from harness.result import RunResult, failed
-from harness.tracing import RunTrace
+from harness.tracing import LLM_CALL_NAMES, RunTrace
 
 
 class ContractMismatch(RuntimeError):
@@ -30,7 +31,10 @@ class Harness:
         self._servers = McpServers(config.servers)
         self._routing = dict(config.routing)
         self._model_names = {role: m.model for role, m in config.models.items()}
-        self._models = {role: config.model_factory(m) for role, m in config.models.items()}
+        self._models = {
+            role: config.model_factory(m).model_copy(update={"name": LLM_CALL_NAMES[role]})
+            for role, m in config.models.items()
+        }
         self._graph = build_graph()
         self._limits = config.limits
         self._clock = config.clock
@@ -96,7 +100,10 @@ class Harness:
         graph_config = {"configurable": {"thread_id": thread_id}, "callbacks": [budget, *trace.callbacks()]}
         with trace.run(question=question, metadata=metadata, session_id=thread_id):
             try:
-                state = await self._graph.ainvoke({"question": question}, graph_config, context=ctx)
+                # The Langfuse callback can leave its span current after the graph ends; a task keeps that inside.
+                state = await asyncio.create_task(
+                    self._graph.ainvoke({"question": question}, graph_config, context=ctx)
+                )
             except Exception as e:
                 state = (await self._graph.aget_state(graph_config)).values
                 state = {**state, "answer": None, **_harness_error(e)}
@@ -112,10 +119,14 @@ class Harness:
             if single_turn:
                 await self._graph.checkpointer.adelete_thread(thread_id)
             outcome = result.answer.kind if result.answer else result.failure.reason
+            text = _as_text(result)
             trace.finish(
-                output=result.model_dump(mode="json", include={"answer", "failure"}),
+                output=text,
+                result=result.model_dump(mode="json", include={"answer", "failure"}),
+                error=text if result.failure else None,
                 metadata={"outcome": outcome, "usage": result.usage.model_dump()},
             )
+        await trace.flush()
         evidentrace.ship(
             self._shipper,
             evidentrace.run_trace(
@@ -129,10 +140,21 @@ class Harness:
             ),
         )
         if result.answer:
-            events.emit(AnswerEvent, answer=result.answer.model_dump(mode="json"), trace_url=trace.url())
+            trace_url = await asyncio.to_thread(trace.url)
+            events.emit(AnswerEvent, answer=result.answer.model_dump(mode="json"), trace_url=trace_url)
         else:
             events.emit(RunFailed, reason=result.failure.reason, detail=result.failure.detail)
         return result
+
+
+def _as_text(result: RunResult) -> str:
+    if result.answer:
+        explanation = result.answer.explanation
+        return "\n".join([explanation.headline.text, *(f"- {claim.text}" for claim in explanation.claims)])
+    detail = result.failure.detail
+    if isinstance(detail, list):
+        detail = "; ".join(detail)
+    return f"{result.failure.reason}: {detail}" if detail else result.failure.reason
 
 
 def _harness_error(error: Exception) -> dict:

@@ -77,7 +77,7 @@ async def tools(state: State, runtime: Runtime[RunCtx]) -> State:
                 result_id = f"tr_{issued:02d}"
                 ctx.events.emit(ToolCall, id=result_id, server=server, tool=call["name"], args=call["args"])
                 started = time.monotonic()
-                with ctx.trace.tool(call["name"], call["args"]) as span:
+                with ctx.trace.tool(call["name"], call["args"], result_id=result_id, server=server) as span:
                     if rejected:
                         ok, payload = False, rejected.model_dump(exclude_none=True)
                     else:
