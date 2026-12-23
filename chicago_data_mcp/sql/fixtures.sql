@@ -113,3 +113,17 @@ VALUES
     -- Expired 30 days before 2025-06-30: still inside the wait for a late renewal.
     ('L11', '507-1', '507', '1010', 'ISSUE', '2023-06-01', '2025-05-31', '2023-06-01', NULL),
     ('L12', '508-1', '508', '1010', 'ISSUE', '2024-01-01', '2025-12-31', '2024-01-01', NULL);
+
+-- 21 Exits on one stretch of Augusta Boulevard, one more than street_history lists.
+INSERT INTO businesses
+    (business_id, legal_name, trading_name, category, address, location_h3, community_area_id, recorded_on, ended_recorded_on,
+     street_number, street_direction, street_name, street_suffix, opening_date, opening_recorded_on)
+SELECT '6' || lpad(n::text, 2, '0') || '-1', 'Qx ' || n, 'Qx ' || n, 'cafes', (2000 + n) || ' W AUGUSTA BLVD', '8f2664cac1136ce', 24,
+    '2022-01-01', '2023-12-31', 2000 + n, 'W', 'AUGUSTA', 'BLVD', '2022-01-01', '2022-01-01'
+FROM generate_series(1, 21) AS n;
+
+INSERT INTO licences
+    (licence_id, business_id, account_number, licence_code, application_type, term_start, term_end, recorded_on, ended_on)
+SELECT 'A' || n, '6' || lpad(n::text, 2, '0') || '-1', '6' || lpad(n::text, 2, '0'), '1010', 'ISSUE',
+    '2022-01-01', '2023-12-31', '2022-01-01', NULL
+FROM generate_series(1, 21) AS n;

@@ -26,14 +26,33 @@ class StreetAddress:
     street: Street
 
 
-def parse_street(text: str) -> Street | None:
-    """Drops whatever follows the street itself: a floor, a suite, a city."""
+def street_readings(text: str) -> list[Street]:
+    """The ways to read a street, likeliest first. Drops whatever follows the street itself: a floor, a suite, a city."""
     tokens = re.sub(r"[^A-Z0-9 ]", " ", text.upper()).split()
-    direction = _DIRECTIONS.get(tokens[0]) if len(tokens) > 1 else None
-    if direction:
-        tokens = tokens[1:]
     if not tokens:
-        return None
+        return []
+    readings = []
+    if len(tokens) > 1 and tokens[0] in _DIRECTIONS and not _names_a_suffix(tokens[1:]):
+        readings.append(_street(tokens[1:], _DIRECTIONS[tokens[0]]))
+    # A spelled-out direction can also start the name: "South Shore Dr".
+    if not readings or len(tokens[0]) > 1:
+        readings.append(_street(tokens, None))
+    return readings
+
+
+def _names_a_suffix(tokens: list[str]) -> bool:
+    """True for "Ave" in "North Ave", where the direction word is the street's name; not for "Avenue L" or "St Louis Ave"."""
+    suffixes = [_SUFFIXES.get(token, token) in _KNOWN_SUFFIXES for token in tokens]
+    lettered = len(tokens) > 1 and len(tokens[1]) == 1
+    return suffixes[0] and not any(suffixes[1:]) and not lettered
+
+
+def parse_street(text: str) -> Street | None:
+    readings = street_readings(text)
+    return readings[0] if readings else None
+
+
+def _street(tokens: list[str], direction: str | None) -> Street:
     # Chicago's lettered streets put the suffix first: "Avenue L".
     if len(tokens) > 1 and tokens[0] in ("AVENUE", "AVE") and len(tokens[1]) == 1:
         return Street(f"AVENUE {tokens[1]}", direction)

@@ -118,7 +118,9 @@ def business_row(licences: list[Licence], snapshot: date, dropped: Counter) -> t
     if located is None:
         dropped["business without coordinates or community area"] += 1
         return None
-    address = parse_address(latest.address)
+    # The address the Business was first recorded at: a later record must not move it on or off a street (ADR 0001).
+    earliest = min(licences, key=lambda x: (x.recorded_on, x.licence_id))
+    address = parse_address(earliest.address)
     if address is None:
         dropped["business whose address has no street number (kept)"] += 1
     # A first record that is not an ISSUE is a move to this site, or a Business older than the portal.
@@ -133,7 +135,7 @@ def business_row(licences: list[Licence], snapshot: date, dropped: Counter) -> t
         latest.legal_name,
         latest.trading_name,
         _category(licences),
-        latest.address,
+        earliest.address,
         h3.latlng_to_cell(float(located.latitude), float(located.longitude), H3_RESOLUTION),
         int(located.community_area),
         min(x.recorded_on for x in licences),

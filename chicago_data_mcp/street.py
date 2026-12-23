@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 from contracts import WALK_IN_CATEGORIES, StreetHistoryArgs, StreetHistoryResult, StreetTotals, ToolError, YearCounts
 
-from chicago_data_mcp.address import parse_street
+from chicago_data_mcp.address import street_readings
 from chicago_data_mcp.config import LATE_RENEWAL_DAYS
 from chicago_data_mcp.db import Database
 from chicago_data_mcp.mcp_result import ToolFailure
@@ -27,16 +27,19 @@ async def street_history(
                 candidates=[{"category": category} for category in WALK_IN_CATEGORIES],
             )
         )
-    street = parse_street(args.street)
-    if street is None:
+    readings = street_readings(args.street)
+    if not readings:
         raise ToolFailure(
             ToolError(code="INVALID_ARGUMENT", message="the street has no name", hint="Give a name like 'N Milwaukee Ave'.")
         )
     low, high = sorted((args.from_number, args.to_number))
-    spells = await db.fetch(
-        "SELECT * FROM street_spells_as_of(%s, %s, %s, %s, %s, %s::text[], %s)",
-        (street.name, street.direction, street.suffix, low, high, list(exclude_business_ids), as_of),
-    )
+    for street in readings:
+        spells = await db.fetch(
+            "SELECT * FROM street_spells_as_of(%s, %s, %s, %s, %s, %s::text[], %s)",
+            (street.name, street.direction, street.suffix, low, high, list(exclude_business_ids), as_of),
+        )
+        if spells:
+            break
     if not spells:
         raise ToolFailure(
             ToolError(
@@ -81,7 +84,7 @@ def _count(spells: list[dict], years: int, as_of: date) -> StreetHistoryResult:
             exits=sum(y.exits for y in by_year),
             lapses=sum(y.lapses for y in by_year),
         ),
-        active_on_as_of=sum(row["spell_end"] >= active_since for row in last_spells),
+        active_on_as_of=sum(row["spell_end"] >= active_since and not row["relocated"] for row in last_spells),
         recent_exits=[
             {
                 "business_id": row["business_id"],
