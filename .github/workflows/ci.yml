@@ -26,6 +26,7 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
+      - run: uv run ruff check
       - run: uv run pytest -q
   ui:
     runs-on: ubuntu-latest
@@ -40,6 +41,7 @@ jobs:
           cache: npm
           cache-dependency-path: ui/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium

@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "react"],
+  "jsPlugins": ["./lint/house-rules.js"],
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["src/contracts/**", "dist/**", "public/**"],
+  "overrides": [
+    {
+      "files": ["**/*.ts", "**/*.tsx"],
+      "rules": {
+        "func-style": ["error", "expression"],
+        "house/types-at-top": "error",
+        "house/no-function-expression": "error",
+        "house/no-unknown": "error"
+      }
+    }
+  ]
+}

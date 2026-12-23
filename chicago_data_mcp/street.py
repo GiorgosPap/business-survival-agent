@@ -4,12 +4,11 @@ from collections import Counter
 from collections.abc import Sequence
 from datetime import date, timedelta
 
-from contracts import WALK_IN_CATEGORIES, StreetHistoryArgs, StreetHistoryResult, StreetTotals, ToolError, YearCounts
-
 from chicago_data_mcp.address import street_readings
 from chicago_data_mcp.config import LATE_RENEWAL_DAYS
 from chicago_data_mcp.db import Database
 from chicago_data_mcp.mcp_result import ToolFailure
+from contracts import WALK_IN_CATEGORIES, StreetHistoryArgs, StreetHistoryResult, StreetTotals, ToolError, YearCounts
 
 MAX_RECENT_EXITS = 20
 NOT_RENEWED = "not renewed (as of this date)"

@@ -9,16 +9,16 @@ const PAGES = [
   { to: "/about", label: "About" },
 ];
 
-function Stub({ title, ticket }: { title: string; ticket: string }) {
+const Stub = ({ title, ticket }: { title: string; ticket: string }) => {
   return (
     <>
       <Title order={2}>{title}</Title>
       <Text c="dimmed">Coming with {ticket}.</Text>
     </>
   );
-}
+};
 
-export function App() {
+export const App = () => {
   return (
     <AppShell header={{ height: 56 }} padding="md">
       <AppShell.Header>
@@ -46,4 +46,4 @@ export function App() {
       </AppShell.Main>
     </AppShell>
   );
-}
+};

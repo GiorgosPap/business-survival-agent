@@ -8,10 +8,10 @@ from pydantic import ValidationError
 
 from agent.prompts import PROMPT_HASHES
 from contracts import CONTRACT_VERSION, TOOLS, AnswerEvent, QueryContext, RunFailed, RunStarted
+from harness import evidentrace
 from harness.budget import Budget
 from harness.config import Config
 from harness.context import RunCtx
-from harness import evidentrace
 from harness.events import EventStream
 from harness.mcp import McpServers
 from harness.result import RunResult, failed

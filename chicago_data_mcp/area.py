@@ -2,11 +2,10 @@
 
 from datetime import date
 
-from contracts import CommunityArea, ToolError
-
 from chicago_data_mcp.config import Matching
 from chicago_data_mcp.db import Database
 from chicago_data_mcp.mcp_result import ToolFailure
+from contracts import CommunityArea, ToolError
 
 CLOSEST_AREAS = 3
 

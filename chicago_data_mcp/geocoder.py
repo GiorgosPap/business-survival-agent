@@ -3,10 +3,9 @@
 from dataclasses import dataclass
 
 import httpx
-from contracts import ToolError
 
 from chicago_data_mcp.mcp_result import ToolFailure
-
+from contracts import ToolError
 
 # The Census Bureau's ID for the City of Chicago. Its name in the response is "Chicago city", not "Chicago".
 CHICAGO_PLACE_GEOID = "1714000"
