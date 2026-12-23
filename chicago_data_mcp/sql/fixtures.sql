@@ -20,7 +20,7 @@ INSERT INTO businesses
     (business_id, legal_name, trading_name, category, address, location_h3, community_area_id, recorded_on, ended_recorded_on)
 VALUES
     -- An unambiguous match within its Community Area.
-    ('biz-joes-phones', 'Joseph Verdi LLC', 'Joe''s Phones', 'phones', '2200 N Milwaukee Ave', '8f2664ca1c98342', 22, '2019-01-01', NULL),
+    ('biz-joes-phones', 'Joseph Verdi LLC', 'Joe''s Phones', 'phones', '2200 N Milwaukee Ave', '8f2664ca106ad82', 22, '2019-01-01', NULL),
     -- Close enough in name to Joe's Phones to make a bare "Joe's Phone" query ambiguous.
     ('biz-joes-phone-repair', 'JPR Inc', 'Joe''s Phone Repair', 'phones', '2210 N Milwaukee Ave', '8f2664ca1c9d85e', 22, '2020-01-01', NULL),
     -- The newest recording, so the latest data date is the day after (2026-01-02): invisible on

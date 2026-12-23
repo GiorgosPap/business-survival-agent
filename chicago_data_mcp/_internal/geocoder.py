@@ -36,6 +36,15 @@ class CensusGeocoder:
                 "format": "json",
             },
         )
+        # The Census answers 400 for an empty address or one over 100 characters.
+        if response.status_code == httpx.codes.BAD_REQUEST:
+            raise ToolFailure(
+                ToolError(
+                    code="INVALID_ARGUMENT",
+                    message="the geocoder refused the address given",
+                    hint="Pass one street address of 1 to 100 characters.",
+                )
+            )
         response.raise_for_status()
         matches = response.json()["result"]["addressMatches"]
         if not matches:
@@ -43,7 +52,7 @@ class CensusGeocoder:
                 ToolError(
                     code="ADDRESS_NOT_FOUND",
                     message="the geocoder found no match for the address given",
-                    hint="Give the address with its city, e.g. \"..., Chicago, IL\", or ask the user to rephrase it.",
+                    hint="Ask the user to rephrase the address, with its city or ZIP code.",
                 )
             )
         match = matches[0]

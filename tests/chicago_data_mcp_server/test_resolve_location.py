@@ -3,7 +3,7 @@ from datetime import date
 from contracts import QueryContext
 
 from .conftest import LATEST_DATA_DATE, qc
-from .fake_geocoder import IN_CHICAGO_ADDRESS, NO_CITY_ADDRESS, OUTSIDE_CHICAGO_ADDRESS
+from .fake_geocoder import EMPTY_ADDRESS, IN_CHICAGO_ADDRESS, NO_CITY_ADDRESS, NO_MATCH_ADDRESS, OUTSIDE_CHICAGO_ADDRESS
 
 
 async def test_an_in_chicago_address_resolves_to_its_h3_tract_and_community_area(chicago_data_mcp):
@@ -32,7 +32,7 @@ async def test_an_outside_chicago_address_is_rejected(chicago_data_mcp):
 
 
 async def test_an_unmatched_address_is_rejected_with_a_hint(chicago_data_mcp):
-    ok, payload = await chicago_data_mcp.call("resolve_location", {"address": "nonsense address nowhere"}, qc())
+    ok, payload = await chicago_data_mcp.call("resolve_location", {"address": NO_MATCH_ADDRESS}, qc())
 
     assert not ok
     assert payload["code"] == "ADDRESS_NOT_FOUND"
@@ -45,6 +45,14 @@ async def test_an_address_without_a_city_is_rejected_with_a_hint_to_add_one(chic
     assert not ok
     assert payload["code"] == "ADDRESS_NOT_FOUND"
     assert "city" in payload["hint"]
+
+
+async def test_an_address_the_geocoder_refuses_is_an_invalid_argument(chicago_data_mcp):
+    ok, payload = await chicago_data_mcp.call("resolve_location", {"address": EMPTY_ADDRESS}, qc())
+
+    assert not ok
+    assert payload["code"] == "INVALID_ARGUMENT"
+    assert payload["hint"]
 
 
 async def test_a_call_without_a_query_context_is_rejected(chicago_data_mcp):
@@ -80,8 +88,7 @@ async def test_an_as_of_on_the_latest_loaded_data_date_is_accepted(chicago_data_
 
 
 async def test_the_user_text_never_appears_in_an_error(chicago_data_mcp):
-    address = "nonsense address nowhere"
-    ok, payload = await chicago_data_mcp.call("resolve_location", {"address": address}, qc())
+    ok, payload = await chicago_data_mcp.call("resolve_location", {"address": NO_MATCH_ADDRESS}, qc())
 
     assert not ok
-    assert address not in str(payload)
+    assert NO_MATCH_ADDRESS not in str(payload)

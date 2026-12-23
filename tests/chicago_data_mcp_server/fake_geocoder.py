@@ -1,4 +1,4 @@
-"""A local fake of the US Census Geocoder (#28 Testing Decisions): replays 3 real responses, recorded 2026-12-23."""
+"""A local fake of the US Census Geocoder (#28 Testing Decisions): replays 5 real responses, recorded 2026-12-23."""
 
 import contextlib
 import threading
@@ -13,8 +13,16 @@ IN_CHICAGO_ADDRESS = "2200 N Milwaukee Ave, Chicago, IL"
 OUTSIDE_CHICAGO_ADDRESS = "123 Madison St, Oak Park, IL"
 # The real geocoder matches no address that lacks a city or a ZIP code.
 NO_CITY_ADDRESS = "2200 N Milwaukee Ave"
+NO_MATCH_ADDRESS = "nonsense address nowhere"
+EMPTY_ADDRESS = ""
 
-_RECORDED = {IN_CHICAGO_ADDRESS: "in_chicago.json", OUTSIDE_CHICAGO_ADDRESS: "outside_chicago.json"}
+_RECORDED = {
+    IN_CHICAGO_ADDRESS: "in_chicago.json",
+    OUTSIDE_CHICAGO_ADDRESS: "outside_chicago.json",
+    NO_CITY_ADDRESS: "no_city.json",
+    NO_MATCH_ADDRESS: "no_match.json",
+    EMPTY_ADDRESS: "bad_address.json",
+}
 
 _EXPECTED_PATH = "/geographies/onelineaddress"
 _EXPECTED_PARAMS = {"benchmark": "Public_AR_Current", "vintage": "Census2010_Current", "format": "json"}
@@ -26,13 +34,13 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         url = urlsplit(self.path)
-        params = dict(parse_qsl(url.query))
+        params = dict(parse_qsl(url.query, keep_blank_values=True))
         address = params.pop("address", "")
-        if url.path != _EXPECTED_PATH or params != _EXPECTED_PARAMS:
-            self.send_error(400, "not the request these responses were recorded from")
+        if url.path != _EXPECTED_PATH or params != _EXPECTED_PARAMS or address not in _RECORDED:
+            self.send_error(404, "not the request these responses were recorded from")
             return
-        body = (RESPONSES_DIR / _RECORDED.get(address, "no_match.json")).read_bytes()
-        self.send_response(200)
+        body = (RESPONSES_DIR / _RECORDED[address]).read_bytes()
+        self.send_response(400 if address == EMPTY_ADDRESS else 200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
