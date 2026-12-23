@@ -18,12 +18,14 @@ Done when every tool is either present or reported as missing.
 ```
 docker ps -a --filter ancestor=postgis/postgis:16-3.4 --format '{{.Names}} | {{.Status}} | {{.Ports}}'
 curl -s localhost:11434/api/tags
-for p in 8000 8001 5173 5174; do for pid in $(lsof -nP -tiTCP:$p -sTCP:LISTEN); do
-  echo "$p $(ps -o pid=,lstart=,command= -p $pid) cwd=$(lsof -a -p $pid -d cwd -Fn | sed -n 's/^n//p')"
-done; done
+for pid in $(pgrep -f 'api\.main:app|chicago_data_mcp\.main|bin/vite'); do
+  echo "$(ps -o pid=,lstart=,command= -p $pid) cwd=$(lsof -a -p $pid -d cwd -Fn | sed -n 's/^n//p') $(lsof -a -nP -p $pid -iTCP -sTCP:LISTEN -Fn | grep '^n')"
+done
+lsof -nP -iTCP:8000 -iTCP:8001 -iTCP:5173 -sTCP:LISTEN
 ```
 
 - **An answer on a port does not prove it is ours.** Another project's Vite often holds 5173. A listener is ours only when its cwd or command is in this repo; for a Docker listener, check the container name.
+- **Our API and UI can be on any port** (for example 8010 and 5180), so look for the processes, not only the default ports.
 - **Reuse** a piece that is ours and up. Do not start a second copy.
 - **Old code:** if one of our Python servers started before the last commit to its code (`git log -1 --format=%cd -- <paths>`; for the API: `api agent harness contracts`, for the MCP server: `chicago_data_mcp contracts`), it may run old code. Report it and offer a restart.
 - **Never stop a process you did not start** unless the user asks.
@@ -57,6 +59,7 @@ Gotchas:
 - **Models:** use `qwen3.5:4b` with the three variables above, unless the user asks for another model. Without them the harness uses `DEFAULT_MODEL`, which may not be installed. `ollama pull` is a download of several GB: ask first.
 - **API port:** wait for the log line, not for an HTTP answer. If the port is taken, uvicorn exits while the other process answers. Use a free port and start the UI with `API_URL=http://localhost:<port>`.
 - **UI port:** if 5173 is taken, Vite moves to the next free port. Give the user the URL Vite prints, never an assumed 5173.
+- **One UI per checkout:** Vite refuses to start a second dev server for `ui/`. Reuse the one that runs. `ps eww -o command= -p <pid> | tr ' ' '\n' | grep '^API_URL='` shows which API it calls (none: port 8000); start the API on that port.
 - **Do not run a plain `docker compose up`** while `bsa-poc-pg` or a local `chicago-data-mcp` runs: ports 5432 and 8001 clash. Never remove `bsa-poc-pg`.
 - **`bsa-poc-pg` keeps its data under `/private/tmp`**, so a reboot or a temp clean-up can delete it. If it then does not start or is empty, use `docker compose up -d postgres` and `uv run python -m data.build`.
 - **Is there data?** `docker exec <container> psql -U postgres -d chicago -Atc 'select count(*) from businesses'`. About 249,000 is the real data. If it is 0, report "up and empty" and offer `uv run python -m data.build` (it loads the newest snapshot in `data/raw/`; it replaces every row). With no snapshot, `uv run python -m data.ingest` comes first.
