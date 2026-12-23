@@ -11,14 +11,15 @@ from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from langgraph.runtime import Runtime
 from pydantic import ValidationError
 
-from agent import prompts
-from agent.explanation import Explanation
 from contracts import ToolCall, ToolError, ToolOk, ToolResult
-from harness import guards
-from harness.context import RunCtx, State
-from harness.pointers import MISSING, resolve
-from harness.result import Answer, ToolCallRecord, failed
-from harness.retries import tool_glitch
+from harness._internal import guards
+from harness._internal.failures import failed
+from harness._internal.pointers import MISSING, resolve
+from harness._internal.retries import tool_glitch
+from harness.agent import prompts
+from harness.agent.context import RunCtx, State
+from harness.agent.explanation import Explanation
+from harness.agent.result import Answer, ToolCallRecord
 
 HARNESS = "harness"
 _QUERY_CONTEXT_KEYS = ("as_of", "run_id")
@@ -33,7 +34,7 @@ async def bind_context(state: State, runtime: Runtime[RunCtx]) -> State:
     return {
         "messages": [
             RemoveMessage(id=REMOVE_ALL_MESSAGES),
-            SystemMessage(prompts.tool_caller(runtime.context.tools)),
+            SystemMessage(runtime.context.prompts.gather_facts(runtime.context.tools)),
             *earlier,
             HumanMessage(state["question"]),
         ],

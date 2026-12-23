@@ -18,7 +18,7 @@ from fakes import (
 
 AS_OF = date(2025, 6, 30)
 SCORE_CAFE = {"openings": [{"location": CAFE_SITE, "category": "cafes"}]}
-NODES = {"bind_context", "tool_caller", "tools", "final_answer", "validate", "assemble"}
+NODES = {"bind_context", "gather_facts", "tools", "write_answer", "validate", "assemble"}
 REF = {"tool_result": "tr_02", "path": "/openings/0/p"}
 
 
@@ -80,8 +80,9 @@ async def test_the_trace_metadata_says_what_produced_the_run_and_how_it_ended(ma
 
     meta = trace_metadata(langfuse.spans())
     assert (meta["run_id"], meta["thread_id"], meta["as_of"]) == (result.run_id, result.thread_id, "2025-06-30")
+    assert (meta["app_env"], meta["prompt_versions"]) == ("local", {"gather_facts": 1, "write_answer": 1})
     assert meta["prompt_hashes"] == result.prompt_hashes
-    assert meta["models"] == {"tool_caller": "ollama:qwen3.5:9b", "final_answer": "ollama:qwen3.5:9b"}
+    assert meta["models"] == {"gather_facts": "ollama:qwen3.5:9b", "write_answer": "ollama:qwen3.5:9b"}
     assert meta["usage"] == result.usage.model_dump()
     assert (meta["usage"]["tool_calls"], meta["usage"]["tokens"], meta["usage"]["cost_usd"]) == (2, 60, 0.0)
     assert meta["outcome"] == "prediction"
@@ -138,7 +139,7 @@ async def test_an_llm_call_is_named_after_its_step_not_its_model_class(make_harn
     await make_harness(prediction_script(), langfuse=langfuse.client).run("Would a café survive here?", as_of=AS_OF)
 
     spans = langfuse.spans()
-    assert [s.name for s in spans if kind(s) == "generation"] == ["select-tools"] * 3 + ["write-answer"]
+    assert [s.name for s in spans if kind(s) == "generation"] == ["gather-facts"] * 3 + ["write-answer"]
     assert "ScriptedChatModel" not in {s.name for s in spans}
 
 

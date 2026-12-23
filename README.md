@@ -20,8 +20,8 @@ The project has three parts. Each part has one job.
 
 | Part | Job | Code |
 |---|---|---|
-| **Agent** | Decides. It selects the next tool and writes the words of the answer. | `agent/` |
-| **Harness** | Controls. It checks each step, sets the limits and makes the card. | `harness/`, `contracts/` |
+| **Agent** | Decides. It selects the next tool and writes the words of the answer. | `harness/agent/` |
+| **Harness** | Controls. It checks each step, sets the limits and makes the card. | the other files of `harness/`, and `contracts/` |
 | **MCP servers** | Calculate. They read the data and run the model. | `chicago_data_mcp/` (3 of 8 tools); `places-mcp`, `models-mcp` and the other 5 tools are planned |
 
 The name *Business Survival Agent* means all three parts together.
@@ -36,7 +36,7 @@ The graph has no classifier, no planner and no other agents.
 caller (API or eval script)
    │ run(question, as_of, exclude_business_ids, thread_id)
    ▼
-bind_context ─► tool_caller ⇄ tools ─► final_answer ─► validate ─► assemble ─► END
+bind_context ─► gather_facts ⇄ tools ─► write_answer ─► validate ─► assemble ─► END
                 (agent)        │        (agent)            │
                                │                           └─ invalid ─► couldn't-finish
                                │
@@ -51,12 +51,32 @@ bind_context ─► tool_caller ⇄ tools ─► final_answer ─► validate �
 ```
 
 1. `bind_context` starts the Run. It sets the As-of Date and the run ID.
-2. `tool_caller` is the agent. It selects a tool or stops.
+2. `gather_facts` is the agent. It selects a tool or stops.
 3. `tools` is the harness. It sends each call to the correct server. It gives the result back to the agent.
-4. `tool_caller` and `tools` loop until the agent stops.
-5. `final_answer` is the agent. It writes the explanation: one headline, claims and follow-ups.
+4. `gather_facts` and `tools` loop until the agent stops.
+5. `write_answer` is the agent. It writes the explanation: one headline, claims and follow-ups.
 6. `validate` checks the explanation. If the check fails, the Run stops with `invalid_answer`.
 7. `assemble` makes the card from the explanation and the tool results.
+
+### Prompt versions
+
+The agent has two prompts: `gather_facts` and `write_answer`. Each version is a file in `harness/agent/prompts/`.
+`ENVIRONMENTS` in `harness/config.py` sets the versions that each environment uses.
+`APP_ENV` selects the environment: `local` (the default), `e2e` or `prod`.
+An environment can also set its own models and Run budgets. If it does not, it uses the defaults.
+An environment variable has priority over the environment. `_Variables` in `harness/config.py` lists them all.
+
+To change a prompt:
+
+1. Copy the file of the last version, for example `gather_facts_v1.py` to `gather_facts_v2.py`. Change the text in the copy.
+2. Add the version to `_VERSIONS` in `harness/agent/prompts/__init__.py`, and its hash to `tests/test_prompts.py`.
+3. Set the version for `local` in `ENVIRONMENTS`. When the results are good, set it for `e2e` and `prod`.
+
+Do not change the text of a version that is in use. A test fails if you do.
+To try a version one time, set `GATHER_FACTS_PROMPT_VERSION` or `WRITE_ANSWER_PROMPT_VERSION`.
+Each trace shows the environment, the prompt versions and the prompt hashes.
+At startup, the API log shows the environment, the prompt versions and the models.
+An unknown environment or version, or a variable with an incorrect value, stops the harness at startup.
 
 ### Where the As-of Date is bound
 
@@ -135,7 +155,7 @@ The agent gets only the tools that the connected servers offer.
 
 ```
 ollama pull qwen3.5:4b
-TOOL_CALLER_MODEL=ollama:qwen3.5:4b FINAL_ANSWER_MODEL=ollama:qwen3.5:4b FINAL_ANSWER_REASONING=false \
+GATHER_FACTS_MODEL=ollama:qwen3.5:4b WRITE_ANSWER_MODEL=ollama:qwen3.5:4b WRITE_ANSWER_REASONING=false \
   uv run uvicorn api.main:app --factory --port 8000
 ```
 
@@ -210,6 +230,34 @@ Set `TEST_DATABASE_URL` to an admin connection; the tests reset its schema and l
 docker run -d -p 55432:5432 -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=chicago postgis/postgis:16-3.4
 TEST_DATABASE_URL=postgresql://postgres:devpass@127.0.0.1:55432/chicago uv run pytest tests/chicago_data_mcp_server
 ```
+
+### Package structure
+
+Each Python package is a deep module: much behaviour behind a small interface.
+
+```
+harness/
+  __init__.py      entry point: Harness, Config, Answer
+  run.py           one Run from start to end
+  config.py        the settings
+  tracing.py       the export to Langfuse
+  evidentrace.py   the export to Evidentrace
+  comparators/     the figure checks
+  agent/           the graph, its steps, the prompts and the answer; only harness/ can import it
+  _internal/       private: tools that the other files use, such as budgets, retries and MCP
+tests/             outside the packages, so it uses only entry points
+```
+
+1. A folder that starts with `_` is private to its package. Files in it do not need the `_`.
+2. Put shared private code in `_internal/`. Give a large idea a folder with its name, such as `agent/`.
+3. Other packages and tests must not import `harness.agent`. They get what they need from `harness`.
+4. Tests import only entry points, the same as other callers.
+5. The parts of a package must not import each other in a cycle. `agent` imports `_internal`, thus `_internal` must not import `agent`.
+
+This is the layout of LangGraph: folders with clear names, and one `_internal/` folder.
+
+To check the rules, use `uv run lint-imports`. CI does this check too.
+The check does not find cycles between two packages, or `importlib.import_module("...")` strings.
 
 ### Run chicago-data-mcp
 

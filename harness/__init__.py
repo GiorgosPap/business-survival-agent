@@ -1,5 +1,8 @@
-from harness.config import Config, Limits
-from harness.result import Answer, Failure, RunResult, ToolCallRecord, Usage
+from harness._internal.budget import Limits
+from harness._internal.failures import Failure
+from harness.agent.prompts import Prompts, UnknownPromptVersion
+from harness.agent.result import Answer, RunResult, ToolCallRecord, Usage
+from harness.config import Config
 from harness.run import ContractMismatch, Harness
 
 __all__ = [
@@ -10,6 +13,8 @@ __all__ = [
     "Harness",
     "ToolCallRecord",
     "Limits",
+    "Prompts",
     "RunResult",
+    "UnknownPromptVersion",
     "Usage",
 ]

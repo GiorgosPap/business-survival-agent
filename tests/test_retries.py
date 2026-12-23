@@ -140,7 +140,7 @@ async def test_a_model_glitch_is_retried_after_2_s_and_the_retry_gives_a_normal_
         (ollama.ResponseError("boom", 502), ollama.ResponseError("boom", 502)),
         (RESOLVE_CAFE, tool_call("score_openings", SCORE_CAFE), reply(), httpx.ReadTimeout("t"), httpx.ReadTimeout("t")),
     ],
-    ids=["tool_caller-5xx", "final_answer-timeout"],
+    ids=["gather_facts-5xx", "write_answer-timeout"],
 )
 async def test_a_model_glitch_twice_ends_the_run_as_model_error(make_harness, models_mcp, waits, script):
     models_mcp.reply("score_openings", score_openings_result())

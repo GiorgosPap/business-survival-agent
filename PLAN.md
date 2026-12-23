@@ -142,11 +142,11 @@ Offline: ingest → labels → point-in-time features → train + backtest → e
 - **QueryContext:** the harness injects `as_of`, `exclude_business_ids` and `run_id` into every MCP call; servers reject calls without it. Locations pass between tools as H3 cell IDs (res 15 point, res 9 area cell), and an ID no earlier tool returned is rejected. A tool result's `ui` field is stripped from the LLM's view and forwarded to the UI stream.
 - **MCP runtime:** streamable HTTP, one container per server, `contract_version` checked at start-up, one contract test per tool in CI.
 - **Budgets per question** (in config, tuned after the first M2 runs): 12 tool calls, 5 min wall-time, 100K tokens, $0.50 (hosted models only; local Ollama is $0). When one is hit, the run stops and says it couldn't finish, naming the limit; it never returns a half-made probability. In an eval it counts as a logged failure.
-- **Graph:** `bind_context → tool_caller ⇄ tools → final_answer → validate → assemble → END`; a budget hit at any node goes to couldn't-finish ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/20)).
+- **Graph:** `bind_context → gather_facts ⇄ tools → write_answer → validate → assemble → END`; a budget hit at any node goes to couldn't-finish ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/20)).
 - **Validation, no repair in v1:** `validate` checks the schema, that every ref resolves, and that the kind fits. Any failure ends the run as couldn't-finish (`invalid_answer`). Whether repair comes back is decided from the invalid-answer rate in the first M4 eval report (more than ~5% → add one repair round).
 - **Tool-error recovery:** one error shape for all. A bad LLM call (unknown tool, args that fail the contract, an unseen H3 ID) gets an `INVALID_ARGUMENT` tool error from the harness with one repair. Ollama 5xx/timeout: one retry (`.with_retry()`), then `model_error`. Unreachable MCP server: one retry, then `tool_unavailable`.
 - **Couldn't-finish reasons:** a budget limit, `invalid_answer`, `model_error`, `tool_unavailable`, `harness_error` (a bug in the harness itself, e.g. a tool with no route).
-- **Prompts:** Python constants in `agent/prompts.py`, rendered with `str.format`. Each prompt, and the tool descriptions as one set, has an 8-hex SHA-256 content hash, recorded on every trace and eval report row.
+- **Prompts:** one Python file per version in `harness/agent/prompts/` (e.g. `gather_facts_v1.py`), rendered with `str.format`. A wording change is a new version. `ENVIRONMENTS` in `harness/config.py` says which version `local`, `e2e` and `prod` use; `APP_ENV` picks the environment. Each prompt, and the tool descriptions as one set, has an 8-hex SHA-256 content hash. The environment, the versions and the hashes are recorded on every trace and eval report row.
 - **Budget counting:** a LangChain callback counts tokens and tool calls into graph state.
 - **Number checker:** every figure in a claim is matched against the values at that claim's refs. It runs in **Evidentrace**, against the trace the harness ships after each Run; the repo holds the matching rules (what counts as a figure, units such as 61% vs `0.612`, rounding, derived figures). The agent never acts on the result: no repair, no dropped claims, no failed run. It only ships the trace; Evidentrace returns PASS/FAIL + evidence per rule ([decision](https://github.com/GiorgosPap/business-survival-agent/issues/13), ADR 0004).
 - OpenTelemetry tracing to Langfuse (self-hosted) for debugging; the same runs also go to Evidentrace, which judges whether the agent performs well (number checks first).
@@ -161,12 +161,12 @@ LangChain `init_chat_model("provider:model")` behind one config file with a mode
 
 ```yaml
 models:
-  tool_caller:  { model: "ollama:qwen3.5:9b", reasoning: false, num_ctx: 32768, num_predict: 4096 }
-  final_answer: { model: "ollama:qwen3.5:9b", reasoning: true,  num_ctx: 32768, num_predict: 4096 }
+  gather_facts:  { model: "ollama:qwen3.5:9b", reasoning: false, num_ctx: 32768, num_predict: 4096 }
+  write_answer: { model: "ollama:qwen3.5:9b", reasoning: true,  num_ctx: 32768, num_predict: 4096 }
   judge:        { model: "ollama:gemma4:12b", reasoning: false, num_ctx: 16384, temperature: 0 }  # always a different family from the agent
 ```
 
-The defaults fit the 16 GB M1 Pro dev machine. Both agent roles share one model, so Ollama never swaps models mid-run, and the judge runs as a separate batch. Larger models (27B+, hosted) are tried only by overriding the role by environment variable and re-running an eval script. Retry on HTTP 5xx (a truncated tool call can return 500). **Check at M4:** the first eval report gives the tool-call failure rate; if it is above about 5%, `tool_caller` falls back to `ollama:qwen3:14b` with `OLLAMA_GO_TEMPLATE=false`.
+The defaults fit the 16 GB M1 Pro dev machine. Both agent roles share one model, so Ollama never swaps models mid-run, and the judge runs as a separate batch. Larger models (27B+, hosted) are tried only by overriding the role by environment variable and re-running an eval script. Retry on HTTP 5xx (a truncated tool call can return 500). **Check at M4:** the first eval report gives the tool-call failure rate; if it is above about 5%, `gather_facts` falls back to `ollama:qwen3:14b` with `OLLAMA_GO_TEMPLATE=false`.
 
 Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, …) is a one-line change.
 
@@ -176,7 +176,7 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 - It says what the data shows (counts, dates, outcomes) and never invents causes.
 - It answers only about Chicago and the 10 **Walk-in Categories**. Revenue, rent and profit are out of scope.
 - It explains that it judges the site as of today and cannot foresee how the area will change.
-- **Prompts:** one agent with two prompts. `TOOL_CALLER` holds these rules, the 10 categories with the plain words each covers (e.g. bakery, deli → `cafes_bakeries_delis`), and one recipe line per use case (e.g. compare → `resolve_location` ×N → one `score_openings`). `FINAL_ANSWER` holds the explanation rules (cite refs, pick a `topic`, say *that* not *why*) and the refusal reason codes (`unsupported_category`, `outside_chicago`, `out_of_scope`). No few-shot examples unless eval failures call for them.
+- **Prompts:** one agent with two prompts. `gather_facts` holds these rules, the 10 categories with the plain words each covers (e.g. bakery, deli → `cafes_bakeries_delis`), and one recipe line per use case (e.g. compare → `resolve_location` ×N → one `score_openings`). `write_answer` holds the explanation rules (cite refs, pick a `topic`, say *that* not *why*) and the refusal reason codes (`unsupported_category`, `outside_chicago`, `out_of_scope`). No few-shot examples unless eval failures call for them.
 
 ### 5.4 Lookalike search
 
@@ -257,8 +257,7 @@ business-survival-agent/
   data/        ingest → labels → features (as_of-safe), category mapping YAML
   baselines/   logreg, lightgbm
   contracts/   Pydantic tool schemas, error codes, QueryContext (→ JSON Schema → TS types)
-  harness/     registry, budgets, validation, tracing, Evidentrace export + figure checks
-  agent/       graph, prompts, schemas
+  harness/     agent (graph, prompts, explanation schema), registry, budgets, validation, tracing, Evidentrace export + figure checks
   mcp/         chicago-data/ (py)  places/ (ts)  models/ (py)
   lookalikes/  index, search, retrieval eval
   judge/       prompt, runner, labelling CLI

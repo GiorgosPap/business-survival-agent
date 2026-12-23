@@ -338,7 +338,7 @@ class StreetHistoryResult(BaseModel):
     recent_exits: list[dict] = Field(description="at most 20")
 
 
-DESCRIPTIONS_DIR = Path(__file__).parent / "descriptions"
+DESCRIPTIONS_DIR = Path(__file__).parents[1] / "descriptions"
 
 
 @dataclass(frozen=True)

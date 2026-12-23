@@ -19,7 +19,7 @@ class EventStream:
         self._on_event(event(t=int((time.monotonic() - self._started) * 1000), **fields))
 
     def phase(self, phase: PhaseName) -> None:
-        """Emits only on a change, so the tool_caller ⇄ tools loop reports `planning` once."""
+        """Emits only on a change, so the gather_facts ⇄ tools loop reports `planning` once."""
         if phase != self._phase:
             self._phase = phase
             self.emit(Phase, phase=phase)

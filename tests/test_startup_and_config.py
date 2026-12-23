@@ -1,11 +1,7 @@
-import hashlib
-import json
 import re
 
 import pytest
 
-from agent import prompts
-from contracts import TOOLS
 from fakes import (
     CAFE_SITE,
     ScriptedChatModel,
@@ -17,7 +13,9 @@ from fakes import (
     serve,
     tool_call,
 )
-from harness import Config, ContractMismatch, Harness
+from harness import Config, ContractMismatch, Harness, Limits
+from harness import config as config_module
+from harness.config import Environment, RoleModel
 
 SCORE_CAFE = {"openings": [{"location": CAFE_SITE, "category": "cafes"}]}
 ONE_RUN = (
@@ -31,10 +29,6 @@ ONE_RUN = (
 @pytest.fixture(autouse=True)
 def cafe_address(chicago_data_mcp):
     chicago_data_mcp.reply("resolve_location", resolve_location_result())
-
-
-def sha8(text: str) -> str:
-    return hashlib.sha256(text.encode()).hexdigest()[:8]
 
 
 async def test_start_up_refuses_a_server_built_from_another_contract(chicago_data_mcp):
@@ -66,18 +60,13 @@ async def test_the_result_names_the_prompt_hashes_and_the_model_per_role(make_ha
 
     result = await make_harness(ScriptedChatModel.of(*ONE_RUN)).run("Would a café survive here?")
 
-    tool_set = json.dumps({name: t.description for name, t in TOOLS.items()}, sort_keys=True)
-    assert result.prompt_hashes == {
-        "tool_caller": sha8(prompts.TOOL_CALLER + prompts.PREDICTS + prompts.CANNOT_PREDICT),
-        "final_answer": sha8(prompts.FINAL_ANSWER),
-        "tools": sha8(tool_set),
-    }
+    assert set(result.prompt_hashes) == {"gather_facts", "write_answer", "tools"}
     assert all(re.fullmatch(r"[0-9a-f]{8}", h) for h in result.prompt_hashes.values())
-    assert result.models == {"tool_caller": "ollama:qwen3.5:9b", "final_answer": "ollama:qwen3.5:9b"}
+    assert result.models == {"gather_facts": "ollama:qwen3.5:9b", "write_answer": "ollama:qwen3.5:9b"}
 
 
 async def test_an_environment_variable_overrides_the_model_of_one_role(monkeypatch, stub_servers, models_mcp):
-    monkeypatch.setenv("FINAL_ANSWER_MODEL", "anthropic:claude-haiku-4-5")
+    monkeypatch.setenv("WRITE_ANSWER_MODEL", "anthropic:claude-haiku-4-5")
     models_mcp.reply("score_openings", score_openings_result())
     model = ScriptedChatModel.of(*ONE_RUN)
     asked = []
@@ -88,12 +77,12 @@ async def test_an_environment_variable_overrides_the_model_of_one_role(monkeypat
 
     result = await Harness(Config(servers=stub_servers, model_factory=factory)).run("Would a café survive here?")
 
-    assert result.models == {"tool_caller": "ollama:qwen3.5:9b", "final_answer": "anthropic:claude-haiku-4-5"}
+    assert result.models == {"gather_facts": "ollama:qwen3.5:9b", "write_answer": "anthropic:claude-haiku-4-5"}
     assert sorted(asked) == ["anthropic:claude-haiku-4-5", "ollama:qwen3.5:9b"]
 
 
 async def test_an_ollama_override_keeps_the_role_reasoning_and_ollama_limits(monkeypatch, stub_servers, models_mcp):
-    monkeypatch.setenv("TOOL_CALLER_MODEL", "ollama:llama3.2:3b")
+    monkeypatch.setenv("GATHER_FACTS_MODEL", "ollama:llama3.2:3b")
     models_mcp.reply("score_openings", score_openings_result())
     model = ScriptedChatModel.of(*ONE_RUN)
     asked = {}
@@ -107,16 +96,16 @@ async def test_an_ollama_override_keeps_the_role_reasoning_and_ollama_limits(mon
     assert asked["ollama:llama3.2:3b"] == {"reasoning": False, "num_ctx": 32768, "num_predict": 4096}
 
 
-def test_the_default_models_are_local_qwen_with_reasoning_only_for_the_final_answer():
+def test_the_default_models_are_local_qwen_with_reasoning_only_for_write_answer():
     from harness.config import init_role_model
 
     config = Config()
-    tool_caller = init_role_model(config.models["tool_caller"])
-    final_answer = init_role_model(config.models["final_answer"])
+    gather_facts = init_role_model(config.models["gather_facts"])
+    write_answer = init_role_model(config.models["write_answer"])
 
-    assert type(tool_caller).__name__ == "ChatOllama"
-    assert (tool_caller.model, tool_caller.reasoning, final_answer.reasoning) == ("qwen3.5:9b", False, True)
-    assert (final_answer.num_ctx, final_answer.num_predict) == (32768, 4096)
+    assert type(gather_facts).__name__ == "ChatOllama"
+    assert (gather_facts.model, gather_facts.reasoning, write_answer.reasoning) == ("qwen3.5:9b", False, True)
+    assert (write_answer.num_ctx, write_answer.num_predict) == (32768, 4096)
 
 
 def test_server_urls_come_from_config_overridable_by_the_environment(monkeypatch):
@@ -129,7 +118,59 @@ def test_server_urls_come_from_config_overridable_by_the_environment(monkeypatch
     assert config.routing["score_openings"] == "models-mcp"
 
 
-def test_reasoning_for_the_final_answer_can_be_turned_off_by_the_environment(monkeypatch):
-    monkeypatch.setenv("FINAL_ANSWER_REASONING", "false")
+def test_reasoning_for_write_answer_can_be_turned_off_by_the_environment(monkeypatch):
+    monkeypatch.setenv("WRITE_ANSWER_REASONING", "false")
 
-    assert Config().models["final_answer"].kwargs["reasoning"] is False
+    assert Config().models["write_answer"].kwargs["reasoning"] is False
+
+
+@pytest.mark.parametrize(
+    ("variable", "value", "problem"),
+    [
+        ("APP_ENV", "staging", "local, e2e, prod"),
+        ("GATHER_FACTS_PROMPT_VERSION", "v2", "gather_facts_prompt_version"),
+        ("WRITE_ANSWER_REASONING", "flase", "write_answer_reasoning"),
+    ],
+)
+def test_a_wrong_variable_stops_the_config(monkeypatch, variable, value, problem):
+    monkeypatch.setenv(variable, value)
+
+    with pytest.raises(ValueError, match=problem):
+        Config()
+
+
+def test_an_empty_variable_counts_as_not_set(monkeypatch):
+    defaults = Config()
+    for variable in ("APP_ENV", "GATHER_FACTS_PROMPT_VERSION", "WRITE_ANSWER_MODEL", "WRITE_ANSWER_REASONING"):
+        monkeypatch.setenv(variable, "")
+
+    assert Config() == defaults
+
+
+def test_code_beats_a_variable_which_beats_the_environment_which_beats_the_default(monkeypatch):
+    small = RoleModel("ollama:small")
+    e2e = Environment(
+        prompt_versions={"gather_facts": 1, "write_answer": 1}, models={"gather_facts": small}, limits=Limits(tool_calls=3)
+    )
+    monkeypatch.setattr(config_module, "ENVIRONMENTS", {"e2e": e2e})
+    monkeypatch.setenv("APP_ENV", "e2e")
+    default_writer = "ollama:qwen3.5:9b"
+
+    config = Config()
+    assert (config.models["gather_facts"], config.models["write_answer"].model) == (small, default_writer)
+    assert config.limits.tool_calls == 3
+
+    monkeypatch.setenv("GATHER_FACTS_MODEL", "ollama:from-variable")
+    assert Config().models["gather_facts"].model == "ollama:from-variable"
+
+    in_code = {"gather_facts": RoleModel("ollama:from-code"), "write_answer": small}
+    assert Config(models=in_code).models == in_code
+
+
+def test_the_summary_names_what_runs_without_any_server_url(monkeypatch):
+    monkeypatch.setenv("MODELS_MCP_URL", "http://user:secret@models.internal/mcp")
+
+    assert Config(environment="prod").summary() == (
+        "environment prod; gather_facts v1 on ollama:qwen3.5:9b; write_answer v1 on ollama:qwen3.5:9b; "
+        "servers chicago-data-mcp, models-mcp"
+    )

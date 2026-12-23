@@ -1,6 +1,6 @@
-"""The one linear graph: bind_context → tool_caller ⇄ tools → final_answer → validate → assemble.
+"""The one linear graph: bind_context → gather_facts ⇄ tools → write_answer → validate → assemble.
 
-`tool_caller`, `tools` and `final_answer` check the budgets before they work. A node that sets a
+`gather_facts`, `tools` and `write_answer` check the budgets before they work. A node that sets a
 `failure` (a budget hit, a model or tool error, a failed check) sends the Run straight to END as a
 couldn't-finish."""
 
@@ -12,12 +12,11 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from pydantic import ValidationError
 
-from agent import prompts
-from agent.explanation import Explanation
 from contracts import TOOLS
-from harness import nodes
-from harness.context import RunCtx, State
-from harness.retries import model_error, with_model_retry
+from harness._internal.retries import model_error, with_model_retry
+from harness.agent import nodes
+from harness.agent.context import RunCtx, State
+from harness.agent.explanation import Explanation
 
 TOOL_SCHEMAS = {
     t.name: {
@@ -28,31 +27,31 @@ TOOL_SCHEMAS = {
 }
 
 
-async def tool_caller(state: State, runtime: Runtime[RunCtx]) -> State:
+async def gather_facts(state: State, runtime: Runtime[RunCtx]) -> State:
     if "failure" in (spent := runtime.context.budget.check()):
         return spent
     runtime.context.events.phase("planning")
     schemas = [TOOL_SCHEMAS[name] for name in runtime.context.tools]
-    model = with_model_retry(runtime.context.models["tool_caller"].bind_tools(schemas))
+    model = with_model_retry(runtime.context.models["gather_facts"].bind_tools(schemas))
     try:
         message = await model.ainvoke(
-            state["messages"], {"run_name": "select-tools-with-retry", "metadata": {"role": "tool_caller"}}
+            state["messages"], {"run_name": "gather-facts-with-retry", "metadata": {"role": "gather_facts"}}
         )
     except Exception as e:
         return {**model_error(e), "usage": runtime.context.budget.usage()}
     return {"messages": [message], "usage": runtime.context.budget.usage()}
 
 
-async def final_answer(state: State, runtime: Runtime[RunCtx]) -> State:
+async def write_answer(state: State, runtime: Runtime[RunCtx]) -> State:
     if "failure" in (spent := runtime.context.budget.check()):
         return spent
     runtime.context.events.phase("writing")
-    model = runtime.context.models["final_answer"].with_structured_output(Explanation, method="json_schema")
+    model = runtime.context.models["write_answer"].with_structured_output(Explanation, method="json_schema")
     usage = runtime.context.budget.usage
     try:
         explanation = await with_model_retry(model).ainvoke(
-            [*state["messages"], HumanMessage(prompts.final_answer())],
-            {"run_name": "write-answer-with-retry", "metadata": {"role": "final_answer"}},
+            [*state["messages"], HumanMessage(runtime.context.prompts.write_answer())],
+            {"run_name": "write-answer-with-retry", "metadata": {"role": "write_answer"}},
         )
     except (ValidationError, OutputParserException) as e:
         return {"explanation_error": str(e), "usage": usage()}
@@ -61,10 +60,10 @@ async def final_answer(state: State, runtime: Runtime[RunCtx]) -> State:
     return {"explanation": explanation.model_dump(), "usage": usage()}
 
 
-def _after_tool_caller(state: State) -> str:
+def _after_gather_facts(state: State) -> str:
     if state.get("failure"):
         return END
-    return "tools" if state["messages"][-1].tool_calls else "final_answer"
+    return "tools" if state["messages"][-1].tool_calls else "write_answer"
 
 
 def _unless_failed(next_node: str):
@@ -77,16 +76,16 @@ def _unless_failed(next_node: str):
 def build_graph() -> CompiledStateGraph:
     g = StateGraph(State, context_schema=RunCtx)
     g.add_node("bind_context", nodes.bind_context)
-    g.add_node("tool_caller", tool_caller)
+    g.add_node("gather_facts", gather_facts)
     g.add_node("tools", nodes.tools)
-    g.add_node("final_answer", final_answer)
+    g.add_node("write_answer", write_answer)
     g.add_node("validate", nodes.validate)
     g.add_node("assemble", nodes.assemble)
     g.add_edge(START, "bind_context")
-    g.add_edge("bind_context", "tool_caller")
-    g.add_conditional_edges("tool_caller", _after_tool_caller, ["tools", "final_answer", END])
-    g.add_conditional_edges("tools", _unless_failed("tool_caller"), ["tool_caller", END])
-    g.add_conditional_edges("final_answer", _unless_failed("validate"), ["validate", END])
+    g.add_edge("bind_context", "gather_facts")
+    g.add_conditional_edges("gather_facts", _after_gather_facts, ["tools", "write_answer", END])
+    g.add_conditional_edges("tools", _unless_failed("gather_facts"), ["gather_facts", END])
+    g.add_conditional_edges("write_answer", _unless_failed("validate"), ["validate", END])
     g.add_conditional_edges("validate", _unless_failed("assemble"), ["assemble", END])
     g.add_edge("assemble", END)
     return g.compile(checkpointer=MemorySaver())

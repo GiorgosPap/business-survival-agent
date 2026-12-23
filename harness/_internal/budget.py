@@ -1,12 +1,26 @@
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
 from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.outputs import LLMResult
 
-from harness.config import Limits
-from harness.result import failed
+from harness._internal.failures import failed
+
+
+@dataclass(frozen=True)
+class Limits:
+    """Per-Run budgets. `usd_per_mtok` prices tokens per model string; an unlisted or `ollama:` model costs $0."""
+
+    tool_calls: int = 12
+    time_s: float = 300
+    tokens: int = 100_000
+    cost_usd: float = 0.50
+    usd_per_mtok: Mapping[str, float] = field(default_factory=dict)
+
+    def price(self, model: str) -> float:
+        return 0.0 if model.startswith("ollama:") else self.usd_per_mtok.get(model, 0.0)
 
 
 class Budget(AsyncCallbackHandler):

@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
-from contracts.errors import ToolError
+from contracts._internal.errors import ToolError
 
 FailureReason = Literal[
     "tool_calls", "time", "tokens", "cost", "invalid_answer", "model_error", "tool_unavailable", "harness_error"

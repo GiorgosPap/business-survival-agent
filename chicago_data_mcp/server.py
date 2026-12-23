@@ -14,15 +14,15 @@ from mcp.server.mcpserver.exceptions import ResourceError
 from mcp_types import CallToolResult
 from pydantic import BaseModel, ValidationError
 
-from chicago_data_mcp.area import resolve_area
-from chicago_data_mcp.business import find_business
+from chicago_data_mcp._internal.area import resolve_area
+from chicago_data_mcp._internal.business import find_business
+from chicago_data_mcp._internal.db import Database
+from chicago_data_mcp._internal.geocoder import CensusGeocoder
+from chicago_data_mcp._internal.street import street_history
 from chicago_data_mcp.config import Settings
-from chicago_data_mcp.db import Database
-from chicago_data_mcp.geocoder import CensusGeocoder
 from chicago_data_mcp.location import resolve_location
 from chicago_data_mcp.mcp_result import ToolFailure, to_mcp
 from chicago_data_mcp.query_context import NO_DATA_LOADED, bind_query_context, latest_data_date
-from chicago_data_mcp.street import street_history
 from contracts import CONTRACT_VERSION, LATEST_DATA_DATE_URI, TOOLS, QueryContext, ToolError, invalid_arguments
 
 logger = logging.getLogger(__name__)

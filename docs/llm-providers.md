@@ -4,16 +4,16 @@ The harness already supports swapping providers per role — no code change need
 
 ## How
 
-- `harness/config.py:61-72` reads `TOOL_CALLER_MODEL` / `FINAL_ANSWER_MODEL` and passes anything not prefixed `ollama:` straight to LangChain's `init_chat_model("provider:model")`. Ollama's `num_ctx`/`num_predict` kwargs are dropped automatically for other providers.
+- `harness/config.py` reads `GATHER_FACTS_MODEL` / `WRITE_ANSWER_MODEL` and passes anything not prefixed `ollama:` straight to LangChain's `init_chat_model("provider:model")`. Ollama's `num_ctx`/`num_predict` kwargs are dropped automatically for other providers.
 - Add the provider's LangChain package to `pyproject.toml` (not currently listed): `langchain-anthropic` and/or `langchain-openai`.
 - Set `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` in the environment.
 - Example:
   ```
-  TOOL_CALLER_MODEL=anthropic:claude-haiku-5-5
-  FINAL_ANSWER_MODEL=anthropic:claude-sonnet-5-5
+  GATHER_FACTS_MODEL=anthropic:claude-haiku-5-5
+  WRITE_ANSWER_MODEL=anthropic:claude-sonnet-5-5
   ```
 
-**Gotcha:** `Limits.price()` (`harness/config.py:92-96`) returns `$0` for any model string not also added to `usd_per_mtok`. Spend tracking against the `cost_usd=0.50`/run budget silently reports $0 until that map is populated with the exact model string and its per-token price.
+**Gotcha:** `Limits.price()` (in `harness/config.py`) returns `$0` for any model string not also added to `usd_per_mtok`. Spend tracking against the `cost_usd=0.50`/run budget silently reports $0 until that map is populated with the exact model string and its per-token price.
 
 ## Cost — per 1M tokens, input / output
 
@@ -31,8 +31,8 @@ The Anthropic numbers came from Anthropic's own current pricing table (cached 20
 
 ## Recommendation for this project's two roles
 
-- `tool_caller` is called often and needs no deep reasoning → `claude-haiku-5-5` or `gpt-5-mini` is cheap enough to run per-request.
-- `final_answer` runs once per Run and benefits more from quality → `claude-sonnet-5-5` is an affordable step up from Ollama without Opus-tier cost.
+- `gather_facts` is called often and needs no deep reasoning → `claude-haiku-5-5` or `gpt-5-mini` is cheap enough to run per-request.
+- `write_answer` runs once per Run and benefits more from quality → `claude-sonnet-5-5` is an affordable step up from Ollama without Opus-tier cost.
 
 Given the $0.50/run `cost_usd` limit, Haiku/mini-tier models leave headroom for dozens of tool calls per run; Sonnet-tier is still affordable for a single final-answer call.
 
