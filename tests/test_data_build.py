@@ -43,7 +43,7 @@ def portal_row(**changes: str) -> dict[str, str]:
 
 def business(*rows: dict[str, str]) -> dict:
     dropped = Counter()
-    return dict(zip(BUSINESS_COLUMNS, business_row(list(read_licences(rows, dropped)), SNAPSHOT, dropped)))
+    return dict(zip(BUSINESS_COLUMNS, business_row(list(read_licences(rows, dropped)), SNAPSHOT, dropped), strict=True))
 
 
 @pytest.mark.parametrize(

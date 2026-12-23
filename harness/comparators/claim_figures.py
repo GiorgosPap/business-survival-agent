@@ -50,7 +50,7 @@ def match(claims):
                 decimals = len(digits.split(".")[1]) if "." in digits else 0
                 found.append({"raw": raw, "value": float(digits), "decimals": decimals, "unit": unit_after(text, j), "start": i, "end": j})
             i = j
-        for a, b in zip(found, found[1:]):
+        for a, b in zip(found, found[1:], strict=False):
             between = text[a["end"] : b["start"]].strip().lower()
             if a["unit"] is None and b["unit"] is not None and between in ("-", "–", "—", "to", "and"):
                 a["unit"] = b["unit"]

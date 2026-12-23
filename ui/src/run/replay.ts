@@ -4,7 +4,7 @@ import type { RunHandle, RunHandlers } from "./runSource";
 export const MAX_GAP_MS = 2000;
 
 /** Plays a saved Run with its real `t` gaps, each capped, so a 14 s Run replays in about 7 s. */
-export function replay(events: RunEvent[], { onEvent }: RunHandlers): RunHandle {
+export const replay = (events: RunEvent[], { onEvent }: RunHandlers): RunHandle => {
   let next = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -30,4 +30,4 @@ export function replay(events: RunEvent[], { onEvent }: RunHandlers): RunHandle 
       }
     },
   };
-}
+};

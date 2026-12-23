@@ -3,12 +3,11 @@
 import pytest
 from mcp.server.mcpserver.exceptions import ResourceError
 
-from contracts import QUERY_CONTEXT_META_KEY
-
 from chicago_data_mcp.config import Settings
 from chicago_data_mcp.mcp_result import ToolFailure
 from chicago_data_mcp.query_context import NO_DATA_LOADED, bind_query_context
 from chicago_data_mcp.server import build_app
+from contracts import QUERY_CONTEXT_META_KEY
 
 from .conftest import qc
 

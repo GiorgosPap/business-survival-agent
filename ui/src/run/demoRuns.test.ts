@@ -4,7 +4,7 @@ import { demoRuns, loadDemoIndex } from "./demoRuns";
 import { PREDICTION_RUN, QUESTION } from "./fixtures";
 
 const INDEX = { runs: [{ id: "cafe-milwaukee", question: QUESTION }] };
-const FILES: Record<string, unknown> = {
+const FILES: Record<string, typeof INDEX | RunEvent[]> = {
   "/data/runs/index.json": INDEX,
   "/data/runs/cafe-milwaukee.json": PREDICTION_RUN,
 };

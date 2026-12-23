@@ -8,15 +8,21 @@ A caller that has to split or regex a string to recover a list is depending on t
 
 **Example (fixed in `chicago_data_mcp/area.py`):** `resolve_area`'s `AREA_NOT_RECOGNISED` error used to carry its 3 closest area names only inside `hint`, forcing the test to split the string. It now puts them, with their IDs, only in `candidates`, matching how `AMBIGUOUS_MATCH` already does it.
 
+**Checked by:** `tests/test_coding_standards.py`, which fails when Python code splits or regexes a `message` or `hint`. Data written into those texts is left to review.
+
 ## TypeScript: types live at the top of the file
 
 Put every `interface` and `type` at the top of the file, after the imports, or in a file of their own. Never declare one between functions or inside a function.
 
 A reader scans the top of the file to learn its shapes. A type declared halfway down is easy to miss.
 
+**Checked by:** `npm run lint` (`house/types-at-top`).
+
 ## TypeScript: use arrow functions
 
 Write functions and React components as `const name = (…) => …`, not `function name(…) {…}`.
+
+**Checked by:** `npm run lint` (`func-style`, `house/no-function-expression`).
 
 ## No comments on fields whose name already says it
 
@@ -24,6 +30,10 @@ Give an interface field, or a Pydantic `Field`, a meaningful name instead of a c
 
 A Pydantic `description=` becomes a comment in the generated TypeScript (`npm run gen:types`), so the same rule applies to it.
 
+**Checked by:** review only.
+
 ## TypeScript: avoid `unknown`, use types
 
 Give a value a real type instead of `unknown`. For parsed JSON, use the `Json` type in `ui/src/run/answerView.ts`. When a generated contract type says `unknown`, cast it once where the data enters the UI, with a comment that says why the cast is safe.
+
+**Checked by:** `npm run lint` (`house/no-unknown`), except in generated `ui/src/contracts/` and on caught errors. The comment on a cast is left to review.

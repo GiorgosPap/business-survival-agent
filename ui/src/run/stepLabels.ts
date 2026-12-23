@@ -1,6 +1,6 @@
-import type { Phase } from "../contracts/event";
+import type { Phase, ToolCall } from "../contracts/event";
 
-type Args = Record<string, unknown>;
+type Args = ToolCall["args"];
 
 export const PHASE_LABELS: Record<Phase["phase"], string> = {
   planning: "Understanding your question",
@@ -27,6 +27,6 @@ const TOOL_LABELS: Record<string, (args: Args) => string> = {
   street_history: withArg("street", (v) => `Reading the history of ${v}`, "Reading the street's history"),
 };
 
-export function toolLabel(tool: string, args: Args): string {
+export const toolLabel = (tool: string, args: Args): string => {
   return TOOL_LABELS[tool]?.(args) ?? "Looking up data";
-}
+};

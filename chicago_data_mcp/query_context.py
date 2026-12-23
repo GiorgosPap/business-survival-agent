@@ -5,11 +5,9 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from contracts import QUERY_CONTEXT_META_KEY, QueryContext, ToolError
-
 from chicago_data_mcp.db import Database
 from chicago_data_mcp.mcp_result import ToolFailure
-
+from contracts import QUERY_CONTEXT_META_KEY, QueryContext, ToolError
 
 # The LLM never sees the QueryContext (ADR 0003): these errors name the problem but never its values,
 # and tell the LLM it cannot fix it, since the harness binds the QueryContext, not the LLM.
