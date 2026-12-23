@@ -1,15 +1,17 @@
 from datetime import date
 
+from contracts import QueryContext
+
 from .conftest import LATEST_DATA_DATE, qc
-from .fake_geocoder import IN_CHICAGO_ADDRESS, OUTSIDE_CHICAGO_ADDRESS
+from .fake_geocoder import IN_CHICAGO_ADDRESS, NO_CITY_ADDRESS, OUTSIDE_CHICAGO_ADDRESS
 
 
 async def test_an_in_chicago_address_resolves_to_its_h3_tract_and_community_area(chicago_data_mcp):
     ok, payload = await chicago_data_mcp.call("resolve_location", {"address": IN_CHICAGO_ADDRESS}, qc())
 
     assert ok
-    assert payload["location"] == "8f2664ca1c98342"
-    assert payload["tract_2010"] == "17031211700"
+    assert payload["location"] == "8f2664ca106ad82"
+    assert payload["tract_2010"] == "17031221400"
     assert payload["community_area"] == {"id": 22, "name": "Logan Square"}
     assert payload["matched_address"] == "2200 N MILWAUKEE AVE, CHICAGO, IL, 60647"
 
@@ -18,7 +20,7 @@ async def test_the_lat_lng_pin_goes_only_in_ui(chicago_data_mcp):
     ok, payload = await chicago_data_mcp.call("resolve_location", {"address": IN_CHICAGO_ADDRESS}, qc())
 
     assert ok
-    assert payload["ui"] == {"lat": 41.9289, "lng": -87.7076}
+    assert payload["ui"] == {"lat": 41.920765017166, "lng": -87.693981402688}
     assert set(payload) == {"location", "matched_address", "tract_2010", "community_area", "ui"}
 
 
@@ -37,8 +39,25 @@ async def test_an_unmatched_address_is_rejected_with_a_hint(chicago_data_mcp):
     assert payload["hint"]
 
 
+async def test_an_address_without_a_city_is_rejected_with_a_hint_to_add_one(chicago_data_mcp):
+    ok, payload = await chicago_data_mcp.call("resolve_location", {"address": NO_CITY_ADDRESS}, qc())
+
+    assert not ok
+    assert payload["code"] == "ADDRESS_NOT_FOUND"
+    assert "city" in payload["hint"]
+
+
 async def test_a_call_without_a_query_context_is_rejected(chicago_data_mcp):
     ok, payload = await chicago_data_mcp.call("resolve_location", {"address": IN_CHICAGO_ADDRESS}, None)
+
+    assert not ok
+    assert payload["code"] == "INVALID_ARGUMENT"
+
+
+async def test_a_call_with_a_malformed_query_context_is_rejected(chicago_data_mcp):
+    no_run_id = QueryContext.model_construct(as_of=LATEST_DATA_DATE)
+
+    ok, payload = await chicago_data_mcp.call("resolve_location", {"address": IN_CHICAGO_ADDRESS}, no_run_id)
 
     assert not ok
     assert payload["code"] == "INVALID_ARGUMENT"

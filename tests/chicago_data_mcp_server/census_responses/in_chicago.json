@@ -1,0 +1,393 @@
+{
+  "result": {
+    "input": {
+      "address": {
+        "address": "2200 N Milwaukee Ave, Chicago, IL"
+      },
+      "vintage": {
+        "isDefault": false,
+        "id": "410",
+        "vintageName": "Census2010_Current",
+        "vintageDescription": "Census2010 Vintage - Current Benchmark"
+      },
+      "benchmark": {
+        "isDefault": true,
+        "benchmarkDescription": "Public Address Ranges - Current Benchmark",
+        "id": "4",
+        "benchmarkName": "Public_AR_Current"
+      }
+    },
+    "addressMatches": [
+      {
+        "tigerLine": {
+          "side": "L",
+          "tigerLineId": "111762674"
+        },
+        "geographies": {
+          "Incorporated Places": [
+            {
+              "NECTAPCI": "N",
+              "POP100": 2695598,
+              "GEOID": "1714000",
+              "CENTLAT": "+41.8367801",
+              "AREAWATER": 17590399,
+              "STATE": "17",
+              "BASENAME": "Chicago",
+              "OID": 27840197911298,
+              "LSADC": "25",
+              "PLACE": "14000",
+              "FUNCSTAT": "A",
+              "INTPTLAT": "+41.8375511",
+              "NAME": "Chicago city",
+              "OBJECTID": 23699,
+              "PLACECC": "C5",
+              "CENTLON": "-087.6845674",
+              "CBSAPCI": "Y",
+              "AREALAND": 588812619,
+              "INTPTLON": "-087.6818441",
+              "HU100": 1194337,
+              "PLACENS": "00428803",
+              "MTFCC": "G4110",
+              "UR": "U"
+            }
+          ],
+          "Counties": [
+            {
+              "POP100": 5194675,
+              "GEOID": "17031",
+              "CENTLAT": "+41.8952126",
+              "AREAWATER": 1786336458,
+              "STATE": "17",
+              "BASENAME": "Cook",
+              "OID": 27540197905492,
+              "LSADC": "06",
+              "FUNCSTAT": "A",
+              "INTPTLAT": "+41.8942937",
+              "NAME": "Cook County",
+              "OBJECTID": 645,
+              "CENTLON": "-087.6461594",
+              "COUNTYCC": "H1",
+              "COUNTYNS": "01784766",
+              "AREALAND": 2447398789,
+              "INTPTLON": "-087.6454546",
+              "HU100": 2180359,
+              "MTFCC": "G4020",
+              "UR": "M",
+              "COUNTY": "031"
+            }
+          ],
+          "2012 State Legislative Districts - Upper": [
+            {
+              "POP100": "",
+              "GEOID": "17020",
+              "CENTLAT": "+41.9430047",
+              "AREAWATER": 12902,
+              "STATE": "17",
+              "BASENAME": "20",
+              "OID": 212404699618500,
+              "SLDU": "020",
+              "LSADC": "LU",
+              "FUNCSTAT": "N",
+              "INTPTLAT": "+41.9425517",
+              "NAME": "State Senate District 20",
+              "OBJECTID": 1560,
+              "CENTLON": "-087.7276969",
+              "LSY": "2012",
+              "AREALAND": 26640166,
+              "INTPTLON": "-087.7275757",
+              "HU100": "",
+              "MTFCC": "G5210",
+              "LDTYP": "O"
+            }
+          ],
+          "2012 State Legislative Districts - Lower": [
+            {
+              "POP100": "",
+              "GEOID": "17039",
+              "CENTLAT": "+41.9359143",
+              "SLDL": "039",
+              "AREAWATER": 0,
+              "STATE": "17",
+              "BASENAME": "39",
+              "OID": 213404699616657,
+              "LSADC": "LL",
+              "FUNCSTAT": "N",
+              "INTPTLAT": "+41.9359143",
+              "NAME": "State House District 39",
+              "OBJECTID": 4680,
+              "CENTLON": "-087.7389950",
+              "LSY": "2012",
+              "AREALAND": 13437795,
+              "INTPTLON": "-087.7389950",
+              "HU100": "",
+              "MTFCC": "G5220",
+              "LDTYP": "O"
+            }
+          ],
+          "Urbanized Areas": [
+            {
+              "POP100": 8608208,
+              "GEOID": "16264",
+              "CENTLAT": "+41.8268907",
+              "AREAWATER": 110828169,
+              "BASENAME": "Chicago, IL--IN",
+              "OID": 27040134695568,
+              "UA": "16264",
+              "LSADC": "75",
+              "FUNCSTAT": "S",
+              "INTPTLAT": "+41.8271261",
+              "NAME": "Chicago, IL--IN Urbanized Area",
+              "OBJECTID": 3400,
+              "CENTLON": "-087.8977768",
+              "AREALAND": 6320602914,
+              "INTPTLON": "-087.8954275",
+              "HU100": 3459257,
+              "MTFCC": "G3500"
+            }
+          ],
+          "States": [
+            {
+              "STATENS": "01779784",
+              "POP100": 12830632,
+              "GEOID": "17",
+              "CENTLAT": "+40.1005920",
+              "AREAWATER": 6217028460,
+              "STATE": "17",
+              "BASENAME": "Illinois",
+              "STUSAB": "IL",
+              "OID": 27440100360203,
+              "LSADC": "00",
+              "FUNCSTAT": "A",
+              "INTPTLAT": "+40.1028754",
+              "DIVISION": "3",
+              "NAME": "Illinois",
+              "REGION": "2",
+              "OBJECTID": 25,
+              "CENTLON": "-089.1500819",
+              "AREALAND": 143778618253,
+              "INTPTLON": "-089.1526108",
+              "HU100": 5296715,
+              "MTFCC": "G4000",
+              "UR": "M"
+            }
+          ],
+          "Combined Statistical Areas": [
+            {
+              "POP100": 9686021,
+              "GEOID": "176",
+              "CENTLAT": "+41.7645061",
+              "AREAWATER": 6225106657,
+              "BASENAME": "Chicago-Naperville-Michigan City, IL-IN-WI",
+              "OID": 26140134661588,
+              "LSADC": "M0",
+              "FUNCSTAT": "S",
+              "INTPTLAT": "+41.7629408",
+              "NAME": "Chicago-Naperville-Michigan City, IL-IN-WI CSA",
+              "OBJECTID": 80,
+              "CSA": "176",
+              "CENTLON": "-087.7687922",
+              "INTPTLON": "-087.7784050",
+              "AREALAND": 21936226929,
+              "HU100": 3890941,
+              "MTFCC": "G3100"
+            }
+          ],
+          "County Subdivisions": [
+            {
+              "COUSUB": "14000",
+              "POP100": 2695598,
+              "GEOID": "1703114000",
+              "CENTLAT": "+41.8353897",
+              "AREAWATER": 17530562,
+              "STATE": "17",
+              "BASENAME": "Chicago",
+              "OID": 27640197910765,
+              "LSADC": "25",
+              "FUNCSTAT": "F",
+              "INTPTLAT": "+41.8357256",
+              "NAME": "Chicago city",
+              "OBJECTID": 19807,
+              "CENTLON": "-087.6821464",
+              "COUSUBCC": "C5",
+              "AREALAND": 582921174,
+              "INTPTLON": "-087.6814151",
+              "HU100": 1194337,
+              "MTFCC": "G4040",
+              "COUSUBNS": "00428803",
+              "UR": "U",
+              "COUNTY": "031"
+            }
+          ],
+          "113th Congressional Districts": [
+            {
+              "POP100": "",
+              "GEOID": "1704",
+              "CENTLAT": "+41.8722490",
+              "CDSESSN": "113",
+              "AREAWATER": 966953,
+              "STATE": "17",
+              "BASENAME": "4",
+              "OID": 211404487269863,
+              "LSADC": "C2",
+              "FUNCSTAT": "N",
+              "INTPTLAT": "+41.8318687",
+              "NAME": "Congressional District 4",
+              "OBJECTID": 47,
+              "CENTLON": "-087.7649439",
+              "AREALAND": 135779342,
+              "INTPTLON": "-087.7100236",
+              "HU100": "",
+              "MTFCC": "G5200",
+              "CD113": "04"
+            }
+          ],
+          "Census Tracts": [
+            {
+              "POP100": 3020,
+              "GEOID": "17031221400",
+              "CENTLAT": "+41.9208013",
+              "AREAWATER": 0,
+              "STATE": "17",
+              "BASENAME": "2214",
+              "OID": 20740197960327,
+              "LSADC": "CT",
+              "FUNCSTAT": "S",
+              "INTPTLAT": "+41.9208013",
+              "NAME": "Census Tract 2214",
+              "OBJECTID": 52838,
+              "TRACT": "221400",
+              "CENTLON": "-087.6945320",
+              "AREALAND": 355032,
+              "INTPTLON": "-087.6945320",
+              "HU100": 1288,
+              "MTFCC": "G5020",
+              "UR": "U",
+              "COUNTY": "031"
+            }
+          ],
+          "111th Congressional Districts": [
+            {
+              "POP100": 601156,
+              "GEOID": "1704",
+              "CENTLAT": "+41.8702994",
+              "CDSESSN": "111",
+              "AREAWATER": 1076631,
+              "STATE": "17",
+              "BASENAME": "4",
+              "OID": 21140197905489,
+              "LSADC": "C2",
+              "FUNCSTAT": "N",
+              "INTPTLAT": "+41.8318687",
+              "NAME": "Congressional District 4",
+              "OBJECTID": 93,
+              "CENTLON": "-087.7352303",
+              "AREALAND": 101355248,
+              "INTPTLON": "-087.7100236",
+              "HU100": 214515,
+              "MTFCC": "G5200",
+              "CD111": "04"
+            }
+          ],
+          "Census Blocks": [
+            {
+              "GEOID": "170312214002006",
+              "STATE": "17",
+              "BASENAME": "2006",
+              "LSADC": "BK",
+              "INTPTLAT": "+41.9210655",
+              "OBJECTID": 1906330,
+              "BLKGRP": "2",
+              "AREALAND": 8262,
+              "HU100": 11,
+              "VINTAGE": "40",
+              "LWBLKTYP": "L",
+              "UR": "U",
+              "COUNTY": "031",
+              "SUFFIX": "",
+              "TABBLKSUFX2": "",
+              "POP100": 38,
+              "CENTLAT": "+41.9210655",
+              "BLOCK": "2006",
+              "AREAWATER": 0,
+              "OID": 210404038784152,
+              "FUNCSTAT": "S",
+              "NAME": "Block 2006",
+              "TRACT": "221400",
+              "CENTLON": "-087.6948406",
+              "ACT": "C3",
+              "INTPTLON": "-087.6948406",
+              "MTFCC": "G5040"
+            }
+          ],
+          "2010 State Legislative Districts - Upper": [
+            {
+              "POP100": 187878,
+              "GEOID": "17020",
+              "CENTLAT": "+41.9402840",
+              "AREAWATER": 126153,
+              "STATE": "17",
+              "BASENAME": "20",
+              "OID": 21240197911606,
+              "LSADC": "LU",
+              "SLDU": "020",
+              "FUNCSTAT": "N",
+              "INTPTLAT": "+41.9403938",
+              "NAME": "State Senate District 20",
+              "OBJECTID": 33,
+              "CENTLON": "-087.7160821",
+              "LSY": "2010",
+              "AREALAND": 22256418,
+              "INTPTLON": "-087.7145777",
+              "HU100": 74958,
+              "MTFCC": "G5210",
+              "LDTYP": "O"
+            }
+          ],
+          "2010 State Legislative Districts - Lower": [
+            {
+              "POP100": 95126,
+              "GEOID": "17039",
+              "CENTLAT": "+41.9291548",
+              "SLDL": "039",
+              "AREAWATER": 0,
+              "STATE": "17",
+              "BASENAME": "39",
+              "OID": 21340197911488,
+              "LSADC": "LL",
+              "FUNCSTAT": "N",
+              "INTPTLAT": "+41.9291548",
+              "NAME": "State House District 39",
+              "OBJECTID": 2422,
+              "CENTLON": "-087.7171519",
+              "LSY": "2010",
+              "AREALAND": 10794806,
+              "INTPTLON": "-087.7171519",
+              "HU100": 38360,
+              "MTFCC": "G5220",
+              "LDTYP": "O"
+            }
+          ]
+        },
+        "coordinates": {
+          "x": -87.693981402688,
+          "y": 41.920765017166
+        },
+        "addressComponents": {
+          "zip": "60647",
+          "streetName": "MILWAUKEE",
+          "preType": "",
+          "city": "CHICAGO",
+          "preDirection": "N",
+          "suffixDirection": "",
+          "fromAddress": "2200",
+          "state": "IL",
+          "suffixType": "AVE",
+          "toAddress": "2240",
+          "suffixQualifier": "",
+          "preQualifier": ""
+        },
+        "matchedAddress": "2200 N MILWAUKEE AVE, CHICAGO, IL, 60647"
+      }
+    ]
+  }
+}

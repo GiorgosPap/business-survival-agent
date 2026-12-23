@@ -1,0 +1,393 @@
+{
+  "result": {
+    "input": {
+      "address": {
+        "address": "123 Madison St, Oak Park, IL"
+      },
+      "vintage": {
+        "isDefault": false,
+        "id": "410",
+        "vintageName": "Census2010_Current",
+        "vintageDescription": "Census2010 Vintage - Current Benchmark"
+      },
+      "benchmark": {
+        "isDefault": true,
+        "benchmarkDescription": "Public Address Ranges - Current Benchmark",
+        "id": "4",
+        "benchmarkName": "Public_AR_Current"
+      }
+    },
+    "addressMatches": [
+      {
+        "tigerLine": {
+          "side": "R",
+          "tigerLineId": "605017879"
+        },
+        "geographies": {
+          "Incorporated Places": [
+            {
+              "NECTAPCI": "N",
+              "POP100": 51878,
+              "GEOID": "1754885",
+              "CENTLAT": "+41.8871644",
+              "AREAWATER": 0,
+              "STATE": "17",
+              "BASENAME": "Oak Park",
+              "OID": 27840197911360,
+              "LSADC": "47",
+              "PLACE": "54885",
+              "FUNCSTAT": "A",
+              "INTPTLAT": "+41.8871644",
+              "NAME": "Oak Park village",
+              "OBJECTID": 23580,
+              "PLACECC": "C1",
+              "CENTLON": "-087.7899404",
+              "CBSAPCI": "N",
+              "AREALAND": 12172451,
+              "INTPTLON": "-087.7899404",
+              "HU100": 24519,
+              "PLACENS": "02399539",
+              "MTFCC": "G4110",
+              "UR": "U"
+            }
+          ],
+          "Counties": [
+            {
+              "POP100": 5194675,
+              "GEOID": "17031",
+              "CENTLAT": "+41.8952126",
+              "AREAWATER": 1786336458,
+              "STATE": "17",
+              "BASENAME": "Cook",
+              "OID": 27540197905492,
+              "LSADC": "06",
+              "FUNCSTAT": "A",
+              "INTPTLAT": "+41.8942937",
+              "NAME": "Cook County",
+              "OBJECTID": 645,
+              "CENTLON": "-087.6461594",
+              "COUNTYCC": "H1",
+              "COUNTYNS": "01784766",
+              "AREALAND": 2447398789,
+              "INTPTLON": "-087.6454546",
+              "HU100": 2180359,
+              "MTFCC": "G4020",
+              "UR": "M",
+              "COUNTY": "031"
+            }
+          ],
+          "2012 State Legislative Districts - Upper": [
+            {
+              "POP100": "",
+              "GEOID": "17039",
+              "CENTLAT": "+41.9394735",
+              "AREAWATER": 629213,
+              "STATE": "17",
+              "BASENAME": "39",
+              "OID": 212404699618307,
+              "SLDU": "039",
+              "LSADC": "LU",
+              "FUNCSTAT": "N",
+              "INTPTLAT": "+41.9378455",
+              "NAME": "State Senate District 39",
+              "OBJECTID": 1551,
+              "CENTLON": "-087.8952903",
+              "LSY": "2012",
+              "AREALAND": 124219623,
+              "INTPTLON": "-087.8992463",
+              "HU100": "",
+              "MTFCC": "G5210",
+              "LDTYP": "O"
+            }
+          ],
+          "2012 State Legislative Districts - Lower": [
+            {
+              "POP100": "",
+              "GEOID": "17078",
+              "CENTLAT": "+41.9104771",
+              "SLDL": "078",
+              "AREAWATER": 0,
+              "STATE": "17",
+              "BASENAME": "78",
+              "OID": 213404699616323,
+              "LSADC": "LL",
+              "FUNCSTAT": "N",
+              "INTPTLAT": "+41.9104771",
+              "NAME": "State House District 78",
+              "OBJECTID": 4608,
+              "CENTLON": "-087.8136837",
+              "LSY": "2012",
+              "AREALAND": 29733842,
+              "INTPTLON": "-087.8136837",
+              "HU100": "",
+              "MTFCC": "G5220",
+              "LDTYP": "O"
+            }
+          ],
+          "Urbanized Areas": [
+            {
+              "POP100": 8608208,
+              "GEOID": "16264",
+              "CENTLAT": "+41.8268907",
+              "AREAWATER": 110828169,
+              "BASENAME": "Chicago, IL--IN",
+              "OID": 27040134695568,
+              "UA": "16264",
+              "LSADC": "75",
+              "FUNCSTAT": "S",
+              "INTPTLAT": "+41.8271261",
+              "NAME": "Chicago, IL--IN Urbanized Area",
+              "OBJECTID": 3400,
+              "CENTLON": "-087.8977768",
+              "AREALAND": 6320602914,
+              "INTPTLON": "-087.8954275",
+              "HU100": 3459257,
+              "MTFCC": "G3500"
+            }
+          ],
+          "States": [
+            {
+              "STATENS": "01779784",
+              "POP100": 12830632,
+              "GEOID": "17",
+              "CENTLAT": "+40.1005920",
+              "AREAWATER": 6217028460,
+              "STATE": "17",
+              "BASENAME": "Illinois",
+              "STUSAB": "IL",
+              "OID": 27440100360203,
+              "LSADC": "00",
+              "FUNCSTAT": "A",
+              "INTPTLAT": "+40.1028754",
+              "DIVISION": "3",
+              "NAME": "Illinois",
+              "REGION": "2",
+              "OBJECTID": 25,
+              "CENTLON": "-089.1500819",
+              "AREALAND": 143778618253,
+              "INTPTLON": "-089.1526108",
+              "HU100": 5296715,
+              "MTFCC": "G4000",
+              "UR": "M"
+            }
+          ],
+          "Combined Statistical Areas": [
+            {
+              "POP100": 9686021,
+              "GEOID": "176",
+              "CENTLAT": "+41.7645061",
+              "AREAWATER": 6225106657,
+              "BASENAME": "Chicago-Naperville-Michigan City, IL-IN-WI",
+              "OID": 26140134661588,
+              "LSADC": "M0",
+              "FUNCSTAT": "S",
+              "INTPTLAT": "+41.7629408",
+              "NAME": "Chicago-Naperville-Michigan City, IL-IN-WI CSA",
+              "OBJECTID": 80,
+              "CSA": "176",
+              "CENTLON": "-087.7687922",
+              "INTPTLON": "-087.7784050",
+              "AREALAND": 21936226929,
+              "HU100": 3890941,
+              "MTFCC": "G3100"
+            }
+          ],
+          "County Subdivisions": [
+            {
+              "COUSUB": "54898",
+              "POP100": 51878,
+              "GEOID": "1703154898",
+              "CENTLAT": "+41.8871644",
+              "AREAWATER": 0,
+              "STATE": "17",
+              "BASENAME": "Oak Park",
+              "OID": 27640197910778,
+              "LSADC": "44",
+              "FUNCSTAT": "B",
+              "INTPTLAT": "+41.8871644",
+              "NAME": "Oak Park township",
+              "OBJECTID": 20994,
+              "CENTLON": "-087.7899404",
+              "COUSUBCC": "T5",
+              "AREALAND": 12172451,
+              "INTPTLON": "-087.7899404",
+              "HU100": 24519,
+              "MTFCC": "G4040",
+              "COUSUBNS": "00429472",
+              "UR": "U",
+              "COUNTY": "031"
+            }
+          ],
+          "113th Congressional Districts": [
+            {
+              "POP100": "",
+              "GEOID": "1707",
+              "CENTLAT": "+41.8637030",
+              "CDSESSN": "113",
+              "AREAWATER": 5310037,
+              "STATE": "17",
+              "BASENAME": "7",
+              "OID": 211404487269688,
+              "LSADC": "C2",
+              "FUNCSTAT": "N",
+              "INTPTLAT": "+41.8633320",
+              "NAME": "Congressional District 7",
+              "OBJECTID": 73,
+              "CENTLON": "-087.7324366",
+              "AREALAND": 161395133,
+              "INTPTLON": "-087.7321218",
+              "HU100": "",
+              "MTFCC": "G5200",
+              "CD113": "07"
+            }
+          ],
+          "Census Tracts": [
+            {
+              "POP100": 3873,
+              "GEOID": "17031813000",
+              "CENTLAT": "+41.8763621",
+              "AREAWATER": 0,
+              "STATE": "17",
+              "BASENAME": "8130",
+              "OID": 20740197948690,
+              "LSADC": "CT",
+              "FUNCSTAT": "S",
+              "INTPTLAT": "+41.8763621",
+              "NAME": "Census Tract 8130",
+              "OBJECTID": 53791,
+              "TRACT": "813000",
+              "CENTLON": "-087.7806602",
+              "AREALAND": 833025,
+              "INTPTLON": "-087.7806602",
+              "HU100": 1545,
+              "MTFCC": "G5020",
+              "UR": "U",
+              "COUNTY": "031"
+            }
+          ],
+          "111th Congressional Districts": [
+            {
+              "POP100": 638105,
+              "GEOID": "1707",
+              "CENTLAT": "+41.8728294",
+              "CDSESSN": "111",
+              "AREAWATER": 7407748,
+              "STATE": "17",
+              "BASENAME": "7",
+              "OID": 21140197905472,
+              "LSADC": "C2",
+              "FUNCSTAT": "N",
+              "INTPTLAT": "+41.8724793",
+              "NAME": "Congressional District 7",
+              "OBJECTID": 4,
+              "CENTLON": "-087.7309055",
+              "AREALAND": 145057996,
+              "INTPTLON": "-087.7305967",
+              "HU100": 318940,
+              "MTFCC": "G5200",
+              "CD111": "07"
+            }
+          ],
+          "Census Blocks": [
+            {
+              "GEOID": "170318130001007",
+              "STATE": "17",
+              "BASENAME": "1007",
+              "LSADC": "BK",
+              "INTPTLAT": "+41.8790619",
+              "OBJECTID": 6579409,
+              "BLKGRP": "1",
+              "AREALAND": 20602,
+              "HU100": 0,
+              "VINTAGE": "40",
+              "LWBLKTYP": "L",
+              "UR": "U",
+              "COUNTY": "031",
+              "SUFFIX": "",
+              "TABBLKSUFX2": "",
+              "POP100": 0,
+              "CENTLAT": "+41.8790619",
+              "BLOCK": "1007",
+              "AREAWATER": 0,
+              "OID": 210404038761092,
+              "FUNCSTAT": "S",
+              "NAME": "Block 1007",
+              "TRACT": "813000",
+              "CENTLON": "-087.7789006",
+              "ACT": "Z0",
+              "INTPTLON": "-087.7789006",
+              "MTFCC": "G5040"
+            }
+          ],
+          "2010 State Legislative Districts - Upper": [
+            {
+              "POP100": 191499,
+              "GEOID": "17004",
+              "CENTLAT": "+41.8746747",
+              "AREAWATER": 29369,
+              "STATE": "17",
+              "BASENAME": "4",
+              "OID": 21240197911584,
+              "LSADC": "LU",
+              "SLDU": "004",
+              "FUNCSTAT": "N",
+              "INTPTLAT": "+41.8758320",
+              "NAME": "State Senate District 4",
+              "OBJECTID": 1019,
+              "CENTLON": "-087.8235227",
+              "LSY": "2010",
+              "AREALAND": 61835363,
+              "INTPTLON": "-087.8239050",
+              "HU100": 75906,
+              "MTFCC": "G5210",
+              "LDTYP": "O"
+            }
+          ],
+          "2010 State Legislative Districts - Lower": [
+            {
+              "POP100": 97427,
+              "GEOID": "17007",
+              "CENTLAT": "+41.8745139",
+              "SLDL": "007",
+              "AREAWATER": 4794,
+              "STATE": "17",
+              "BASENAME": "7",
+              "OID": 21340197911493,
+              "LSADC": "LL",
+              "FUNCSTAT": "N",
+              "INTPTLAT": "+41.8741226",
+              "NAME": "State House District 7",
+              "OBJECTID": 2398,
+              "CENTLON": "-087.8516589",
+              "LSY": "2010",
+              "AREALAND": 38380763,
+              "INTPTLON": "-087.8516042",
+              "HU100": 39609,
+              "MTFCC": "G5220",
+              "LDTYP": "O"
+            }
+          ]
+        },
+        "coordinates": {
+          "x": -87.778389342072,
+          "y": 41.879917252056
+        },
+        "addressComponents": {
+          "zip": "60302",
+          "streetName": "MADISON",
+          "preType": "",
+          "city": "OAK PARK",
+          "preDirection": "",
+          "suffixDirection": "",
+          "fromAddress": "199",
+          "state": "IL",
+          "suffixType": "ST",
+          "toAddress": "123",
+          "suffixQualifier": "",
+          "preQualifier": ""
+        },
+        "matchedAddress": "123 MADISON ST, OAK PARK, IL, 60302"
+      }
+    ]
+  }
+}

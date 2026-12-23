@@ -1,55 +1,23 @@
-"""A local fake of the US Census Geocoder (#28 Testing Decisions): replays 3 recorded responses."""
+"""A local fake of the US Census Geocoder (#28 Testing Decisions): replays 3 real responses, recorded 2026-12-23."""
 
 import contextlib
-import json
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
 
-IN_CHICAGO_ADDRESS = "2200 N Milwaukee Ave"
-OUTSIDE_CHICAGO_ADDRESS = "1 Infinite Loop, Cupertino, CA"
-# Anything else replays a no-match response.
+RESPONSES_DIR = Path(__file__).parent / "census_responses"
 
-_IN_CHICAGO_RESPONSE = {
-    "result": {
-        "addressMatches": [
-            {
-                "matchedAddress": "2200 N MILWAUKEE AVE, CHICAGO, IL, 60647",
-                "coordinates": {"x": -87.7076, "y": 41.9289},
-                "geographies": {
-                    "Incorporated Places": [{"NAME": "Chicago city", "GEOID": "1714000"}],
-                    "Census Tracts": [{"GEOID": "17031211700"}],
-                },
-            }
-        ]
-    }
-}
+IN_CHICAGO_ADDRESS = "2200 N Milwaukee Ave, Chicago, IL"
+OUTSIDE_CHICAGO_ADDRESS = "123 Madison St, Oak Park, IL"
+# The real geocoder matches no address that lacks a city or a ZIP code.
+NO_CITY_ADDRESS = "2200 N Milwaukee Ave"
 
-_OUTSIDE_CHICAGO_RESPONSE = {
-    "result": {
-        "addressMatches": [
-            {
-                "matchedAddress": "1 INFINITE LOOP, CUPERTINO, CA, 95014",
-                "coordinates": {"x": -122.0312, "y": 37.3318},
-                "geographies": {
-                    "Incorporated Places": [{"NAME": "Cupertino city", "GEOID": "0617610"}],
-                    "Census Tracts": [{"GEOID": "06085504506"}],
-                },
-            }
-        ]
-    }
-}
+_RECORDED = {IN_CHICAGO_ADDRESS: "in_chicago.json", OUTSIDE_CHICAGO_ADDRESS: "outside_chicago.json"}
 
-_NO_MATCH_RESPONSE = {"result": {"addressMatches": []}}
-
-
-def _reply_for(address: str) -> dict:
-    if address == IN_CHICAGO_ADDRESS:
-        return _IN_CHICAGO_RESPONSE
-    if address == OUTSIDE_CHICAGO_ADDRESS:
-        return _OUTSIDE_CHICAGO_RESPONSE
-    return _NO_MATCH_RESPONSE
+_EXPECTED_PATH = "/geographies/onelineaddress"
+_EXPECTED_PARAMS = {"benchmark": "Public_AR_Current", "vintage": "Census2010_Current", "format": "json"}
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -57,9 +25,13 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self) -> None:
-        query = parse_qs(urlsplit(self.path).query)
-        [address] = query.get("address", [""])
-        body = json.dumps(_reply_for(address)).encode()
+        url = urlsplit(self.path)
+        params = dict(parse_qsl(url.query))
+        address = params.pop("address", "")
+        if url.path != _EXPECTED_PATH or params != _EXPECTED_PARAMS:
+            self.send_error(400, "not the request these responses were recorded from")
+            return
+        body = (RESPONSES_DIR / _RECORDED.get(address, "no_match.json")).read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))

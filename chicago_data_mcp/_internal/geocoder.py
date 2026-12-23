@@ -43,7 +43,7 @@ class CensusGeocoder:
                 ToolError(
                     code="ADDRESS_NOT_FOUND",
                     message="the geocoder found no match for the address given",
-                    hint="Ask the user to rephrase the address, e.g. with a ZIP code.",
+                    hint="Give the address with its city, e.g. \"..., Chicago, IL\", or ask the user to rephrase it.",
                 )
             )
         match = matches[0]
