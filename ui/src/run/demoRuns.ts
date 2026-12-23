@@ -9,11 +9,11 @@ export interface DemoRun {
 
 const RUNS = `${import.meta.env.BASE_URL}data/runs/`;
 
-async function getJson<T>(file: string): Promise<T> {
+const getJson = async <T>(file: string): Promise<T> => {
   const response = await fetch(`${RUNS}${file}`);
   if (!response.ok) throw new Error(`${file} answered HTTP ${response.status}`);
   return (await response.json()) as T;
-}
+};
 
 /** The recorded questions, from `index.json`, written by `npm run export-demo`. */
 export const loadDemoIndex = async () => (await getJson<{ runs: DemoRun[] }>("index.json")).runs;

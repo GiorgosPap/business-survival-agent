@@ -16,11 +16,11 @@ const FAILED_RUN = [
 ];
 
 // Like the real API: POST /runs answers {run_id}; GET /runs/{id} answers the events so far, the whole Run once ended.
-function fakeApi() {
+const fakeApi = () => {
   const recorded: Record<string, typeof FAILED_RUN | typeof PREDICTION_RUN> = { run_01: PREDICTION_RUN, run_02: FAILED_RUN };
   const byQuestion: Record<string, string> = { [QUESTION]: "run_01", [FAILED_QUESTION]: "run_02" };
   const reads: Record<string, number> = {};
-  const posted: unknown[] = [];
+  const posted: { question: string; thread_id: string | null }[] = [];
 
   return {
     posted,
@@ -43,7 +43,7 @@ function fakeApi() {
       res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(events));
     }),
   };
-}
+};
 
 let api: ReturnType<typeof fakeApi>;
 let url: string;

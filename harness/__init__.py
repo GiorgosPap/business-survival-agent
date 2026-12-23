@@ -1,5 +1,5 @@
 from harness.config import Config, Limits
-from harness.result import Answer, Failure, ToolCallRecord, RunResult, Usage
+from harness.result import Answer, Failure, RunResult, ToolCallRecord, Usage
 from harness.run import ContractMismatch, Harness
 
 __all__ = [

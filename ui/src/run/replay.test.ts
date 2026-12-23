@@ -6,11 +6,11 @@ import { replay } from "./replay";
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-function record() {
+const record = () => {
   const seen: { at: number; type: RunEvent["type"] }[] = [];
   const start = Date.now();
   return { seen, onEvent: (event: RunEvent) => seen.push({ at: Date.now() - start, type: event.type }) };
-}
+};
 
 describe("replaying a recorded Run", () => {
   // PREDICTION_RUN's t: 0, 5, 2100, 2400, 5200, 5900, 6000, 14000, 14100.

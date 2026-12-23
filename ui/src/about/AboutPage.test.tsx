@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import plan from "../../../PLAN.md?raw";
 
-function renderAt(path: string) {
+const renderAt = (path: string) => {
   const html = renderToStaticMarkup(
     <MantineProvider>
       <MemoryRouter initialEntries={[path]}>
@@ -17,7 +17,7 @@ function renderAt(path: string) {
   const main = doc.querySelector("main");
   expect(main).not.toBeNull();
   return main as Element;
-}
+};
 
 const headings = (main: Element) => [...main.querySelectorAll("h1, h2")].map((h) => h.textContent);
 

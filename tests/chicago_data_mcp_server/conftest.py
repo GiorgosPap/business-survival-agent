@@ -9,7 +9,6 @@ import pytest
 from psycopg.rows import dict_row
 
 from contracts import QueryContext
-
 from mcp_server_process import McpServerProcess, free_port, serve_mcp_server
 
 from .compose_seed import REPO_ROOT, compose_init_sql_files
