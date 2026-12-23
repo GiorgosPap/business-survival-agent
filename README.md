@@ -251,7 +251,7 @@ tests/             outside the packages, so it uses only entry points
 ```
 
 1. A folder that starts with `_` is private to its package. Files in it do not need the `_`.
-2. Put shared private code in `_internal/`. Give a large idea a folder with its name, such as `agent/`.
+2. Put shared private code in `_internal/`. Add `_internal/` only when a package has several private files. Give a large idea a folder with its name, such as `agent/`.
 3. Other packages and tests must not import `harness.agent`. They get what they need from `harness`.
 4. Tests import only entry points, the same as other callers.
 5. The parts of a package must not import each other in a cycle. `agent` imports `_internal`, thus `_internal` must not import `agent`.
