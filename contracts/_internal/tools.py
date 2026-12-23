@@ -361,7 +361,7 @@ TOOLS: dict[str, ToolSpec] = {
     for spec in (
         ToolSpec(
             name="resolve_location",
-            description_version=1,
+            description_version=2,
             args=ResolveLocationArgs,
             result=ResolveLocationResult,
         ),

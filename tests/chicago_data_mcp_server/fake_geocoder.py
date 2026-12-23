@@ -1,4 +1,4 @@
-"""A local fake of the US Census Geocoder (#28 Testing Decisions): replays 5 real responses, recorded 2026-12-23."""
+"""A local fake of the US Census Geocoder (#28 Testing Decisions): replays 6 real responses, recorded 2026-12-23."""
 
 import contextlib
 import threading
@@ -15,6 +15,8 @@ OUTSIDE_CHICAGO_ADDRESS = "123 Madison St, Oak Park, IL"
 NO_CITY_ADDRESS = "2200 N Milwaukee Ave"
 NO_MATCH_ADDRESS = "nonsense address nowhere"
 EMPTY_ADDRESS = ""
+# Western Ave has a 1200 North and a 1200 South.
+AMBIGUOUS_ADDRESS = "1200 Western Ave, Chicago, IL"
 
 _RECORDED = {
     IN_CHICAGO_ADDRESS: "in_chicago.json",
@@ -22,6 +24,7 @@ _RECORDED = {
     NO_CITY_ADDRESS: "no_city.json",
     NO_MATCH_ADDRESS: "no_match.json",
     EMPTY_ADDRESS: "bad_address.json",
+    AMBIGUOUS_ADDRESS: "ambiguous.json",
 }
 
 _EXPECTED_PATH = "/geographies/onelineaddress"

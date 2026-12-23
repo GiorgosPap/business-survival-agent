@@ -3,7 +3,14 @@ from datetime import date
 from contracts import QueryContext
 
 from .conftest import LATEST_DATA_DATE, qc
-from .fake_geocoder import EMPTY_ADDRESS, IN_CHICAGO_ADDRESS, NO_CITY_ADDRESS, NO_MATCH_ADDRESS, OUTSIDE_CHICAGO_ADDRESS
+from .fake_geocoder import (
+    AMBIGUOUS_ADDRESS,
+    EMPTY_ADDRESS,
+    IN_CHICAGO_ADDRESS,
+    NO_CITY_ADDRESS,
+    NO_MATCH_ADDRESS,
+    OUTSIDE_CHICAGO_ADDRESS,
+)
 
 
 async def test_an_in_chicago_address_resolves_to_its_h3_tract_and_community_area(chicago_data_mcp):
@@ -45,6 +52,17 @@ async def test_an_address_without_a_city_is_rejected_with_a_hint_to_add_one(chic
     assert not ok
     assert payload["code"] == "ADDRESS_NOT_FOUND"
     assert "city" in payload["hint"]
+
+
+async def test_an_address_with_several_matches_is_ambiguous_and_lists_them(chicago_data_mcp):
+    ok, payload = await chicago_data_mcp.call("resolve_location", {"address": AMBIGUOUS_ADDRESS}, qc())
+
+    assert not ok
+    assert payload["code"] == "AMBIGUOUS_MATCH"
+    assert payload["candidates"] == [
+        {"matched_address": "1200 S WESTERN AVE, CHICAGO, IL, 60608"},
+        {"matched_address": "1200 N WESTERN AVE, CHICAGO, IL, 60622"},
+    ]
 
 
 async def test_an_address_the_geocoder_refuses_is_an_invalid_argument(chicago_data_mcp):

@@ -10,6 +10,8 @@ from contracts import ToolError
 # The Census Bureau's ID for the City of Chicago. Its name in the response is "Chicago city", not "Chicago".
 CHICAGO_PLACE_GEOID = "1714000"
 
+MAX_CANDIDATES = 5
+
 
 @dataclass(frozen=True)
 class GeocodedAddress:
@@ -55,11 +57,20 @@ class CensusGeocoder:
                     hint="Ask the user to rephrase the address, with its city or ZIP code.",
                 )
             )
-        match = matches[0]
-        geographies = match["geographies"]
-        places = geographies.get("Incorporated Places", [])
-        if not any(place.get("GEOID") == CHICAGO_PLACE_GEOID for place in places):
+        in_chicago = {match["matchedAddress"]: match for match in matches if _is_in_chicago(match)}
+        if not in_chicago:
             raise ToolFailure(ToolError(code="OUTSIDE_CHICAGO", message="the address given is outside Chicago"))
+        if len(in_chicago) > 1:
+            raise ToolFailure(
+                ToolError(
+                    code="AMBIGUOUS_MATCH",
+                    message="several Chicago addresses fit the address given",
+                    hint="Ask the user which address they meant.",
+                    candidates=[{"matched_address": address} for address in list(in_chicago)[:MAX_CANDIDATES]],
+                )
+            )
+        [match] = in_chicago.values()
+        geographies = match["geographies"]
         tracts = geographies.get("Census Tracts", [])
         if not tracts:
             raise ToolFailure(ToolError(code="INTERNAL", message="the geocoder match has no census tract"))
@@ -70,3 +81,8 @@ class CensusGeocoder:
             lng=float(coordinates["x"]),
             tract_2010=tracts[0]["GEOID"],
         )
+
+
+def _is_in_chicago(match: dict) -> bool:
+    places = match["geographies"].get("Incorporated Places", [])
+    return any(place.get("GEOID") == CHICAGO_PLACE_GEOID for place in places)
