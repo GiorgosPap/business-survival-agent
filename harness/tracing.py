@@ -3,6 +3,7 @@
 Tracing is on when `LANGFUSE_PUBLIC_KEY` is set (with `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL`).
 """
 
+import asyncio
 import contextlib
 import logging
 import os
@@ -11,16 +12,32 @@ from typing import Any
 
 import h3
 from langchain_core.callbacks import BaseCallbackHandler
-from langfuse import Langfuse, propagate_attributes
+from langfuse import Langfuse, is_default_export_span, propagate_attributes
 from langfuse.langchain import CallbackHandler
+from opentelemetry.sdk.trace import ReadableSpan
 
 from harness.guards import h3_ids
 
 log = logging.getLogger(__name__)
 
+# Evaluators and dashboards filter on these names, so they name the step, not the model class.
+LLM_CALL_NAMES = {"tool_caller": "select-tools", "final_answer": "write-answer"}
+
 
 def default_langfuse() -> Langfuse | None:
-    return Langfuse() if os.environ.get("LANGFUSE_PUBLIC_KEY") else None
+    return Langfuse(should_export_span=exports) if os.environ.get("LANGFUSE_PUBLIC_KEY") else None
+
+
+def exports(span: ReadableSpan) -> bool:
+    """Leaves out FastMCP's client spans: each repeats a harness tool span, with no input or output."""
+    scope = span.instrumentation_scope
+    return is_default_export_span(span) and not (scope and scope.name == "fastmcp")
+
+
+class _InlineCallbackHandler(CallbackHandler):
+    # In LangChain's default thread pool the node's span is never current in the node itself,
+    # so tool spans would land on the root span.
+    run_inline = True
 
 
 def h3_latlng(value: Any) -> dict[str, tuple[float, float]]:
@@ -33,6 +50,7 @@ class RunTrace:
 
     def __init__(self, langfuse: Langfuse | None) -> None:
         self._langfuse = langfuse
+        self._root: Any = None
         self.trace_id: str | None = None
 
     @contextlib.contextmanager
@@ -41,12 +59,17 @@ class RunTrace:
             yield
             return
         with (
-            self._langfuse.start_as_current_observation(as_type="agent", name="run", input=question),
+            self._langfuse.start_as_current_observation(as_type="agent", name="run", input=question) as root,
             propagate_attributes(session_id=session_id, trace_name="run", metadata=metadata),
         ):
-            self.trace_id = self._langfuse.get_current_trace_id()
+            self._root = root
+            self.trace_id = root.trace_id
             yield
-        self._langfuse.flush()
+
+    async def flush(self) -> None:
+        """Sends the spans from a thread, so that a slow Langfuse does not stall other Runs."""
+        if self._langfuse is not None:
+            await asyncio.to_thread(self._langfuse.flush)
 
     def url(self) -> str | None:
         """The trace's page in the Langfuse UI, or None when tracing is off or Langfuse cannot be reached."""
@@ -63,21 +86,25 @@ class RunTrace:
         if self._langfuse is None:
             return []
         # The handler finds its client by public key; without it, it would use the default client.
-        return [CallbackHandler(public_key=self._langfuse._resources.public_key)]
+        return [_InlineCallbackHandler(public_key=self._langfuse._resources.public_key)]
 
     @contextlib.contextmanager
-    def tool(self, name: str, args: dict[str, Any]) -> Iterator["_ToolSpan"]:
+    def tool(self, name: str, args: dict[str, Any], *, result_id: str, server: str) -> Iterator["_ToolSpan"]:
         if self._langfuse is None:
             yield _ToolSpan(None)
             return
-        with self._langfuse.start_as_current_observation(as_type="tool", name=name, input=args) as span:
+        with self._langfuse.start_as_current_observation(
+            as_type="tool", name=name, input=args, metadata={"tool_result": result_id, "server": server}
+        ) as span:
             yield _ToolSpan(span)
 
-    def finish(self, *, output: Any, metadata: dict[str, Any]) -> None:
-        """Adds what is known only at the end (outcome, usage) to the trace metadata, on the root span."""
+    def finish(self, *, output: str, result: Any, error: str | None, metadata: dict[str, Any]) -> None:
+        """Adds what is known only at the end to the root span: `output` to read, `result` in full, outcome, usage."""
         if self._langfuse is None:
             return
-        self._langfuse.update_current_span(output=output)
+        self._root.update(output=output, metadata={"result": result})
+        if error:
+            self._root.update(level="ERROR", status_message=error)
         # Entering sets the attributes on the active root span; no child span is left to propagate them to.
         with propagate_attributes(metadata=metadata):
             pass
@@ -94,5 +121,6 @@ class _ToolSpan:
         self._span.update(
             output=llm_part,
             level="DEFAULT" if ok else "ERROR",
+            status_message=None if ok else f"{llm_part.get('code')}: {llm_part.get('message')}",
             metadata={"h3_latlng": latlng, "ui": ui},
         )

@@ -141,6 +141,10 @@ TOOL_CALLER_MODEL=ollama:qwen3.5:4b FINAL_ANSWER_MODEL=ollama:qwen3.5:4b FINAL_A
 
 Without the two variables, the harness uses `qwen3.5:9b`.
 
+To send traces to Langfuse, copy `.env.example` to `.env` and write your keys in it.
+Then use `uv run --env-file .env` as an alternative to `uv run`. The harness does not read `.env` itself.
+`LANGFUSE_TRACING_ENVIRONMENT` keeps your local Runs apart from other traces.
+
 | Request | Result |
 |---|---|
 | `POST /runs` with `{question, thread_id?}` | `{run_id}`. Each Run with no `thread_id` starts a new Conversation. If the Conversation has a Run that is not complete, the result is 409. |
