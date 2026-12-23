@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunEvent, RunFailed } from "../contracts/event";
-import { PREDICTION_RUN, QUESTION, RETRY_RUN } from "./fixtures";
+import { EVIDENCE_RUN, PREDICTION_RUN, QUESTION, RETRY_RUN } from "./fixtures";
 import { type ConversationView, conversationReducer, initialConversation, initialRun, runReducer, type RunView } from "./reducer";
 
 const play = (events: RunEvent[], from: RunView = runReducer(initialRun, { type: "asked", question: QUESTION })) => {
@@ -43,6 +43,59 @@ describe("the step list", () => {
     const asked = runReducer(play(PREDICTION_RUN), { type: "asked", question: "Another?" });
     expect(asked.steps).toEqual([]);
     expect(asked.question).toBe("Another?");
+  });
+});
+
+describe("the map", () => {
+  const layers = ({ map }: RunView) => ({
+    pins: map.pins.length,
+    businesses: map.sameCategory.map((b) => b.name),
+    closures: map.recentExits.map((b) => b.name),
+    stations: map.ctaStations.map((s) => s.name),
+    docks: map.divvyDocks.map((d) => d.name),
+  });
+  const NOTHING = { pins: 0, businesses: [], closures: [], stations: [], docks: [] };
+  const PIN = { ...NOTHING, pins: 1 };
+  const NEIGHBOURHOOD = { ...PIN, businesses: ["Corner Coffee", "Old Roastery"], closures: ["Gone Shoes"] };
+  const EVERYTHING = { ...NEIGHBOURHOOD, stations: ["Division"], docks: ["Milwaukee & Division"] };
+
+  it("gains each layer when its tool's result arrives, and keeps them all with the answer", () => {
+    const afterEachEvent = EVIDENCE_RUN.map((_, i) => layers(play(EVIDENCE_RUN.slice(0, i + 1))));
+    expect(afterEachEvent).toEqual([
+      NOTHING, // run_started
+      NOTHING, // planning
+      NOTHING, // resolve_location called
+      PIN,
+      PIN, // get_neighbourhood called
+      NEIGHBOURHOOD,
+      NEIGHBOURHOOD, // get_busyness called
+      EVERYTHING,
+      EVERYTHING, // writing
+      EVERYTHING, // answer
+    ]);
+  });
+
+  it("puts the pin at the resolved location", () => {
+    expect(play(EVIDENCE_RUN.slice(0, 4)).map.pins).toEqual([{ lat: 41.9, lng: -87.67 }]);
+  });
+
+  it("gains nothing from a tool error, or from a result without a ui part", () => {
+    expect(layers(play(RETRY_RUN))).toEqual(NOTHING);
+  });
+
+  it("has one pin per site of a comparison, and no second pin for a site resolved again", () => {
+    const resolved = (id: string, lat: number): RunEvent[] => [
+      { t: 1, type: "tool_call", id, server: "chicago-data-mcp", tool: "resolve_location", args: { address: "x" } },
+      { t: 2, type: "tool_result", id, ms: 1, ok: { result: {}, ui: { lat, lng: -87.67 } } },
+    ];
+    const view = play([...resolved("tr_01", 41.9), ...resolved("tr_02", 41.95), ...resolved("tr_03", 41.9)]);
+    expect(view.map.pins.map((p) => p.lat)).toEqual([41.9, 41.95]);
+  });
+
+  it("keeps the evidence it had when the Run fails, and starts empty for a new question", () => {
+    const failed = play([...EVIDENCE_RUN.slice(0, 6), { t: 9000, type: "run_failed", reason: "time" }]);
+    expect(layers(failed)).toEqual(NEIGHBOURHOOD);
+    expect(layers(runReducer(failed, { type: "asked", question: "Another?" }))).toEqual(NOTHING);
   });
 });
 

@@ -4,9 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunEvent } from "../contracts/event";
-import { HISTORY_RUN, PREDICTION_RUN, QUESTION, RETRY_RUN } from "../run/fixtures";
+import { EVIDENCE_RUN, HISTORY_RUN, PREDICTION_RUN, QUESTION, RETRY_RUN } from "../run/fixtures";
 import type { RunHandlers, RunSource } from "../run/runSource";
 import { AskPage } from "./AskPage";
+
+// jsdom has no WebGL. e2e/map.spec.ts draws the real map.
+vi.mock("react-map-gl/maplibre", () => ({ default: () => null, Layer: () => null, Marker: () => null, Popup: () => null, Source: () => null }));
 
 const fakeRuns = () => {
   const started: { question: string; threadId: string | null; handlers: RunHandlers }[] = [];
@@ -113,6 +116,34 @@ describe("the history card", () => {
       ["2025", "4", "1", "0"],
       ["2026", "2", "3", "1"],
     ]);
+  });
+});
+
+describe("the map", () => {
+  const legend = (map: HTMLElement) => within(map).getAllByRole("listitem").map((item) => item.textContent);
+
+  it("appears once the location is resolved, and its legend grows with the evidence", async () => {
+    const runs = await askAndAnswer("/", EVIDENCE_RUN.slice(0, 3));
+    expect(screen.queryByRole("region", { name: "Map" })).toBeNull();
+
+    runs.play([EVIDENCE_RUN[3]]);
+    const map = await screen.findByRole("region", { name: "Map" });
+    expect(legend(map)).toEqual(["Rings at 150, 400 and 800 m"]);
+
+    runs.play(EVIDENCE_RUN.slice(4));
+    expect(legend(map)).toEqual([
+      "Rings at 150, 400 and 800 m",
+      "Same category, open (1)",
+      "Same category, ended (1)",
+      "Recently closed (1)",
+      "Train stations (1)",
+      "Bike docks (1)",
+    ]);
+  });
+
+  it("is absent from a Run that resolved no location", async () => {
+    await askAndAnswer("/", HISTORY_RUN);
+    expect(screen.queryByRole("region", { name: "Map" })).toBeNull();
   });
 });
 

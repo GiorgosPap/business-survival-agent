@@ -166,6 +166,8 @@ npm install
 npm run dev
 ```
 
+The map uses OpenFreeMap tiles. Set `VITE_MAP_STYLE_URL` to use a different MapLibre style.
+
 The TS types of the events and the Answer come from `contracts/schema/`. Do not edit them.
 When the schema changes, write the types again with `npm run gen:types`.
 A test fails when the types and the schema are not the same.

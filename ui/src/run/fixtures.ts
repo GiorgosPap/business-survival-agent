@@ -89,6 +89,51 @@ export const PREDICTION_RUN: RunEvent[] = [
   { t: 14100, type: "answer", answer: { ...PREDICTION }, trace_url: "http://localhost:3000/project/p1/traces/abc" },
 ];
 
+/** A Run that also gathers evidence: each result adds its own layer to the map. */
+export const EVIDENCE_RUN: RunEvent[] = [
+  ...PREDICTION_RUN.slice(0, 4),
+  {
+    t: 2500,
+    type: "tool_call",
+    id: "tr_02",
+    server: "chicago-data-mcp",
+    tool: "get_neighbourhood",
+    args: { location: CAFE_SITE, category: "cafes" },
+  },
+  {
+    t: 2900,
+    type: "tool_result",
+    id: "tr_02",
+    ms: 400,
+    ok: {
+      result: { same_category_neighbours: [{ business_id: "2741995", distance_m: 85 }] },
+      ui: {
+        same_category_neighbours: [
+          { business_id: "2741995", lat: 41.9005, lng: -87.6705, name: "Corner Coffee", status_on_as_of: "active" },
+          { business_id: "2800113", lat: 41.9012, lng: -87.6712, name: "Old Roastery", status_on_as_of: "ended" },
+        ],
+        recent_exits: [{ lat: 41.901, lng: -87.668, name: "Gone Shoes" }],
+      },
+    },
+  },
+  { t: 3000, type: "tool_call", id: "tr_03", server: "places-mcp", tool: "get_busyness", args: { location: CAFE_SITE } },
+  {
+    t: 3300,
+    type: "tool_result",
+    id: "tr_03",
+    ms: 300,
+    ok: {
+      result: { cta: { stations: 1 }, divvy: { docks: 1 } },
+      ui: {
+        cta_stations: [{ lat: 41.9035, lng: -87.6664, name: "Division" }],
+        divvy_docks: [{ lat: 41.8985, lng: -87.6715, name: "Milwaukee & Division" }],
+      },
+    },
+  },
+  { t: 3400, type: "phase", phase: "writing" },
+  PREDICTION_RUN.at(-1)!,
+];
+
 /** The model misspells the address, gets ADDRESS_NOT_FOUND, then tries again with a new call. */
 export const RETRY_RUN: RunEvent[] = [
   PREDICTION_RUN[0],

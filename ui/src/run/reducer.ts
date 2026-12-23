@@ -1,5 +1,6 @@
 import type { RunEvent, ToolError } from "../contracts/event";
 import { type AnswerView, type JsonObject, type ToolCallRecords, toAnswerView } from "./answerView";
+import { addToMap, emptyMap, type MapView } from "./mapView";
 import { FAILURE_REASONS, type Failure, toolErrorWhy } from "./messages";
 import { PHASE_LABELS, toolLabel } from "./stepLabels";
 
@@ -19,6 +20,7 @@ export interface RunView {
   question: string | null;
   steps: Step[];
   tools: ToolCallRecords;
+  map: MapView;
   /** Appears whole on the answer: the answer is never streamed. */
   card: AnswerView | null;
   connectionError: string | null;
@@ -41,6 +43,7 @@ export const initialRun: RunView = {
   question: null,
   steps: [],
   tools: {},
+  map: emptyMap,
   card: null,
   connectionError: null,
   failure: null,
@@ -84,6 +87,7 @@ export const runReducer = (view: RunView, action: RunAction): RunView => {
         ...view,
         // Tool results reach the UI as parsed JSON, so they fit the Json type.
         tools: { ...view.tools, [event.id]: { ...view.tools[event.id], result: event.ok?.result as JsonObject | undefined } },
+        map: addToMap(view.map, view.tools[event.id]?.tool, event.ok?.ui),
         steps: view.steps.map((s) => {
           if (s.kind !== "tool" || s.key !== event.id) return s;
           const line: Step = { ...s, status: "done", raw: [...s.raw, event] };

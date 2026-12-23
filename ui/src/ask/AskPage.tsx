@@ -1,5 +1,5 @@
-import { Alert, Anchor, Button, Group, Paper, Stack, Text, Textarea } from "@mantine/core";
-import { type FormEvent, useEffect, useReducer, useRef, useState } from "react";
+import { Alert, Anchor, Button, Grid, Group, Paper, Skeleton, Stack, Text, Textarea } from "@mantine/core";
+import { type FormEvent, lazy, Suspense, useEffect, useReducer, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { DEMO, RUN_LOCALLY_URL } from "../demo";
 import { demoRuns, loadDemoIndex } from "../run/demoRuns";
@@ -23,6 +23,9 @@ interface ChipsProps {
   disabled: boolean;
   onPick: (question: string) => void;
 }
+
+// MapLibre is most of the bundle, and a Run without a location never needs it.
+const RunMap = lazy(() => import("./RunMap"));
 
 const EXAMPLES = [
   "How many cafés opened and closed between 1200 and 2000 N Milwaukee Ave in the last 5 years?",
@@ -129,6 +132,7 @@ export const AskPage = ({ runs = DEMO ? demoRuns : liveRuns }: { runs?: RunSourc
 };
 
 const RunBlock = ({ run, onFollowUp, busy, debug, onSkip }: RunBlockProps) => {
+  const hasMap = run.map.pins.length > 0;
   return (
     <>
       {run.question && (
@@ -136,18 +140,31 @@ const RunBlock = ({ run, onFollowUp, busy, debug, onSkip }: RunBlockProps) => {
           <Text>{run.question}</Text>
         </Paper>
       )}
-      <StepList steps={run.steps} debug={debug} />
-      {onSkip && (
-        <Anchor component="button" type="button" size="sm" onClick={onSkip} style={{ alignSelf: "flex-start" }}>
-          Skip to answer
-        </Anchor>
-      )}
-      {run.card && <AnswerCard card={run.card} onFollowUp={onFollowUp} busy={busy} />}
-      {run.status === "failed" && (
-        <Alert color="red" variant="light" title="No answer this time">
-          {run.connectionError ?? (run.failure && failureText(run.failure))}
-        </Alert>
-      )}
+      <Grid gap="lg">
+        <Grid.Col span={hasMap ? { base: 12, sm: 7 } : 12}>
+          <Stack gap="lg">
+            <StepList steps={run.steps} debug={debug} />
+            {onSkip && (
+              <Anchor component="button" type="button" size="sm" onClick={onSkip} style={{ alignSelf: "flex-start" }}>
+                Skip to answer
+              </Anchor>
+            )}
+            {run.card && <AnswerCard card={run.card} onFollowUp={onFollowUp} busy={busy} />}
+            {run.status === "failed" && (
+              <Alert color="red" variant="light" title="No answer this time">
+                {run.connectionError ?? (run.failure && failureText(run.failure))}
+              </Alert>
+            )}
+          </Stack>
+        </Grid.Col>
+        {hasMap && (
+          <Grid.Col span={{ base: 12, sm: 5 }}>
+            <Suspense fallback={<Skeleton h={300} />}>
+              <RunMap map={run.map} />
+            </Suspense>
+          </Grid.Col>
+        )}
+      </Grid>
     </>
   );
 };
