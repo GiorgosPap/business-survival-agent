@@ -50,14 +50,19 @@ describe("the map", () => {
   const layers = ({ map }: RunView) => ({
     pins: map.pins.length,
     businesses: map.sameCategory.map((b) => b.name),
-    closures: map.recentExits.map((b) => b.name),
+    exits: map.recentExits.map((b) => b.name),
     stations: map.ctaStations.map((s) => s.name),
     docks: map.divvyDocks.map((d) => d.name),
   });
-  const NOTHING = { pins: 0, businesses: [], closures: [], stations: [], docks: [] };
+  const NOTHING = { pins: 0, businesses: [], exits: [], stations: [], docks: [] };
   const PIN = { ...NOTHING, pins: 1 };
-  const NEIGHBOURHOOD = { ...PIN, businesses: ["Corner Coffee", "Old Roastery"], closures: ["Gone Shoes"] };
+  const NEIGHBOURHOOD = { ...PIN, businesses: ["Corner Coffee", "Old Roastery"], exits: ["Gone Shoes"] };
   const EVERYTHING = { ...NEIGHBOURHOOD, stations: ["Division"], docks: ["Milwaukee & Division"] };
+
+  const scored = (...sites: { lat: number; lng: number }[]): RunEvent[] => [
+    { t: 1, type: "tool_call", id: "tr_09", server: "models-mcp", tool: "score_openings", args: {} },
+    { t: 2, type: "tool_result", id: "tr_09", ms: 1, ok: { result: {}, ui: { sites } } },
+  ];
 
   it("gains each layer when its tool's result arrives, and keeps them all with the answer", () => {
     const afterEachEvent = EVIDENCE_RUN.map((_, i) => layers(play(EVIDENCE_RUN.slice(0, i + 1))));
@@ -90,6 +95,15 @@ describe("the map", () => {
     ];
     const view = play([...resolved("tr_01", 41.9), ...resolved("tr_02", 41.95), ...resolved("tr_03", 41.9)]);
     expect(view.map.pins.map((p) => p.lat)).toEqual([41.9, 41.95]);
+  });
+
+  it("takes the pin from the scored site when a follow-up does not resolve the address again", () => {
+    expect(play(scored({ lat: 41.9, lng: -87.67 })).map.pins).toEqual([{ lat: 41.9, lng: -87.67 }]);
+  });
+
+  it("does not pin a resolved site twice when its scored pin is under a metre away", () => {
+    const view = play([...EVIDENCE_RUN.slice(0, 4), ...scored({ lat: 41.900004, lng: -87.670003 })]);
+    expect(view.map.pins).toEqual([{ lat: 41.9, lng: -87.67 }]);
   });
 
   it("keeps the evidence it had when the Run fails, and starts empty for a new question", () => {

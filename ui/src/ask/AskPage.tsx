@@ -3,6 +3,7 @@ import { type FormEvent, lazy, Suspense, useEffect, useReducer, useRef, useState
 import { useSearchParams } from "react-router-dom";
 import { DEMO, RUN_LOCALLY_URL } from "../demo";
 import { demoRuns, loadDemoIndex } from "../run/demoRuns";
+import { evidencePlaces } from "../run/mapView";
 import { failureText } from "../run/messages";
 import { conversationReducer, initialConversation, type RunView } from "../run/reducer";
 import { liveRuns, type RunHandle, type RunSource } from "../run/runSource";
@@ -132,7 +133,7 @@ export const AskPage = ({ runs = DEMO ? demoRuns : liveRuns }: { runs?: RunSourc
 };
 
 const RunBlock = ({ run, onFollowUp, busy, debug, onSkip }: RunBlockProps) => {
-  const hasMap = run.map.pins.length > 0;
+  const hasMap = run.map.pins.length > 0 || evidencePlaces(run.map).length > 0;
   return (
     <>
       {run.question && (

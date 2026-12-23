@@ -8,19 +8,20 @@ import MapGL, { Layer, type MapLayerMouseEvent, type MapRef, Marker, Popup, Sour
 import type { NamedPin } from "../../../contracts/ts/tools";
 import { MAP_STYLE_URL } from "../config";
 import { boundsAround, RING_RADII_M, ringsAround } from "../run/geo";
-import type { MapView } from "../run/mapView";
+import { evidencePlaces, type MapView } from "../run/mapView";
 
 interface PlaceLayer {
   id: string;
   label: string;
-  fill: string;
-  outline: string;
+  color: string;
+  hollow?: boolean;
   places: NamedPin[];
 }
 
 // MapLibre cannot find its own worker file once Vite has bundled it.
 setWorkerUrl(workerUrl);
 
+const WHITE = "#ffffff";
 const RING_COLOR = "#495057";
 const FIT = { padding: 16 };
 
@@ -29,20 +30,19 @@ const placeLayers = (map: MapView): PlaceLayer[] =>
     {
       id: "same-category-open",
       label: "Same category, open",
-      fill: "#0ca678",
-      outline: "#ffffff",
+      color: "#0ca678",
       places: map.sameCategory.filter((b) => b.status_on_as_of === "active"),
     },
     {
       id: "same-category-ended",
       label: "Same category, ended",
-      fill: "#ffffff",
-      outline: "#0ca678",
+      color: "#0ca678",
+      hollow: true,
       places: map.sameCategory.filter((b) => b.status_on_as_of === "ended"),
     },
-    { id: "recent-exits", label: "Recently closed", fill: "#e03131", outline: "#ffffff", places: map.recentExits },
-    { id: "cta-stations", label: "Train stations", fill: "#1971c2", outline: "#ffffff", places: map.ctaStations },
-    { id: "divvy-docks", label: "Bike docks", fill: "#f08c00", outline: "#ffffff", places: map.divvyDocks },
+    { id: "recent-exits", label: "Recently closed", color: "#e03131", places: map.recentExits },
+    { id: "cta-stations", label: "Train stations", color: "#1971c2", places: map.ctaStations },
+    { id: "divvy-docks", label: "Bike docks", color: "#f08c00", places: map.divvyDocks },
   ].filter((layer) => layer.places.length > 0);
 
 const toGeoJson = (places: NamedPin[]): FeatureCollection => ({
@@ -59,16 +59,19 @@ const RunMap = ({ map }: { map: MapView }) => {
   const [selected, setSelected] = useState<NamedPin | null>(null);
   const layers = useMemo(() => placeLayers(map), [map]);
   const rings = useMemo(() => ringsAround(map.pins), [map.pins]);
-  const bounds = useMemo(() => boundsAround(map.pins), [map.pins]);
+  const bounds = useMemo(() => boundsAround(map.pins.length > 0 ? map.pins : evidencePlaces(map)), [map]);
 
   // The first pin sets the opening view; a comparison's later pins widen it.
   useEffect(() => {
     mapRef.current?.fitBounds(bounds, FIT);
-  }, [bounds]);
+    // By value: a new layer around the same pins must not undo the user's panning.
+  }, [...bounds]);
 
   const selectPlace = (event: MapLayerMouseEvent) => {
-    const name = event.features?.[0]?.properties.name;
-    setSelected(typeof name === "string" ? { name, lat: event.lngLat.lat, lng: event.lngLat.lng } : null);
+    const place = event.features?.[0];
+    if (place?.geometry.type !== "Point") return setSelected(null);
+    const [lng, lat] = place.geometry.coordinates;
+    setSelected({ name: String(place.properties.name), lat, lng });
   };
 
   return (
@@ -87,12 +90,17 @@ const RunMap = ({ map }: { map: MapView }) => {
           <Source id="rings" type="geojson" data={rings}>
             <Layer id="rings" type="line" paint={{ "line-color": RING_COLOR, "line-width": 1.5, "line-dasharray": [3, 2] }} />
           </Source>
-          {layers.map(({ id, fill, outline, places }) => (
+          {layers.map(({ id, color, hollow, places }) => (
             <Source key={id} id={id} type="geojson" data={toGeoJson(places)}>
               <Layer
                 id={id}
                 type="circle"
-                paint={{ "circle-radius": 6, "circle-color": fill, "circle-stroke-color": outline, "circle-stroke-width": 2 }}
+                paint={{
+                  "circle-radius": 6,
+                  "circle-color": hollow ? WHITE : color,
+                  "circle-stroke-color": hollow ? color : WHITE,
+                  "circle-stroke-width": 2,
+                }}
               />
             </Source>
           ))}
@@ -113,12 +121,14 @@ const RunMap = ({ map }: { map: MapView }) => {
         </MapGL>
       </Box>
       <Group component="ul" gap="xs" p={0} m={0} style={{ listStyle: "none" }}>
-        <Text component="li" size="xs" c="dimmed">
-          Rings at {RING_RADII_M[0]}, {RING_RADII_M[1]} and {RING_RADII_M[2]} m
-        </Text>
-        {layers.map(({ id, label, fill, outline, places }) => (
+        {map.pins.length > 0 && (
+          <Text component="li" size="xs" c="dimmed">
+            Rings at {RING_RADII_M[0]}, {RING_RADII_M[1]} and {RING_RADII_M[2]} m
+          </Text>
+        )}
+        {layers.map(({ id, label, color, hollow, places }) => (
           <Group key={id} component="li" gap={4} wrap="nowrap">
-            <Box w={10} h={10} bg={fill} bd={`2px solid ${outline === "#ffffff" ? fill : outline}`} bdrs="50%" />
+            <Box w={10} h={10} bg={hollow ? WHITE : color} bd={`2px solid ${color}`} bdrs="50%" />
             <Text size="xs" c="dimmed">
               {label} ({places.length})
             </Text>

@@ -141,6 +141,12 @@ describe("the map", () => {
     ]);
   });
 
+  it("shows evidence without rings when a follow-up reuses the earlier location", async () => {
+    await askAndAnswer("/", [EVIDENCE_RUN[0], ...EVIDENCE_RUN.slice(6)]);
+    const map = await screen.findByRole("region", { name: "Map" });
+    expect(legend(map)).toEqual(["Train stations (1)", "Bike docks (1)"]);
+  });
+
   it("is absent from a Run that resolved no location", async () => {
     await askAndAnswer("/", HISTORY_RUN);
     expect(screen.queryByRole("region", { name: "Map" })).toBeNull();
