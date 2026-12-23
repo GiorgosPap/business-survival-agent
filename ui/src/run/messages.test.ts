@@ -8,8 +8,8 @@ const schema = JSON.parse(
 );
 const reasons: string[] = schema.$defs.RunFailed.properties.reason.enum;
 const codes: string[] = schema.$defs.ToolError.properties.code.enum;
-const harnessConfig = await readFile(new URL("../../../harness/config.py", import.meta.url), "utf8");
-const limit = (name: string) => Number(harnessConfig.match(new RegExp(`^\\s+${name}: \\w+ = ([\\d_.]+)$`, "m"))![1]);
+const harnessBudget = await readFile(new URL("../../../harness/_internal/budget.py", import.meta.url), "utf8");
+const limit = (name: string) => Number(harnessBudget.match(new RegExp(`^\\s+${name}: \\w+ = ([\\d_.]+)$`, "m"))![1]);
 
 it("has a plain sentence and a hint for every FailureReason in the contracts", () => {
   expect(reasons).toContain("harness_error");
