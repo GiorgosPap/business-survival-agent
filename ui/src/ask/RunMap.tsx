@@ -59,13 +59,13 @@ const RunMap = ({ map }: { map: MapView }) => {
   const [selected, setSelected] = useState<NamedPin | null>(null);
   const layers = useMemo(() => placeLayers(map), [map]);
   const rings = useMemo(() => ringsAround(map.pins), [map.pins]);
-  const bounds = useMemo(() => boundsAround(map.pins.length > 0 ? map.pins : evidencePlaces(map)), [map]);
+  const [west, south, east, north] = boundsAround(map.pins.length > 0 ? map.pins : evidencePlaces(map));
 
   // The first pin sets the opening view; a comparison's later pins widen it.
   useEffect(() => {
-    mapRef.current?.fitBounds(bounds, FIT);
-    // By value: a new layer around the same pins must not undo the user's panning.
-  }, [...bounds]);
+    mapRef.current?.fitBounds([west, south, east, north], FIT);
+    // By number, not by array: a new layer around the same pins must not undo the user's panning.
+  }, [west, south, east, north]);
 
   const selectPlace = (event: MapLayerMouseEvent) => {
     const place = event.features?.[0];
@@ -80,10 +80,10 @@ const RunMap = ({ map }: { map: MapView }) => {
         <MapGL
           ref={mapRef}
           mapStyle={MAP_STYLE_URL}
-          initialViewState={{ bounds, fitBoundsOptions: FIT }}
+          initialViewState={{ bounds: [west, south, east, north], fitBoundsOptions: FIT }}
           interactiveLayerIds={layers.map((layer) => layer.id)}
           // A second pin can arrive while MapLibre is still loading, when the effect has no map to fit.
-          onLoad={() => mapRef.current?.fitBounds(bounds, { ...FIT, duration: 0 })}
+          onLoad={() => mapRef.current?.fitBounds([west, south, east, north], { ...FIT, duration: 0 })}
           onClick={selectPlace}
           cooperativeGestures
         >
