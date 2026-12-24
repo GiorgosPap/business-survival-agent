@@ -11,14 +11,14 @@ from dataclasses import dataclass, field
 from types import MappingProxyType, ModuleType
 
 from contracts import TOOLS
-from harness.agent.prompts import gather_facts_v1, write_answer_v1
+from harness.agent.prompts import gather_facts_v1, gather_facts_v2, write_answer_v1
 
 MAX_CLAIMS = 8
 MAX_FOLLOW_UPS = 3
 
 _VERSIONS: Mapping[str, Mapping[int, ModuleType]] = MappingProxyType(
     {
-        "gather_facts": {1: gather_facts_v1},
+        "gather_facts": {1: gather_facts_v1, 2: gather_facts_v2},
         "write_answer": {1: write_answer_v1},
     }
 )
@@ -28,7 +28,7 @@ class UnknownPromptVersion(ValueError):
     """The settings ask for a prompt version that has no file."""
 
 
-def _sha8(text: str) -> str:
+def prompt_hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:8]
 
 
@@ -59,9 +59,9 @@ class Prompts:
             self,
             "hashes",
             {
-                "gather_facts": _sha8(gather.TEMPLATE + gather.CAN_PREDICT + gather.CANNOT_PREDICT),
-                "write_answer": _sha8(write.TEMPLATE),
-                "tools": _sha8(tool_descriptions),
+                "gather_facts": prompt_hash(gather.TEMPLATE + gather.CAN_PREDICT + gather.CANNOT_PREDICT),
+                "write_answer": prompt_hash(write.TEMPLATE),
+                "tools": prompt_hash(tool_descriptions),
             },
         )
 

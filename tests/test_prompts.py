@@ -11,6 +11,7 @@ V1 = {"gather_facts": 1, "write_answer": 1}
     ("prompt", "version", "sha8"),
     [
         ("gather_facts", 1, "3cdd478b"),
+        ("gather_facts", 2, "e9e3b729"),
         ("write_answer", 1, "7b3649da"),
     ],
 )
@@ -29,6 +30,12 @@ def test_app_env_picks_the_environment_and_local_is_the_default(monkeypatch):
 
     monkeypatch.setenv("APP_ENV", "prod")
     assert Config().environment == "prod"
+
+
+def test_the_agent_may_score_a_cell_from_the_question_without_an_address():
+    rules = Prompts({**V1, "gather_facts": 2}).gather_facts(["resolve_location", "score_openings"])
+
+    assert "15-character cell ID" in rules
 
 
 def test_an_environment_variable_overrides_the_version_of_one_prompt(monkeypatch):

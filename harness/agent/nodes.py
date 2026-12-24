@@ -40,6 +40,7 @@ async def bind_context(state: State, runtime: Runtime[RunCtx]) -> State:
         ],
         "results": {},
         "tool_call_records": [],
+        "seen_h3": set(state.get("seen_h3", ())) | guards.h3_ids_in_text(state["question"]),
         "explanation": None,
         "explanation_error": None,
         "answer": None,

@@ -45,6 +45,16 @@ async def test_an_h3_id_no_earlier_result_returned_is_rejected_without_calling_t
     assert (entry.tool, entry.ok, entry.error_code) == ("score_openings", False, "INVALID_ARGUMENT")
 
 
+async def test_an_h3_id_in_the_question_can_be_scored_without_resolving_an_address(make_harness, models_mcp):
+    models_mcp.reply("score_openings", score_openings_result())
+    model = ScriptedChatModel.of(tool_call("score_openings", SCORE_CAFE), reply(), explanation())
+
+    result = await make_harness(model).run(f"Will a café at {CAFE_SITE} opening 2025-06 survive?", as_of=AS_OF)
+
+    assert result.failure is None
+    assert result.answer.prediction.location == CAFE_SITE
+
+
 async def test_an_unknown_tool_is_rejected_with_a_hint_naming_the_real_tools(make_harness):
     model = ScriptedChatModel.of(tool_call("predict_survival", {"site": "x"}), reply(), REFUSAL)
 

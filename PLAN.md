@@ -176,7 +176,7 @@ Start with Qwen on local Ollama. Switching to hosted models (Anthropic, OpenAI, 
 - It says what the data shows (counts, dates, outcomes) and never invents causes.
 - It answers only about Chicago and the 10 **Walk-in Categories**. Revenue, rent and profit are out of scope.
 - It explains that it judges the site as of today and cannot foresee how the area will change.
-- **Prompts:** one agent with two prompts. `gather_facts` holds these rules, the 10 categories with the plain words each covers (e.g. bakery, deli → `cafes_bakeries_delis`), and one recipe line per use case (e.g. compare → `resolve_location` ×N → one `score_openings`). `write_answer` holds the explanation rules (cite refs, pick a `topic`, say *that* not *why*) and the refusal reason codes (`unsupported_category`, `outside_chicago`, `out_of_scope`). No few-shot examples unless eval failures call for them.
+- **Prompts:** one agent with two prompts. `gather_facts` holds these rules, the 10 categories with the plain words each covers (e.g. bakery, deli → `cafes_bakeries_delis`), and one recipe line per use case (e.g. compare → `resolve_location` ×N → one `score_openings`). `write_answer` holds the explanation rules (cite refs, say *that* not *why*) and the refusal reason codes (`unsupported_category`, `outside_chicago`, `out_of_scope`). No few-shot examples unless eval failures call for them.
 
 ### 5.4 Lookalike search
 
