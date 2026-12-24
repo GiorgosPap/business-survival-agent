@@ -80,7 +80,7 @@ async def test_the_trace_metadata_says_what_produced_the_run_and_how_it_ended(ma
 
     meta = trace_metadata(langfuse.spans())
     assert (meta["run_id"], meta["thread_id"], meta["as_of"]) == (result.run_id, result.thread_id, "2025-06-30")
-    assert (meta["app_env"], meta["prompt_versions"]) == ("local", {"gather_facts": 1, "write_answer": 1})
+    assert (meta["app_env"], meta["prompt_versions"]) == ("local", {"gather_facts": 2, "write_answer": 1})
     assert meta["prompt_hashes"] == result.prompt_hashes
     assert meta["models"] == {"gather_facts": "ollama:qwen3.5:9b", "write_answer": "ollama:qwen3.5:9b"}
     assert meta["usage"] == result.usage.model_dump()

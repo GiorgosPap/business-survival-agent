@@ -23,6 +23,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "import-linter>=2.18",
+    "pyarrow>=27.0.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.8",
@@ -55,7 +56,7 @@ select = ["E4", "E7", "E9", "F", "B", "I"]
 "scripts/mock_api.py" = ["E402"]
 
 [tool.importlinter]
-root_packages = ["api", "chicago_data_mcp", "contracts", "data", "harness", "tests"]
+root_packages = ["api", "chicago_data_mcp", "contracts", "data", "evals", "harness", "judge", "tests"]
 
 [[tool.importlinter.contracts]]
 id = "private"
@@ -67,7 +68,7 @@ broken_contract_guidance = "Import the package's entry point, or add what you ne
 id = "acyclic"
 name = "No cycles inside a package"
 type = "acyclic_siblings"
-ancestors = ["api", "chicago_data_mcp", "contracts", "data", "harness"]
+ancestors = ["api", "chicago_data_mcp", "contracts", "data", "evals", "harness", "judge"]
 
 [[tool.importlinter.contracts]]
 id = "agent-inside-harness"
