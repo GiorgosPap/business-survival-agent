@@ -59,7 +59,7 @@ class ResolveLocationResult(BaseModel):
 
 
 class ResolveAreaArgs(BaseModel):
-    name_or_number: str
+    name_or_number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 ResolveAreaResult = CommunityArea
