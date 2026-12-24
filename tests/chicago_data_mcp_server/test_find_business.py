@@ -1,5 +1,9 @@
 from datetime import date
 
+import pytest
+
+from contracts import QueryContext
+
 from .conftest import LATEST_DATA_DATE, qc
 
 
@@ -18,8 +22,23 @@ async def test_names_never_appear_in_the_result(chicago_data_mcp):
 
     assert ok
     llm_part = {k: v for k, v in payload.items() if k != "ui"}
-    assert "legal_name" not in llm_part and "trading_name" not in llm_part
-    assert "Joe" not in str(llm_part)
+    assert set(llm_part) == {"business_id", "category", "address", "location", "status_on_as_of"}
+
+
+async def test_no_name_of_any_business_appears_outside_ui(chicago_data_mcp, conn):
+    names = conn.execute("SELECT DISTINCT trading_name, legal_name FROM businesses").fetchall()
+    known = {name.lower() for row in names for name in row.values()}
+    codes = set()
+
+    for trading_name in sorted({row["trading_name"] for row in names}):
+        ok, payload = await chicago_data_mcp.call(
+            "find_business", {"name_query": trading_name}, qc(as_of=LATEST_DATA_DATE)
+        )
+        codes.add("ok" if ok else payload["code"])
+        seen_by_llm = str({k: v for k, v in payload.items() if k != "ui"}).lower()
+        assert [name for name in known if name in seen_by_llm] == []
+
+    assert codes == {"ok", "AMBIGUOUS_MATCH"}
 
 
 async def test_the_trading_name_goes_only_in_ui(chicago_data_mcp):
@@ -94,7 +113,7 @@ async def test_a_business_becomes_visible_the_day_after_its_recording_date(chica
     assert payload["business_id"] == "biz-humboldt-bakery"
 
 
-async def test_a_backdated_ending_recorded_after_as_of_still_reads_active(chicago_data_mcp):
+async def test_an_ending_recorded_after_as_of_still_reads_active(chicago_data_mcp):
     ok, payload = await chicago_data_mcp.call("find_business", {"name_query": "Logan Diner"}, qc())
 
     assert ok
@@ -137,9 +156,77 @@ async def test_a_community_area_outside_1_to_77_is_rejected_as_invalid_argument(
     assert "78" not in str(payload)
 
 
+@pytest.mark.parametrize("name_query", ["", "   "])
+async def test_a_blank_name_is_rejected_as_invalid_argument(chicago_data_mcp, name_query):
+    ok, payload = await chicago_data_mcp.call("find_business", {"name_query": name_query}, qc())
+
+    assert not ok
+    assert payload["code"] == "INVALID_ARGUMENT"
+    assert [f["field"] for f in payload["fields"]] == ["name_query"]
+
+
 async def test_the_name_query_never_appears_in_an_error(chicago_data_mcp):
     for name_query in ("Zzyzx Nonexistent Business", "Starbrew Coffee"):
         ok, payload = await chicago_data_mcp.call("find_business", {"name_query": name_query}, qc())
 
         assert not ok
         assert name_query not in payload["message"] + payload["hint"]
+
+
+async def test_a_large_chain_gives_5_candidates_with_the_active_site_first(chicago_data_mcp):
+    ok, payload = await chicago_data_mcp.call("find_business", {"name_query": "Nimbus Bagels"}, qc())
+
+    assert not ok
+    assert payload["code"] == "AMBIGUOUS_MATCH"
+    assert [(c["business_id"], c["status_on_as_of"]) for c in payload["candidates"]] == [
+        ("702-7", "active"),
+        ("702-1", "ended"),
+        ("702-2", "ended"),
+        ("702-3", "ended"),
+        ("702-4", "ended"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "as_of", "status"),
+    [
+        # Its term ended on 2025-02-28, and the renewal that continues it was recorded on 2025-08-01.
+        ("Quill Espresso", date(2025, 6, 30), "ended"),
+        ("Quill Espresso", date(2025, 8, 2), "active"),
+        # Its term ended on 2025-05-31. For 90 days a late renewal can still come.
+        ("Cobalt Nails", date(2025, 8, 29), "active"),
+        ("Cobalt Nails", date(2025, 8, 30), "ended"),
+        # Revoked on 2024-03-15: no renewal to wait for.
+        ("Zephyr Roasters", date(2024, 3, 15), "active"),
+        ("Zephyr Roasters", date(2024, 3, 16), "ended"),
+        # A Relocation: its licence at the new site starts on 2022-11-01, while the old term still runs.
+        ("Velvet Hem", date(2022, 10, 31), "active"),
+        ("Velvet Hem", date(2022, 11, 1), "ended"),
+        # A backdated Relocation: it starts on 2025-03-01 and is recorded on 2025-05-01.
+        ("Juniper Yarns", date(2025, 5, 1), "active"),
+        ("Juniper Yarns", date(2025, 5, 2), "ended"),
+        # Only a licence with another code relocated.
+        ("Marigold Framing", date(2025, 6, 30), "active"),
+    ],
+)
+async def test_the_status_comes_from_the_licences_recorded_before_as_of(chicago_data_mcp, name, as_of, status):
+    ok, payload = await chicago_data_mcp.call("find_business", {"name_query": name}, qc(as_of=as_of))
+
+    assert ok
+    assert payload["status_on_as_of"] == status
+
+
+async def test_a_legal_name_finds_the_business_too(chicago_data_mcp):
+    ok, payload = await chicago_data_mcp.call("find_business", {"name_query": "Joseph Verdi"}, qc())
+
+    assert ok
+    assert payload["business_id"] == "biz-joes-phones"
+
+
+async def test_a_call_with_a_malformed_query_context_is_rejected(chicago_data_mcp):
+    no_run_id = QueryContext.model_construct(as_of=LATEST_DATA_DATE)
+
+    ok, payload = await chicago_data_mcp.call("find_business", {"name_query": "Joe's Phones"}, no_run_id)
+
+    assert not ok
+    assert payload["code"] == "INVALID_ARGUMENT"

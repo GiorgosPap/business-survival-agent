@@ -99,8 +99,8 @@ VALUES
     ('biz-future-cafe', 'Future Holdings LLC', 'Future Cafe', 'cafes', '1200 N Western Ave', '8f2664cae54a656', 23, '2026-01-01', NULL),
     -- Recorded on 2025-07-01: invisible on that as_of, visible from the next day.
     ('biz-humboldt-bakery', 'Humboldt Bakery LLC', 'Humboldt Bakery', 'restaurants', '1300 N California Ave', '8f2664cae54a700', 23, '2025-07-01', NULL),
-    -- Its ending is recorded on 2025-12-01, after the early test as_of, so it must still read 'active'
-    -- then and on 2025-12-01 itself, and 'ended' from the next day (the backdated-ending edge case).
+    -- Its licence is cancelled on 2025-12-01, after the early test as_of, so it must still read 'active'
+    -- then and on 2025-12-01 itself, and 'ended' from the next day.
     ('biz-logan-diner', 'Logan Diner Inc', 'Logan Diner', 'restaurants', '2400 N Milwaukee Ave', '8f2664ca1c9e95e', 22, '2015-01-01', '2025-12-01'),
     -- Unambiguous alone, but name-ambiguous with Bright Lights Cafe below unless filtered by Community Area.
     ('biz-bright-light-cafe', 'Bright Light Cafe LLC', 'Bright Light Cafe', 'cafes', '3400 N Broadway', '8f2664c16310c1b', 6, '2018-01-01', NULL),
@@ -198,3 +198,46 @@ INSERT INTO licences
 SELECT 'A' || n, '6' || lpad(n::text, 2, '0') || '-1', '6' || lpad(n::text, 2, '0'), '1010', 'ISSUE',
     '2022-01-01', '2023-12-31', '2022-01-01', NULL
 FROM generate_series(1, 21) AS n;
+
+-- For find_business (#52). One long licence for each Business above that has none.
+INSERT INTO licences
+    (licence_id, business_id, account_number, licence_code, application_type, term_start, term_end, recorded_on, ended_on)
+SELECT 'F-' || business_id, business_id, business_id, '1010', 'ISSUE', recorded_on, '2027-12-31', recorded_on, ended_recorded_on
+FROM businesses
+WHERE business_id LIKE 'biz-%';
+
+INSERT INTO businesses
+    (business_id, legal_name, trading_name, category, address, location_h3, community_area_id, recorded_on, ended_recorded_on)
+VALUES
+    -- Shares one word with Starbrew Coffee: over the similarity threshold, but far behind an exact match.
+    ('701-1', 'Starbrew Supply Inc', 'Starbrew Supply', 'other', '4100 W Grand Ave', '8f2664cad465558', 23, '2017-01-01', NULL);
+
+-- A chain of 7 sites with one name. Only the last one is still licensed.
+INSERT INTO businesses
+    (business_id, legal_name, trading_name, category, address, location_h3, community_area_id, recorded_on, ended_recorded_on)
+SELECT '702-' || n, 'Nimbus Bagels LLC', 'Nimbus Bagels', 'cafes', (100 * n) || ' N State St', '8f2664cad465558', 24,
+    '2018-01-01', CASE WHEN n < 7 THEN DATE '2019-12-31' END
+FROM generate_series(1, 7) AS n;
+
+INSERT INTO licences
+    (licence_id, business_id, account_number, licence_code, application_type, term_start, term_end, recorded_on, ended_on)
+SELECT 'N' || n, '702-' || n, '702', '1010', 'ISSUE', '2018-01-01', CASE WHEN n < 7 THEN DATE '2019-12-31' ELSE '2027-12-31' END,
+    '2018-01-01', NULL
+FROM generate_series(1, 7) AS n;
+
+-- Two Businesses whose account also has a C_LOC at another site.
+INSERT INTO businesses
+    (business_id, legal_name, trading_name, category, address, location_h3, community_area_id, recorded_on, ended_recorded_on)
+VALUES
+    ('703-1', 'Backdated Relocation LLC', 'Juniper Yarns', 'other', '4200 W Grand Ave', '8f2664cad465558', 23, '2024-01-01', NULL),
+    ('704-1', 'Second Site LLC', 'Marigold Framing', 'other', '4300 W Grand Ave', '8f2664cad465558', 23, '2024-01-01', NULL);
+
+INSERT INTO licences
+    (licence_id, business_id, account_number, licence_code, application_type, term_start, term_end, recorded_on, ended_on)
+VALUES
+    -- A Relocation that starts on 2025-03-01 but is recorded only on 2025-05-01.
+    ('R1', '703-1', '703', '1010', 'ISSUE', '2024-01-01', '2025-12-31', '2024-01-01', NULL),
+    ('R2', '703-2', '703', '1010', 'C_LOC', '2025-03-01', '2027-02-28', '2025-05-01', NULL),
+    -- The C_LOC is for another licence code, so the licence at this site did not relocate.
+    ('R3', '704-1', '704', '1010', 'ISSUE', '2024-01-01', '2025-12-31', '2024-01-01', NULL),
+    ('R4', '704-2', '704', '1475', 'C_LOC', '2025-03-01', '2027-02-28', '2025-02-20', NULL);

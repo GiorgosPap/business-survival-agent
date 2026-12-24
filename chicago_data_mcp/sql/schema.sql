@@ -18,10 +18,11 @@ CREATE TABLE tract_community_area (
 );
 
 -- One row per Business (#28 Glossary): a licence account at a site. `recorded_on` is when this
--- row became visible in the portal; `ended_recorded_on` is when an ending (expiry or revocation)
--- was recorded, which can trail the ending's effective date. Both drive the As-of Date (ADR 0001):
--- only what was recorded strictly before `as_of` counts, so a Business recorded on or after `as_of`
--- is invisible, and a backdated ending recorded on or after `as_of` still reads as active.
+-- row became visible in the portal: a Business recorded on or after `as_of` is invisible (ADR 0001).
+-- `ended_recorded_on` is the last licensed day over every loaded licence, so it knows of renewals
+-- recorded later: never read it for a past `as_of`, read `licences` instead.
+-- The names are the current ones, whatever the `as_of`: the portal puts them on every old record too,
+-- so it does not say what a renamed Business was called before.
 CREATE TABLE businesses (
     business_id TEXT PRIMARY KEY,
     legal_name TEXT NOT NULL,
@@ -92,22 +93,48 @@ CREATE FUNCTION community_area_for_tract_as_of(tract TEXT, as_of DATE) RETURNS T
     WHERE tract_community_area.tract_geoid = tract;
 $$ LANGUAGE sql STABLE;
 
--- The filter parameter is `p_community_area_id`, not `community_area_id`: a same-named parameter
--- is shadowed by the `businesses.community_area_id` column in a plain SQL function, which would
--- silently turn the filter into a no-op.
-CREATE FUNCTION find_business_as_of(name_query TEXT, p_community_area_id INT, as_of DATE)
+-- The `%` operator can use the trigram indexes; comparing similarity() with a number reads every row.
+-- It takes its threshold from a setting, made here for this transaction only.
+--
+-- Only an expired licence gets the late-renewal days: no renewal follows a revocation or a Relocation.
+-- A licence whose term has not started yet counts as active, because it has not ended.
+CREATE FUNCTION find_business_as_of(
+    name_query TEXT, p_community_area_id INT, p_min_score REAL, p_late_renewal_days INT, as_of DATE
+)
 RETURNS TABLE (business_id TEXT, category TEXT, address TEXT, location_h3 TEXT, status_on_as_of TEXT, trading_name TEXT, score REAL) AS $$
+BEGIN
+    PERFORM set_config('pg_trgm.similarity_threshold', p_min_score::TEXT, true);
+    RETURN QUERY
     SELECT businesses.business_id, businesses.category, businesses.address, businesses.location_h3,
         CASE
-            WHEN businesses.ended_recorded_on IS NOT NULL AND businesses.ended_recorded_on < as_of THEN 'ended'
-            ELSE 'active'
+            WHEN EXISTS (
+                SELECT 1 FROM licences
+                WHERE licences.business_id = businesses.business_id
+                    AND licences.recorded_on < as_of
+                    AND licences.term_end >= as_of - p_late_renewal_days
+                    AND (licences.ended_on IS NULL OR licences.ended_on >= as_of)
+                    AND NOT EXISTS (
+                        SELECT 1 FROM licences AS relocation
+                        WHERE relocation.application_type = 'C_LOC'
+                            AND relocation.account_number = licences.account_number
+                            AND relocation.business_id <> licences.business_id
+                            AND relocation.licence_code = licences.licence_code
+                            AND relocation.recorded_on < as_of
+                            AND relocation.term_start <= as_of
+                            AND relocation.term_start > licences.term_start
+                            AND relocation.term_start <= licences.term_end + 30
+                    )
+            ) THEN 'active'
+            ELSE 'ended'
         END AS status_on_as_of,
         businesses.trading_name,
         GREATEST(similarity(businesses.trading_name, name_query), similarity(businesses.legal_name, name_query)) AS score
     FROM businesses
-    WHERE businesses.recorded_on < as_of
+    WHERE (businesses.trading_name % name_query OR businesses.legal_name % name_query)
+        AND businesses.recorded_on < as_of
         AND (p_community_area_id IS NULL OR businesses.community_area_id = p_community_area_id);
-$$ LANGUAGE sql STABLE;
+END;
+$$ LANGUAGE plpgsql;
 
 -- What the portal showed on `as_of`: a renewal recorded later is absent, and a cancellation or
 -- revocation dated later has not cut the term short yet (ADR 0001).

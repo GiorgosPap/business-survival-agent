@@ -66,7 +66,7 @@ ResolveAreaResult = CommunityArea
 
 
 class FindBusinessArgs(BaseModel):
-    name_query: str
+    name_query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     community_area: int | None = Field(None, ge=1, le=77)
 
 
