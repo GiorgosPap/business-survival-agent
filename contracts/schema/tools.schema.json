@@ -103,6 +103,7 @@
       "args": {
         "properties": {
           "name_or_number": {
+            "minLength": 1,
             "title": "Name Or Number",
             "type": "string"
           }

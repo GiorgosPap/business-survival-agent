@@ -78,7 +78,7 @@ $$ LANGUAGE sql STABLE;
 CREATE FUNCTION resolve_area_as_of(query TEXT, as_of DATE) RETURNS TABLE (id INT, name TEXT, score REAL) AS $$
     SELECT community_areas.id, community_areas.name,
         CASE
-            WHEN query ~ '^[0-9]+$' AND community_areas.id = query::INT THEN 1.0::REAL
+            WHEN query ~ '^[0-9]+$' AND community_areas.id = query::NUMERIC THEN 1.0::REAL
             ELSE similarity(community_areas.name, query)
         END AS score
     FROM community_areas;

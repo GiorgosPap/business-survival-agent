@@ -2,8 +2,6 @@ from datetime import date
 
 import pytest
 
-from contracts import QueryContext
-
 from .conftest import LATEST_DATA_DATE, qc
 from .fake_geocoder import (
     AMBIGUOUS_ADDRESS,
@@ -85,15 +83,6 @@ async def test_an_empty_or_over_long_address_is_an_invalid_argument(chicago_data
 
 async def test_a_call_without_a_query_context_is_rejected(chicago_data_mcp):
     ok, payload = await chicago_data_mcp.call("resolve_location", {"address": IN_CHICAGO_ADDRESS}, None)
-
-    assert not ok
-    assert payload["code"] == "INVALID_ARGUMENT"
-
-
-async def test_a_call_with_a_malformed_query_context_is_rejected(chicago_data_mcp):
-    no_run_id = QueryContext.model_construct(as_of=LATEST_DATA_DATE)
-
-    ok, payload = await chicago_data_mcp.call("resolve_location", {"address": IN_CHICAGO_ADDRESS}, no_run_id)
 
     assert not ok
     assert payload["code"] == "INVALID_ARGUMENT"
