@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Runs every check before it fails, so one commit attempt shows all the problems.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)" || exit 1
+failed=0
+
+python3 scripts/check_file_size.py || failed=1
+
+staged() { git diff --cached --name-only --no-renames --diff-filter=AM -- "$@"; }
+
+py_files=$(staged '*.py')
+if [ -n "$py_files" ]; then
+  unformatted=()
+  while IFS= read -r file; do
+    git show ":$file" | uv run --quiet ruff check --quiet --stdin-filename "$file" - >&2 || failed=1
+    if ! git show ":$file" | uv run --quiet ruff format --check --quiet --stdin-filename "$file" - >/dev/null; then
+      unformatted+=("$file")
+    fi
+  done <<< "$py_files"
+  if [ ${#unformatted[@]} -gt 0 ]; then
+    failed=1
+    {
+      echo "Ruff: these staged files are not formatted (or do not parse):"
+      printf '  %s\n' "${unformatted[@]}"
+      echo "Fix them, then stage them again:"
+      echo "  uv run ruff format ${unformatted[*]} && git add ${unformatted[*]}"
+    } >&2
+  fi
+
+  uv run --quiet pytest -q tests/test_coding_standards.py || failed=1
+fi
+
+ui_files=$(staged 'ui/*.ts' 'ui/*.tsx' 'ui/*.js' 'ui/*.mjs' 'ui/*.cjs' 'ui/*.css' 'ui/*.html' 'ui/*.json')
+if [ -n "$ui_files" ]; then
+  cd ui || exit 1
+  major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
+  nvm_script="${NVM_DIR:-$HOME/.nvm}/nvm.sh"
+  if [ "$major" -lt 22 ] && [ -s "$nvm_script" ]; then
+    . "$nvm_script" --no-use
+    nvm use --silent
+  fi
+  if [ ! -x node_modules/.bin/prettier ] || [ ! -x node_modules/.bin/oxlint ]; then
+    echo "pre-commit: Prettier or Oxlint is missing. Run: (cd ui && npm install)" >&2
+    exit 1
+  fi
+
+  unformatted=()
+  while IFS= read -r file; do
+    path=${file#ui/}
+    # Reads the staged version, so a fix that was not staged again still fails.
+    if ! git show ":$file" | node_modules/.bin/prettier --check --stdin-filepath "$path" >/dev/null; then
+      unformatted+=("$path")
+    fi
+  done <<< "$ui_files"
+  if [ ${#unformatted[@]} -gt 0 ]; then
+    failed=1
+    {
+      echo "Prettier: these staged files are not formatted (or do not parse):"
+      printf '  ui/%s\n' "${unformatted[@]}"
+      echo "Fix them, then stage them again:"
+      echo "  (cd ui && npx prettier --write ${unformatted[*]} && git add ${unformatted[*]})"
+    } >&2
+  fi
+
+  npm run --silent lint || failed=1
+fi
+
+exit $failed

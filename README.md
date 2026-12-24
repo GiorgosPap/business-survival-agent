@@ -233,6 +233,19 @@ docker run -d -p 55432:5432 -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=chicago 
 TEST_DATABASE_URL=postgresql://postgres:devpass@127.0.0.1:55432/chicago uv run pytest tests/chicago_data_mcp_server
 ```
 
+### The pre-commit hook
+
+`npm install` in `ui/` turns on the hook in `.githooks/`. To turn it on without that, use
+`git config core.hooksPath .githooks`. The hook checks only the types of file that you staged:
+
+| Check | Applies to |
+|---|---|
+| `scripts/check_file_size.py`: a file must not be more than 5,000 tokens (bytes / 4) | All text files, but not generated or recorded data |
+| `ruff check` and `ruff format --check`. To format a file, use `uv run ruff format <file>` | The staged Python files |
+| Prettier. To format a file, use `npm run format -- <file>` in `ui/` | The staged code, CSS, HTML and JSON in `ui/` |
+| `npm run lint` | All of `ui/`, when a file of those types is staged there |
+| `tests/test_coding_standards.py` | All Python code, when a Python file is staged |
+
 ### Package structure
 
 Each Python package is a deep module: much behaviour behind a small interface.
