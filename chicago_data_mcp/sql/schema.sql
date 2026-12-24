@@ -18,10 +18,9 @@ CREATE TABLE tract_community_area (
 );
 
 -- One row per Business (#28 Glossary): a licence account at a site. `recorded_on` is when this
--- row became visible in the portal; `ended_recorded_on` is when an ending (expiry or revocation)
--- was recorded, which can trail the ending's effective date. Both drive the As-of Date (ADR 0001):
--- only what was recorded strictly before `as_of` counts, so a Business recorded on or after `as_of`
--- is invisible, and a backdated ending recorded on or after `as_of` still reads as active.
+-- row became visible in the portal: a Business recorded on or after `as_of` is invisible (ADR 0001).
+-- `ended_recorded_on` is the last licensed day over every loaded licence, so it knows of renewals
+-- recorded later: never read it for a past `as_of`, read `licences` instead.
 CREATE TABLE businesses (
     business_id TEXT PRIMARY KEY,
     legal_name TEXT NOT NULL,
@@ -95,19 +94,39 @@ $$ LANGUAGE sql STABLE;
 -- The filter parameter is `p_community_area_id`, not `community_area_id`: a same-named parameter
 -- is shadowed by the `businesses.community_area_id` column in a plain SQL function, which would
 -- silently turn the filter into a no-op.
-CREATE FUNCTION find_business_as_of(name_query TEXT, p_community_area_id INT, as_of DATE)
+--
+-- The `%` operator can use the trigram indexes; comparing similarity() with a number reads every row.
+-- It takes its threshold from a setting, made here for this transaction only.
+--
+-- The status comes from the licences visible on `as_of`, never from `ended_recorded_on`, which knows of
+-- renewals recorded later. An expired licence stays active for the late-renewal days; a cancelled or
+-- revoked one ends at once.
+CREATE FUNCTION find_business_as_of(
+    name_query TEXT, p_community_area_id INT, p_min_score REAL, p_late_renewal_days INT, as_of DATE
+)
 RETURNS TABLE (business_id TEXT, category TEXT, address TEXT, location_h3 TEXT, status_on_as_of TEXT, trading_name TEXT, score REAL) AS $$
+BEGIN
+    PERFORM set_config('pg_trgm.similarity_threshold', p_min_score::TEXT, true);
+    RETURN QUERY
     SELECT businesses.business_id, businesses.category, businesses.address, businesses.location_h3,
         CASE
-            WHEN businesses.ended_recorded_on IS NOT NULL AND businesses.ended_recorded_on < as_of THEN 'ended'
-            ELSE 'active'
+            WHEN EXISTS (
+                SELECT 1 FROM licences
+                WHERE licences.business_id = businesses.business_id
+                    AND licences.recorded_on < as_of
+                    AND licences.term_end >= as_of - p_late_renewal_days
+                    AND (licences.ended_on IS NULL OR licences.ended_on >= as_of)
+            ) THEN 'active'
+            ELSE 'ended'
         END AS status_on_as_of,
         businesses.trading_name,
         GREATEST(similarity(businesses.trading_name, name_query), similarity(businesses.legal_name, name_query)) AS score
     FROM businesses
-    WHERE businesses.recorded_on < as_of
+    WHERE (businesses.trading_name % name_query OR businesses.legal_name % name_query)
+        AND businesses.recorded_on < as_of
         AND (p_community_area_id IS NULL OR businesses.community_area_id = p_community_area_id);
-$$ LANGUAGE sql STABLE;
+END;
+$$ LANGUAGE plpgsql;
 
 -- What the portal showed on `as_of`: a renewal recorded later is absent, and a cancellation or
 -- revocation dated later has not cut the term short yet (ADR 0001).
