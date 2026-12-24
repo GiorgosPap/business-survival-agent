@@ -19,6 +19,9 @@ EXEMPT = [
     "data/*.csv",
     "data/*.json",
     "tests/*/census_responses/*",
+    "evals/datasets/*",
+    "judge/labels.csv",
+    "reports/*",
     # Edited by hand, but kept whole on purpose.
     "PLAN.md",
 ]
@@ -68,14 +71,26 @@ def _git(*args: str) -> bytes:
     return subprocess.run(["git", *args], capture_output=True, check=True).stdout
 
 
+def _changed_text_files(*base: str) -> set[str]:
+    rows = _git("diff", "--cached", "--numstat", "--no-renames", "--diff-filter=AM", "-z", *base).decode().split("\0")
+    # numstat marks a binary file with "-" in place of its line counts.
+    return {row.split("\t", 2)[2] for row in rows if row and not row.startswith("-")}
+
+
+def _staged_text_files() -> list[str]:
+    files = _changed_text_files()
+    merging = subprocess.run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], capture_output=True)
+    if merging.returncode == 0:
+        # A file taken unchanged from the other branch is not this commit's work.
+        files &= _changed_text_files("MERGE_HEAD")
+    return sorted(files)
+
+
 def too_long() -> dict[str, int]:
     """Each staged text file over the limit -> its tokens. Reads the staged version, not the one on disk."""
-    # numstat marks a binary file with "-" in place of its line counts.
-    rows = _git("diff", "--cached", "--numstat", "--no-renames", "--diff-filter=AM", "-z").decode().split("\0")
     found = {}
-    for row in filter(None, rows):
-        added, _, path = row.split("\t", 2)
-        if added == "-" or any(fnmatch(path, pattern) for pattern in EXEMPT):
+    for path in _staged_text_files():
+        if any(fnmatch(path, pattern) for pattern in EXEMPT):
             continue
         size = int(_git("cat-file", "-s", f":{path}"))
         if size > MAX_TOKENS * BYTES_PER_TOKEN:

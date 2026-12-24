@@ -6,7 +6,16 @@ failed=0
 
 python3 scripts/check_file_size.py || failed=1
 
-staged() { git diff --cached --name-only --no-renames --diff-filter=AM -- "$@"; }
+changed_from() { git diff --cached --name-only --no-renames --diff-filter=AM "$@" | LC_ALL=C sort; }
+
+# In a merge, a file taken unchanged from the other branch is not this commit's work.
+staged() {
+  if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+    LC_ALL=C comm -12 <(changed_from HEAD -- "$@") <(changed_from MERGE_HEAD -- "$@")
+  else
+    changed_from -- "$@"
+  fi
+}
 
 py_files=$(staged '*.py')
 if [ -n "$py_files" ]; then

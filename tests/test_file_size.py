@@ -65,3 +65,22 @@ def test_the_staged_version_counts_not_the_one_on_disk(repo):
     _stage(repo, "a.py", b"x" * (LIMIT_BYTES * 2))
     (repo / "a.py").write_text("x")
     assert _check(repo).returncode == 1
+
+
+def test_a_merge_checks_only_the_files_that_it_changes(repo):
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=repo, check=True)
+
+    _stage(repo, "a.py", b"x")
+    git("commit", "-qm", "base")
+    git("switch", "-qc", "other")
+    _stage(repo, "theirs.py", b"x" * (LIMIT_BYTES * 2))
+    git("commit", "-qm", "theirs")
+    git("switch", "-q", "-")
+    _stage(repo, "ours.py", b"x")
+    git("commit", "-qm", "ours")
+    git("merge", "-q", "--no-commit", "other")
+    assert _check(repo).returncode == 0
+
+    _stage(repo, "theirs.py", b"y" * (LIMIT_BYTES * 2))
+    assert "theirs.py" in _check(repo).stderr

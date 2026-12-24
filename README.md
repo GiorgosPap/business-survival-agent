@@ -236,7 +236,8 @@ TEST_DATABASE_URL=postgresql://postgres:devpass@127.0.0.1:55432/chicago uv run p
 ### The pre-commit hook
 
 `npm install` in `ui/` turns on the hook in `.githooks/`. To turn it on without that, use
-`git config core.hooksPath .githooks`. The hook checks only the types of file that you staged:
+`git config core.hooksPath .githooks`. The hook checks only the types of file that you staged.
+In a merge, it does not check the files that come unchanged from the other branch:
 
 | Check | Applies to |
 |---|---|
