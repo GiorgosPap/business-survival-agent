@@ -233,6 +233,28 @@ docker run -d -p 55432:5432 -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=chicago 
 TEST_DATABASE_URL=postgresql://postgres:devpass@127.0.0.1:55432/chicago uv run pytest tests/chicago_data_mcp_server
 ```
 
+### Run the evals
+
+The evals ask the agent about real past Openings and compare each answer with the real outcome ([#31](https://github.com/GiorgosPap/business-survival-agent/issues/31)).
+They run on your computer, not in CI. You cannot run them yet: they need these parts, which are not built.
+
+| Part | Used for |
+|---|---|
+| `data/out/openings.parquet` ([#32](https://github.com/GiorgosPap/business-survival-agent/issues/32)) | The eval sets and the real outcomes |
+| `data/out/features.parquet` ([#33](https://github.com/GiorgosPap/business-survival-agent/issues/33)) | The L1 ablation |
+| `score_openings` in `models-mcp` ([#56](https://github.com/GiorgosPap/business-survival-agent/issues/56)) | The Survival Probability. Set `MODELS_MCP_URL`. |
+| `evals.models` ([#33](https://github.com/GiorgosPap/business-survival-agent/issues/33)) | The model metrics, H1 and the Lookalike AUC |
+
+1. Make the eval sets one time, and commit them: `uv run python -m evals.build_sets`.
+2. Try the eval on 50 Openings: `uv run python -m evals.agent --set dev-50`. The result is `reports/agent-dev-50.md`.
+3. Start the real eval on 500 Openings: `uv run python -m evals.agent`. It takes approximately 17 hours. If it stops, start it again: it continues.
+4. Label 150 answers: `uv run python -m judge.label`. The judge does not run before you complete this step.
+5. Do step 3 again. The judge runs, and the result is `reports/agent.md` and `reports/agent.json`.
+
+`evals/cache/` keeps the completed work. A different prompt, model or budget starts new work.
+A new `models-mcp` model or new data does not. In that case, remove `evals/cache/` first.
+To try a different judge, set `JUDGE_MODEL`.
+
 ### Package structure
 
 Each Python package is a deep module: much behaviour behind a small interface.

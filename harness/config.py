@@ -59,6 +59,10 @@ class RoleModel:
     model: str
     kwargs: Mapping[str, Any] = field(default_factory=dict)
 
+    def with_ollama(self, **options: Any) -> "RoleModel":
+        """These options on an Ollama model; a hosted model stays as it is, since they mean nothing to it."""
+        return replace(self, kwargs={**self.kwargs, **options}) if _is_ollama(self.model) else self
+
 
 ROLE_MODELS: Mapping[str, RoleModel] = MappingProxyType(
     {
@@ -133,10 +137,8 @@ def _models(environment: Environment, variables: _Variables) -> dict[str, RoleMo
             options = models[role] if _is_ollama(models[role].model) else ROLE_MODELS[role]
             models[role] = RoleModel(name, options.kwargs if _is_ollama(name) else {})
     writer = models["write_answer"]
-    if variables.write_answer_reasoning is not None and _is_ollama(writer.model):
-        models["write_answer"] = replace(
-            writer, kwargs={**writer.kwargs, "reasoning": variables.write_answer_reasoning}
-        )
+    if variables.write_answer_reasoning is not None:
+        models["write_answer"] = writer.with_ollama(reasoning=variables.write_answer_reasoning)
     return models
 
 
