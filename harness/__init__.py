@@ -1,4 +1,4 @@
-from harness._internal.budget import Limits
+from harness._internal.budget import Limits, Price
 from harness._internal.failures import Failure
 from harness.agent.prompts import Prompts, UnknownPromptVersion
 from harness.agent.result import Answer, RunResult, ToolCallRecord, Usage
@@ -13,6 +13,7 @@ __all__ = [
     "Harness",
     "ToolCallRecord",
     "Limits",
+    "Price",
     "Prompts",
     "RunResult",
     "UnknownPromptVersion",

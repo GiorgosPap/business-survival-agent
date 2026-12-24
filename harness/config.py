@@ -16,7 +16,7 @@ from langfuse import Langfuse
 from pydantic import PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from harness._internal.budget import Limits
+from harness._internal.budget import Limits, is_ollama
 from harness.evidentrace import TraceShipper, default_shipper
 from harness.tracing import default_langfuse
 
@@ -121,19 +121,15 @@ def _prompt_versions(environment: Environment, variables: _Variables) -> dict[st
     }
 
 
-def _is_ollama(model: str) -> bool:
-    return model.startswith("ollama:")
-
-
 def _models(environment: Environment, variables: _Variables) -> dict[str, RoleModel]:
     models = {**ROLE_MODELS, **environment.models}
     for role in ROLES:
         if name := getattr(variables, f"{role}_model"):
             # One provider's options mean nothing to another.
-            options = models[role] if _is_ollama(models[role].model) else ROLE_MODELS[role]
-            models[role] = RoleModel(name, options.kwargs if _is_ollama(name) else {})
+            options = models[role] if is_ollama(models[role].model) else ROLE_MODELS[role]
+            models[role] = RoleModel(name, options.kwargs if is_ollama(name) else {})
     writer = models["write_answer"]
-    if variables.write_answer_reasoning is not None and _is_ollama(writer.model):
+    if variables.write_answer_reasoning is not None and is_ollama(writer.model):
         models["write_answer"] = replace(
             writer, kwargs={**writer.kwargs, "reasoning": variables.write_answer_reasoning}
         )
@@ -186,6 +182,12 @@ class Config:
         for key, value in filled.items():
             if getattr(self, key) is None:
                 object.__setattr__(self, key, value)
+        for role_model in self.models.values():
+            if self.limits.price(role_model.model) is None:
+                raise ValueError(
+                    f"no price for {role_model.model!r}, so the cost limit cannot work; "
+                    "add it to USD_PER_MTOK in harness/_internal/budget.py"
+                )
 
     def summary(self) -> str:
         """One line for the start-up log. It names the servers but not their URLs, which can hold credentials."""

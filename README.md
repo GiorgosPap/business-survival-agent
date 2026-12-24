@@ -22,7 +22,7 @@ The project has three parts. Each part has one job.
 |---|---|---|
 | **Agent** | Decides. It selects the next tool and writes the words of the answer. | `harness/agent/` |
 | **Harness** | Controls. It checks each step, sets the limits and makes the card. | the other files of `harness/`, and `contracts/` |
-| **MCP servers** | Calculate. They read the data and run the model. | `chicago_data_mcp/` (3 of 8 tools); `places-mcp`, `models-mcp` and the other 5 tools are planned |
+| **MCP servers** | Calculate. They read the data and run the model. | `chicago_data_mcp/` (4 of 8 tools); `places-mcp`, `models-mcp` and the other 4 tools are planned |
 
 The name *Business Survival Agent* means all three parts together.
 In this section, *agent* means only the LLM and its prompts.
@@ -36,6 +36,9 @@ The graph has no classifier, no planner and no other agents.
 caller (API or eval script)
    │ run(question, as_of, exclude_business_ids, thread_id)
    ▼
+Harness.run: makes the QueryContext, starts the graph
+   │
+   ▼
 bind_context ─► gather_facts ⇄ tools ─► write_answer ─► validate ─► assemble ─► END
                 (agent)        │        (agent)            │
                                │                           └─ invalid ─► couldn't-finish
@@ -46,17 +49,21 @@ bind_context ─► gather_facts ⇄ tools ─► write_answer ─► validate �
               ▼                ▼                ▼
       chicago-data-mcp     places-mcp       models-mcp
       licences,            Busyness         Survival Probability,
-      Neighbours,          (tools come      Lookalikes
-      address lookup       with #28)
+      street history,      (planned, #61)   Lookalikes
+      address lookup                        (planned, #60)
 ```
 
-1. `bind_context` starts the Run. It sets the As-of Date and the run ID.
+1. `bind_context` prepares the messages: the prompt, the earlier answers of the Conversation and the question. It removes the earlier tool results.
 2. `gather_facts` is the agent. It selects a tool or stops.
 3. `tools` is the harness. It sends each call to the correct server. It gives the result back to the agent.
 4. `gather_facts` and `tools` loop until the agent stops.
 5. `write_answer` is the agent. It writes the explanation: one headline, claims and follow-ups.
 6. `validate` checks the explanation. If the check fails, the Run stops with `invalid_answer`.
-7. `assemble` makes the card from the explanation and the tool results.
+7. `assemble` makes the card from the explanation and the tool results. If the card is not correct, the Run stops with `invalid_answer`.
+
+`gather_facts`, `tools` and `write_answer` can also stop the Run as a couldn't-finish.
+Examples: a budget limit, a model error, or an MCP server that does not answer.
+The diagram does not show these exits.
 
 ### Prompt versions
 
@@ -76,11 +83,11 @@ Do not change the text of a version that is in use. A test fails if you do.
 To try a version one time, set `GATHER_FACTS_PROMPT_VERSION` or `WRITE_ANSWER_PROMPT_VERSION`.
 Each trace shows the environment, the prompt versions and the prompt hashes.
 At startup, the API log shows the environment, the prompt versions and the models.
-An unknown environment or version, or a variable with an incorrect value, stops the harness at startup.
+An unknown environment or version, a variable with an incorrect value, or a hosted model with no price stops the harness at startup.
 
 ### Where the As-of Date is bound
 
-The harness binds the As-of Date one time, in `bind_context`.
+The harness binds the As-of Date one time, in `Harness.run`, before the graph starts.
 The As-of Date, the excluded business IDs and the run ID make the **QueryContext**.
 
 - The harness keeps the QueryContext in the LangGraph runtime context. It is not in the graph state.
@@ -117,6 +124,8 @@ Each Run has its own budgets. A Conversation does not share them.
 | Tokens | 100K |
 | Cost (hosted models only) | $0.50 |
 
+The cost uses the price list `USD_PER_MTOK` in `harness/_internal/budget.py`. Ollama models are free.
+
 If a Run hits a limit, the harness stops it.
 The result is a couldn't-finish with the name of the limit.
 The user never gets a half-made probability.
@@ -128,7 +137,7 @@ The tests run it with a fake chat model and stub MCP servers.
 
 | Built (harness) | Planned |
 |---|---|
-| The graph and the entry point `Harness.run(...)`. Each Run gives one `answer` or one `run_failed`. | `get_neighbourhood`, `get_busyness` and `street_history` — they wait on the Data & labels and Features & baselines pipelines |
+| The graph and the entry point `Harness.run(...)`. Each Run gives one `answer` or one `run_failed`. | `get_neighbourhood` and `get_busyness` — they wait on the Data & labels and Features & baselines pipelines |
 | QueryContext in `_meta` on each call. Default As-of Date: the latest loaded data date. | `score_openings` and `scan_area` — they wait on a trained model |
 | `ui` removal. `tr_NN` IDs that are unique in a Conversation. | `places-mcp` (the Busyness server) |
 | The H3 ID check (the seen set) and the contract check before a call | |
@@ -136,9 +145,9 @@ The tests run it with a fake chat model and stub MCP servers.
 | Cards for the five answer kinds in `assemble`, with caveat codes | |
 | Budgets, retries, events (`on_event`) and Conversations (`thread_id`) | |
 | Langfuse and Evidentrace traces. The `contract_version` check at start-up. | |
-| Models per role in config | |
+| Models per role in config: Ollama, Anthropic or OpenAI | |
 | The Runs API (`api/`): `POST /runs`, the SSE event stream, and the events of each Run in memory | |
-| The Ask page in `ui/`: the question box, the step list and the prediction verdict ([#69](https://github.com/GiorgosPap/business-survival-agent/issues/69)) | The other parts of the UI ([#29](https://github.com/GiorgosPap/business-survival-agent/issues/29)) |
+| The UI (`ui/`): the question box, the step list, the map, the prediction and history cards, Conversations, the About page and the replay demo | The comparison and refusal cards ([#70](https://github.com/GiorgosPap/business-survival-agent/issues/70)), the area search map ([#71](https://github.com/GiorgosPap/business-survival-agent/issues/71)), the recorded demo Runs ([#72](https://github.com/GiorgosPap/business-survival-agent/issues/72)) and the Evals page ([#31](https://github.com/GiorgosPap/business-survival-agent/issues/31)) |
 
 | Built (chicago-data-mcp, [#28](https://github.com/GiorgosPap/business-survival-agent/issues/28)) | Planned |
 |---|---|
@@ -149,7 +158,7 @@ The tests run it with a fake chat model and stub MCP servers.
 
 ### Run the API
 
-The API starts the harness. It needs Ollama and `chicago-data-mcp` with real data.
+The API starts the harness. It needs `chicago-data-mcp` with real data, and Ollama or an API key for a hosted model.
 The other two servers are not built. To use one, set `PLACES_MCP_URL` or `MODELS_MCP_URL`.
 The agent gets only the tools that the connected servers offer.
 
@@ -159,10 +168,22 @@ GATHER_FACTS_MODEL=ollama:qwen3.5:4b WRITE_ANSWER_MODEL=ollama:qwen3.5:4b WRITE_
   uv run uvicorn api.main:app --factory --port 8000
 ```
 
-Without the two variables, the harness uses `qwen3.5:9b`.
+Without the two `_MODEL` variables, the harness uses `qwen3.5:9b` on Ollama.
 
-To send traces to Langfuse, copy `.env.example` to `.env` and write your keys in it.
+To use API keys, copy `.env.example` to `.env` and write your keys in it.
 Then use `uv run --env-file .env` as an alternative to `uv run`. The harness does not read `.env` itself.
+
+To use Anthropic or OpenAI, write the API key in `.env` and name the model for one role or both:
+
+```
+GATHER_FACTS_MODEL=anthropic:claude-haiku-5-5 WRITE_ANSWER_MODEL=anthropic:claude-sonnet-5-6 \
+  uv run --env-file .env uvicorn api.main:app --factory --port 8000
+```
+
+The questions and the tool results then go to that provider.
+For the models and their prices, see [docs/llm-providers.md](docs/llm-providers.md).
+
+To send traces to Langfuse, write the Langfuse keys in `.env`.
 `LANGFUSE_TRACING_ENVIRONMENT` keeps your local Runs apart from other traces.
 
 | Request | Result |

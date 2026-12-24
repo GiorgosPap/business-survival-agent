@@ -1,5 +1,6 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any
 from uuid import UUID
 
@@ -10,17 +11,47 @@ from harness._internal.failures import failed
 
 
 @dataclass(frozen=True)
+class Price:
+    """USD per 1M tokens."""
+
+    input: float
+    output: float
+
+
+FREE = Price(input=0, output=0)
+
+# List prices on 2026-12-23. Cached input counts at the full input price, so the real cost can be lower.
+# Prices for long prompts are left out: they start at 100K tokens or more, where the token budget ends the Run.
+# https://platform.claude.com/docs/en/about-claude/pricing and https://developers.openai.com/api/docs/pricing
+USD_PER_MTOK: Mapping[str, Price] = MappingProxyType(
+    {
+        "anthropic:claude-haiku-5-5": Price(input=0.10, output=0.50),
+        "anthropic:claude-sonnet-5-6": Price(input=2, output=10),
+        "anthropic:claude-opus-5-6": Price(input=4, output=20),
+        "openai:gpt-6-luna": Price(input=0.10, output=0.50),
+        "openai:gpt-5.4-mini": Price(input=0.75, output=4.50),
+        "openai:gpt-6.3-astra": Price(input=8, output=40),
+    }
+)
+
+
+def is_ollama(model: str) -> bool:
+    return model.startswith("ollama:")
+
+
+@dataclass(frozen=True)
 class Limits:
-    """Per-Run budgets. `usd_per_mtok` prices tokens per model string; an unlisted or `ollama:` model costs $0."""
+    """Per-Run budgets. `usd_per_mtok` prices each model string; an `ollama:` model is free."""
 
     tool_calls: int = 12
     time_s: float = 300
     tokens: int = 100_000
     cost_usd: float = 0.50
-    usd_per_mtok: Mapping[str, float] = field(default_factory=dict)
+    usd_per_mtok: Mapping[str, Price] = field(default_factory=lambda: USD_PER_MTOK)
 
-    def price(self, model: str) -> float:
-        return 0.0 if model.startswith("ollama:") else self.usd_per_mtok.get(model, 0.0)
+    def price(self, model: str) -> Price | None:
+        """None when the model is not free and has no price, so its cost cannot be counted."""
+        return FREE if is_ollama(model) else self.usd_per_mtok.get(model)
 
 
 class Budget(AsyncCallbackHandler):
@@ -45,13 +76,13 @@ class Budget(AsyncCallbackHandler):
         self._roles[run_id] = (metadata or {}).get("role")
 
     async def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: Any) -> None:
-        price = self._limits.price(self._models.get(self._roles.pop(run_id, None), ""))
+        price = self._limits.price(self._models.get(self._roles.pop(run_id, None), "")) or FREE
         for generation in (g for gens in response.generations for g in gens):
             message = getattr(generation, "message", None)
             usage = getattr(message, "usage_metadata", None) or {}
-            tokens = usage.get("input_tokens", 0) + usage.get("output_tokens", 0)
-            self.tokens += tokens
-            self.cost += tokens * price / 1_000_000
+            read, written = usage.get("input_tokens", 0), usage.get("output_tokens", 0)
+            self.tokens += read + written
+            self.cost += (read * price.input + written * price.output) / 1_000_000
             self.tool_calls += len(getattr(message, "tool_calls", None) or [])
 
     def usage(self) -> dict[str, Any]:
