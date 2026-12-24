@@ -15,7 +15,9 @@
     "gen:types": "node scripts/gen-types.mjs",
     "build:demo": "tsc --noEmit && vite build --mode demo",
     "test:e2e": "playwright test",
-    "export-demo": "node scripts/export-demo.mjs"
+    "export-demo": "node scripts/export-demo.mjs",
+    "format": "prettier --write",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@mantine/core": "^9.9.0",
@@ -43,6 +45,7 @@
     "postcss": "^8.5.34",
     "postcss-preset-mantine": "^1.18.0",
     "postcss-simple-vars": "^7.0.1",
+    "prettier": "^3.10.3",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"

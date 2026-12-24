@@ -267,6 +267,20 @@ Do not change the text of a version that is in use. A test fails if you do.
 
 The thinking and temperature settings of the evals apply only to Ollama models.
 
+### The pre-commit hook
+
+`npm install` in `ui/` turns on the hook in `.githooks/`. To turn it on without that, use
+`git config core.hooksPath .githooks`. The hook checks only the types of file that you staged.
+In a merge, it does not check the files that come unchanged from the other branch:
+
+| Check | Applies to |
+|---|---|
+| `scripts/check_file_size.py`: a file must not be more than 5,000 tokens (bytes / 4) | All text files, but not `PLAN.md`, generated files or recorded data |
+| `ruff check` and `ruff format --check`. To format a file, use `uv run ruff format <file>` | The staged Python files |
+| Prettier. To format a file, use `npm run format -- <file>` in `ui/` | The staged code, CSS, HTML and JSON in `ui/` |
+| `npm run lint` | All of `ui/`, when a file of those types is staged there |
+| `tests/test_coding_standards.py` | All Python code, when a Python file is staged |
+
 ### Package structure
 
 Each Python package is a deep module: much behaviour behind a small interface.
