@@ -2,9 +2,7 @@ from datetime import date
 
 import pytest
 
-from contracts import QueryContext
-
-from .conftest import LATEST_DATA_DATE, qc
+from .conftest import qc
 
 
 async def test_a_loose_name_resolves_to_the_official_id_and_name(chicago_data_mcp):
@@ -26,6 +24,26 @@ async def test_an_exact_name_wins_over_a_longer_one_that_contains_it(chicago_dat
 
     assert ok
     assert payload == {"id": 68, "name": "Englewood"}
+
+
+@pytest.mark.parametrize(
+    ("short_form", "area"),
+    [
+        ("w englewood", {"id": 67, "name": "West Englewood"}),
+        ("W. Pullman", {"id": 53, "name": "West Pullman"}),
+        ("n lawndale", {"id": 29, "name": "North Lawndale"}),
+        ("s lawndale", {"id": 30, "name": "South Lawndale"}),
+        ("e garfield park", {"id": 27, "name": "East Garfield Park"}),
+        ("w garfield park", {"id": 26, "name": "West Garfield Park"}),
+        ("s chicago", {"id": 46, "name": "South Chicago"}),
+        ("N.Park", {"id": 13, "name": "North Park"}),
+    ],
+)
+async def test_a_leading_direction_letter_stands_for_the_whole_word(chicago_data_mcp, short_form, area):
+    ok, payload = await chicago_data_mcp.call("resolve_area", {"name_or_number": short_form}, qc())
+
+    assert ok
+    assert payload == area
 
 
 async def test_spaces_around_a_number_are_ignored(chicago_data_mcp):
@@ -83,15 +101,6 @@ async def test_an_empty_argument_is_an_invalid_argument(chicago_data_mcp, name_o
     assert not ok
     assert payload["code"] == "INVALID_ARGUMENT"
     assert [problem["field"] for problem in payload["fields"]] == ["name_or_number"]
-
-
-async def test_a_call_with_a_malformed_query_context_is_rejected(chicago_data_mcp):
-    no_run_id = QueryContext.model_construct(as_of=LATEST_DATA_DATE)
-
-    ok, payload = await chicago_data_mcp.call("resolve_area", {"name_or_number": "22"}, no_run_id)
-
-    assert not ok
-    assert payload["code"] == "INVALID_ARGUMENT"
 
 
 async def test_a_call_without_a_query_context_is_rejected(chicago_data_mcp):

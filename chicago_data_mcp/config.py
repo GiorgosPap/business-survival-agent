@@ -18,6 +18,8 @@ class Matching:
 
     `ambiguity_margin` is our own choice, not one the spec (#28) makes: it only says several fits
     come back `AMBIGUOUS_MATCH`, not how close a second fit has to be to count.
+    The two tools apply it differently: `find_business` counts only fits above `similarity_threshold`,
+    `resolve_area` also counts areas just below it, because its best score may be barely above.
     """
 
     similarity_threshold: float = field(default_factory=lambda: _env_float("SIMILARITY_THRESHOLD", "0.3"))
