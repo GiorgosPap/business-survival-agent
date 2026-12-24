@@ -25,14 +25,15 @@ async def resolve_area(db: Database, matching: Matching, name_or_number: str, as
                 candidates=[_area(row).model_dump() for row in rows[:CLOSEST_AREAS]],
             )
         )
-    fits = [row for row in rows if rows[0]["score"] - row["score"] < matching.ambiguity_margin]
-    if len(fits) > 1:
+    # Areas just below the threshold count too: a best score barely above it is as doubtful as theirs.
+    near_best = [row for row in rows if rows[0]["score"] - row["score"] < matching.ambiguity_margin]
+    if len(near_best) > 1:
         raise ToolFailure(
             ToolError(
                 code="AMBIGUOUS_MATCH",
                 message="several official Community Areas fit the name given",
                 hint=ASK_WHICH,
-                candidates=[_area(row).model_dump() for row in fits],
+                candidates=[_area(row).model_dump() for row in near_best],
             )
         )
     return _area(rows[0])

@@ -1,4 +1,5 @@
--- Small, hand-built synthetic fixture (#28 Testing Decisions). Never real portal data.
+-- Small, hand-built synthetic fixture (#28 Testing Decisions). Never real portal data,
+-- except the official Community Area names.
 
 -- All 77 official Community Areas, so that a name can tie or come close as it does with the real list.
 INSERT INTO community_areas (id, name) VALUES

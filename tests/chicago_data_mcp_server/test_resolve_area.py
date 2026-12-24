@@ -68,6 +68,14 @@ async def test_a_name_that_fits_several_areas_is_ambiguous_and_lists_them(chicag
     ]
 
 
+async def test_a_weak_match_with_others_close_behind_is_not_taken_as_the_answer(chicago_data_mcp):
+    # Wicker Park is no official Community Area; Fuller Park is only the nearest spelling.
+    ok, payload = await chicago_data_mcp.call("resolve_area", {"name_or_number": "Wicker Park"}, qc())
+
+    assert not ok
+    assert payload["code"] == "AMBIGUOUS_MATCH"
+
+
 @pytest.mark.parametrize("name_or_number", ["", "   "])
 async def test_an_empty_argument_is_an_invalid_argument(chicago_data_mcp, name_or_number):
     ok, payload = await chicago_data_mcp.call("resolve_area", {"name_or_number": name_or_number}, qc())
