@@ -202,6 +202,11 @@ async def test_a_large_chain_gives_5_candidates_with_the_active_site_first(chica
         # A Relocation: its licence at the new site starts on 2022-11-01, while the old term still runs.
         ("Velvet Hem", date(2022, 10, 31), "active"),
         ("Velvet Hem", date(2022, 11, 1), "ended"),
+        # A backdated Relocation: it starts on 2025-03-01 and is recorded on 2025-05-01.
+        ("Juniper Yarns", date(2025, 5, 1), "active"),
+        ("Juniper Yarns", date(2025, 5, 2), "ended"),
+        # Only a licence with another code relocated.
+        ("Marigold Framing", date(2025, 6, 30), "active"),
     ],
 )
 async def test_the_status_comes_from_the_licences_recorded_before_as_of(chicago_data_mcp, name, as_of, status):

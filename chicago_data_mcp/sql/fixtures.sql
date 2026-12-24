@@ -153,3 +153,20 @@ INSERT INTO licences
 SELECT 'N' || n, '702-' || n, '702', '1010', 'ISSUE', '2018-01-01', CASE WHEN n < 7 THEN DATE '2019-12-31' ELSE '2027-12-31' END,
     '2018-01-01', NULL
 FROM generate_series(1, 7) AS n;
+
+-- Two Businesses whose account also has a C_LOC at another site.
+INSERT INTO businesses
+    (business_id, legal_name, trading_name, category, address, location_h3, community_area_id, recorded_on, ended_recorded_on)
+VALUES
+    ('703-1', 'Backdated Relocation LLC', 'Juniper Yarns', 'other', '4200 W Grand Ave', '8f2664cad465558', 23, '2024-01-01', NULL),
+    ('704-1', 'Second Site LLC', 'Marigold Framing', 'other', '4300 W Grand Ave', '8f2664cad465558', 23, '2024-01-01', NULL);
+
+INSERT INTO licences
+    (licence_id, business_id, account_number, licence_code, application_type, term_start, term_end, recorded_on, ended_on)
+VALUES
+    -- A Relocation that starts on 2025-03-01 but is recorded only on 2025-05-01.
+    ('R1', '703-1', '703', '1010', 'ISSUE', '2024-01-01', '2025-12-31', '2024-01-01', NULL),
+    ('R2', '703-2', '703', '1010', 'C_LOC', '2025-03-01', '2027-02-28', '2025-05-01', NULL),
+    -- The C_LOC is for another licence code, so the licence at this site did not relocate.
+    ('R3', '704-1', '704', '1010', 'ISSUE', '2024-01-01', '2025-12-31', '2024-01-01', NULL),
+    ('R4', '704-2', '704', '1475', 'C_LOC', '2025-03-01', '2027-02-28', '2025-02-20', NULL);
