@@ -9,7 +9,7 @@ async def test_an_unambiguous_name_resolves_to_an_id_and_a_location(chicago_data
     assert ok
     assert payload["business_id"] == "biz-joes-phones"
     assert payload["category"] == "phones"
-    assert payload["location"] == "8f2664ca1c98342"
+    assert payload["location"] == "8f2664ca106ad82"
     assert payload["status_on_as_of"] == "active"
 
 

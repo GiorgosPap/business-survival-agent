@@ -1,0 +1,22 @@
+{
+  "result": {
+    "input": {
+      "address": {
+        "address": "2200 N Milwaukee Ave"
+      },
+      "vintage": {
+        "isDefault": false,
+        "id": "410",
+        "vintageName": "Census2010_Current",
+        "vintageDescription": "Census2010 Vintage - Current Benchmark"
+      },
+      "benchmark": {
+        "isDefault": true,
+        "benchmarkDescription": "Public Address Ranges - Current Benchmark",
+        "id": "4",
+        "benchmarkName": "Public_AR_Current"
+      }
+    },
+    "addressMatches": []
+  }
+}

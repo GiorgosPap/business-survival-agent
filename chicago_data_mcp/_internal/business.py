@@ -4,10 +4,8 @@ from datetime import date
 
 from chicago_data_mcp._internal.db import Database
 from chicago_data_mcp.config import Matching
-from chicago_data_mcp.mcp_result import ToolFailure
+from chicago_data_mcp.mcp_result import MAX_CANDIDATES, ToolFailure
 from contracts import BusinessCandidate, BusinessUi, FindBusinessResult, ToolError
-
-MAX_CANDIDATES = 5
 
 
 async def find_business(

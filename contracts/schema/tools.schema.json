@@ -2,10 +2,12 @@
   "contract_version": "1.2.0",
   "tools": {
     "resolve_location": {
-      "description_version": 1,
+      "description_version": 2,
       "args": {
         "properties": {
           "address": {
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Address",
             "type": "string"
           }

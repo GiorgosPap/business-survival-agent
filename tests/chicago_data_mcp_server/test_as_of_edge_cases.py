@@ -61,7 +61,7 @@ def test_the_lookalike_pool_holds_only_openings_with_a_known_outcome(conn):
 
 
 def test_an_unmasked_tract_reports_its_own_rideshare_figure(conn):
-    assert _rideshare(conn, "17031211700", AS_OF) == [{"trips_per_km2_month": 120.5, "fallback": None}]
+    assert _rideshare(conn, "17031221400", AS_OF) == [{"trips_per_km2_month": 120.5, "fallback": None}]
 
 
 def test_a_masked_tract_falls_back_to_its_community_area(conn):

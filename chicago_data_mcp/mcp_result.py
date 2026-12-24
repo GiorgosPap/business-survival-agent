@@ -7,6 +7,9 @@ from pydantic import BaseModel
 
 from contracts import ToolError
 
+# The most candidates an `AMBIGUOUS_MATCH` may carry (#28).
+MAX_CANDIDATES = 5
+
 
 class ToolFailure(Exception):
     """A domain answer that isn't a result ("outside Chicago", "no match"): carries the `ToolError` to send."""

@@ -105,9 +105,9 @@ async def test_a_domain_code_reaches_the_llm_unchanged_and_is_not_retried(make_h
 
 
 async def test_a_server_sent_invalid_argument_reaches_the_llm_with_its_hint(make_harness, chicago_data_mcp):
-    sent = tool_error("INVALID_ARGUMENT", "address is blank", hint="Pass a street address.")
+    sent = tool_error("INVALID_ARGUMENT", "as_of is after the latest loaded data", hint="Use an earlier as_of.")
     chicago_data_mcp.reply("resolve_location", sent)
-    model = ScriptedChatModel.of(tool_call("resolve_location", {"address": " "}), reply(), REFUSAL)
+    model = ScriptedChatModel.of(tool_call("resolve_location", {"address": "1200 N Milwaukee Ave"}), reply(), REFUSAL)
 
     result = await make_harness(model).run(QUESTION, as_of=AS_OF)
 

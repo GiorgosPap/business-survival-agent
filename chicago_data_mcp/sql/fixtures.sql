@@ -10,9 +10,9 @@ INSERT INTO community_areas (id, name) VALUES
     (24, 'West Town'),
     (28, 'Near West Side');
 
--- The one tract our fake Census responses resolve to (#28 geocoder fake).
+-- The one Chicago tract our recorded Census Geocoder responses resolve to (#28 geocoder fake).
 INSERT INTO tract_community_area (tract_geoid, community_area_id) VALUES
-    ('17031211700', 22),
+    ('17031221400', 22),
     -- A Tract whose rideshare figure the city masks (the masked-Tract edge case).
     ('17031230100', 23);
 
@@ -20,9 +20,9 @@ INSERT INTO businesses
     (business_id, legal_name, trading_name, category, address, location_h3, community_area_id, recorded_on, ended_recorded_on)
 VALUES
     -- An unambiguous match within its Community Area.
-    ('biz-joes-phones', 'Joseph Verdi LLC', 'Joe''s Phones', 'phones', '2200 N Milwaukee Ave', '8f2664ca1c98342', 22, '2019-01-01', NULL),
+    ('biz-joes-phones', 'Joseph Verdi LLC', 'Joe''s Phones', 'phones', '2200 N Milwaukee Ave', '8f2664ca106ad82', 22, '2019-01-01', NULL),
     -- Close enough in name to Joe's Phones to make a bare "Joe's Phone" query ambiguous.
-    ('biz-joes-phone-repair', 'JPR Inc', 'Joe''s Phone Repair', 'phones', '2210 N Milwaukee Ave', '8f2664ca1c9d85e', 22, '2020-01-01', NULL),
+    ('biz-joes-phone-repair', 'JPR Inc', 'Joe''s Phone Repair', 'phones', '2210 N Milwaukee Ave', '8f2664ca104515b', 22, '2020-01-01', NULL),
     -- The newest recording, so the latest data date is the day after (2026-01-02): invisible on
     -- its own recording date, visible on the latest data date (ADR 0001).
     ('biz-future-cafe', 'Future Holdings LLC', 'Future Cafe', 'cafes', '1200 N Western Ave', '8f2664cae54a656', 23, '2026-01-01', NULL),
@@ -72,7 +72,7 @@ INSERT INTO stub_licence_terms (business_id, status, term_start, term_end, recor
     ('biz-fullerton-pizza', 'issued', '2025-02-01', '2027-01-31', '2025-01-15');
 
 INSERT INTO stub_rideshare_tract (tract_geoid, trips_per_km2_month) VALUES
-    ('17031211700', 120.5),
+    ('17031221400', 120.5),
     ('17031230100', NULL);
 
 INSERT INTO stub_rideshare_community_area (community_area_id, trips_per_km2_month) VALUES

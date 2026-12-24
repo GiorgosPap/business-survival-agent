@@ -14,4 +14,4 @@ RUN uv sync --locked --no-dev
 
 EXPOSE 8001
 
-CMD ["uv", "run", "python", "-m", "chicago_data_mcp.main"]
+CMD ["uv", "run", "--no-sync", "python", "-m", "chicago_data_mcp.main"]

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from chicago_data_mcp.mcp_result import ToolFailure
+from chicago_data_mcp.mcp_result import MAX_CANDIDATES, ToolFailure
 from contracts import ToolError
 
 # The Census Bureau's ID for the City of Chicago. Its name in the response is "Chicago city", not "Chicago".
@@ -43,14 +43,25 @@ class CensusGeocoder:
                 ToolError(
                     code="ADDRESS_NOT_FOUND",
                     message="the geocoder found no match for the address given",
-                    hint="Ask the user to rephrase the address, e.g. with a ZIP code.",
+                    hint="Ask the user to rephrase the address, with its city or ZIP code.",
                 )
             )
-        match = matches[0]
-        geographies = match["geographies"]
-        places = geographies.get("Incorporated Places", [])
-        if not any(place.get("GEOID") == CHICAGO_PLACE_GEOID for place in places):
+        in_chicago: dict[str, dict] = {}
+        for match in filter(_is_in_chicago, matches):
+            in_chicago.setdefault(match["matchedAddress"], match)
+        if not in_chicago:
             raise ToolFailure(ToolError(code="OUTSIDE_CHICAGO", message="the address given is outside Chicago"))
+        if len(in_chicago) > 1:
+            raise ToolFailure(
+                ToolError(
+                    code="AMBIGUOUS_MATCH",
+                    message="several Chicago addresses fit the address given",
+                    hint="Ask the user which address they meant.",
+                    candidates=[{"matched_address": address} for address in list(in_chicago)[:MAX_CANDIDATES]],
+                )
+            )
+        [match] = in_chicago.values()
+        geographies = match["geographies"]
         tracts = geographies.get("Census Tracts", [])
         if not tracts:
             raise ToolFailure(ToolError(code="INTERNAL", message="the geocoder match has no census tract"))
@@ -61,3 +72,8 @@ class CensusGeocoder:
             lng=float(coordinates["x"]),
             tract_2010=tracts[0]["GEOID"],
         )
+
+
+def _is_in_chicago(match: dict) -> bool:
+    places = match["geographies"].get("Incorporated Places", [])
+    return any(place.get("GEOID") == CHICAGO_PLACE_GEOID for place in places)
