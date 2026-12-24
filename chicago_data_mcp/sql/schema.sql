@@ -91,16 +91,13 @@ CREATE FUNCTION community_area_for_tract_as_of(tract TEXT, as_of DATE) RETURNS T
     WHERE tract_community_area.tract_geoid = tract;
 $$ LANGUAGE sql STABLE;
 
--- The filter parameter is `p_community_area_id`, not `community_area_id`: a same-named parameter
--- is shadowed by the `businesses.community_area_id` column in a plain SQL function, which would
--- silently turn the filter into a no-op.
---
 -- The `%` operator can use the trigram indexes; comparing similarity() with a number reads every row.
 -- It takes its threshold from a setting, made here for this transaction only.
 --
 -- The status comes from the licences visible on `as_of`, never from `ended_recorded_on`, which knows of
--- renewals recorded later. An expired licence stays active for the late-renewal days; a cancelled or
--- revoked one ends at once.
+-- renewals recorded later. An expired licence stays active for the late-renewal days, but a cancelled
+-- or revoked one ends at once, and so does one that a C_LOC has moved to another site. A licence whose
+-- term has not started yet counts as active, because it has not ended.
 CREATE FUNCTION find_business_as_of(
     name_query TEXT, p_community_area_id INT, p_min_score REAL, p_late_renewal_days INT, as_of DATE
 )
@@ -116,6 +113,17 @@ BEGIN
                     AND licences.recorded_on < as_of
                     AND licences.term_end >= as_of - p_late_renewal_days
                     AND (licences.ended_on IS NULL OR licences.ended_on >= as_of)
+                    AND NOT EXISTS (
+                        SELECT 1 FROM licences AS move
+                        WHERE move.application_type = 'C_LOC'
+                            AND move.account_number = licences.account_number
+                            AND move.business_id <> licences.business_id
+                            AND move.licence_code = licences.licence_code
+                            AND move.recorded_on < as_of
+                            AND move.term_start <= as_of
+                            AND move.term_start > licences.term_start
+                            AND move.term_start <= licences.term_end + 30
+                    )
             ) THEN 'active'
             ELSE 'ended'
         END AS status_on_as_of,

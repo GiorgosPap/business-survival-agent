@@ -137,6 +137,7 @@
       "args": {
         "properties": {
           "name_query": {
+            "minLength": 1,
             "title": "Name Query",
             "type": "string"
           },

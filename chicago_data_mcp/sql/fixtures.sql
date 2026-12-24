@@ -28,8 +28,8 @@ VALUES
     ('biz-future-cafe', 'Future Holdings LLC', 'Future Cafe', 'cafes', '1200 N Western Ave', '8f2664cae54a656', 23, '2026-01-01', NULL),
     -- Recorded on 2025-07-01: invisible on that as_of, visible from the next day.
     ('biz-humboldt-bakery', 'Humboldt Bakery LLC', 'Humboldt Bakery', 'restaurants', '1300 N California Ave', '8f2664cae54a700', 23, '2025-07-01', NULL),
-    -- Its ending is recorded on 2025-12-01, after the early test as_of, so it must still read 'active'
-    -- then and on 2025-12-01 itself, and 'ended' from the next day (the backdated-ending edge case).
+    -- Its licence is cancelled on 2025-12-01, after the early test as_of, so it must still read 'active'
+    -- then and on 2025-12-01 itself, and 'ended' from the next day.
     ('biz-logan-diner', 'Logan Diner Inc', 'Logan Diner', 'restaurants', '2400 N Milwaukee Ave', '8f2664ca1c9e95e', 22, '2015-01-01', '2025-12-01'),
     -- Unambiguous alone, but name-ambiguous with Bright Lights Cafe below unless filtered by Community Area.
     ('biz-bright-light-cafe', 'Bright Light Cafe LLC', 'Bright Light Cafe', 'cafes', '3400 N Broadway', '8f2664c16310c1b', 6, '2018-01-01', NULL),

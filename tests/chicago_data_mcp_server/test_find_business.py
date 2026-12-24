@@ -113,7 +113,7 @@ async def test_a_business_becomes_visible_the_day_after_its_recording_date(chica
     assert payload["business_id"] == "biz-humboldt-bakery"
 
 
-async def test_a_backdated_ending_recorded_after_as_of_still_reads_active(chicago_data_mcp):
+async def test_an_ending_recorded_after_as_of_still_reads_active(chicago_data_mcp):
     ok, payload = await chicago_data_mcp.call("find_business", {"name_query": "Logan Diner"}, qc())
 
     assert ok
@@ -156,6 +156,15 @@ async def test_a_community_area_outside_1_to_77_is_rejected_as_invalid_argument(
     assert "78" not in str(payload)
 
 
+@pytest.mark.parametrize("name_query", ["", "   "])
+async def test_a_blank_name_is_rejected_as_invalid_argument(chicago_data_mcp, name_query):
+    ok, payload = await chicago_data_mcp.call("find_business", {"name_query": name_query}, qc())
+
+    assert not ok
+    assert payload["code"] == "INVALID_ARGUMENT"
+    assert [f["field"] for f in payload["fields"]] == ["name_query"]
+
+
 async def test_the_name_query_never_appears_in_an_error(chicago_data_mcp):
     for name_query in ("Zzyzx Nonexistent Business", "Starbrew Coffee"):
         ok, payload = await chicago_data_mcp.call("find_business", {"name_query": name_query}, qc())
@@ -190,6 +199,9 @@ async def test_a_large_chain_gives_5_candidates_with_the_active_site_first(chica
         # Revoked on 2024-03-15: no renewal to wait for.
         ("Zephyr Roasters", date(2024, 3, 15), "active"),
         ("Zephyr Roasters", date(2024, 3, 16), "ended"),
+        # A Relocation: its licence at the new site starts on 2022-11-01, while the old term still runs.
+        ("Velvet Hem", date(2022, 10, 31), "active"),
+        ("Velvet Hem", date(2022, 11, 1), "ended"),
     ],
 )
 async def test_the_status_comes_from_the_licences_recorded_before_as_of(chicago_data_mcp, name, as_of, status):
