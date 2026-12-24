@@ -1,6 +1,6 @@
 from harness._internal.budget import Limits
 from harness._internal.failures import Failure
-from harness.agent.prompts import Prompts, UnknownPromptVersion
+from harness.agent.prompts import Prompts, UnknownPromptVersion, prompt_hash
 from harness.agent.result import Answer, RunResult, ToolCallRecord, Usage
 from harness.config import Config, RoleModel, init_role_model
 from harness.harness import ContractMismatch, Harness
@@ -21,4 +21,5 @@ __all__ = [
     "Usage",
     "ask_json",
     "init_role_model",
+    "prompt_hash",
 ]

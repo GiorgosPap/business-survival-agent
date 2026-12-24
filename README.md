@@ -248,12 +248,14 @@ They run on your computer, not in CI. You cannot run them yet: they need these p
 1. Make the eval sets one time, and commit them: `uv run python -m evals.build_sets`.
 2. Try the eval on 50 Openings: `uv run python -m evals.agent --set dev-50`. The result is `reports/agent-dev-50.md`.
 3. Start the real eval on 500 Openings: `uv run python -m evals.agent`. It takes approximately 17 hours. If it stops, start it again: it continues.
+   After three failures in a row that look like an outage, it stops itself.
 4. Label 150 answers: `uv run python -m judge.label`. The judge does not run before you complete this step.
 5. Do step 3 again. The judge runs, and the result is `reports/agent.md` and `reports/agent.json`.
 
 `evals/cache/` keeps the completed work. A different prompt, model or budget starts new work.
-A new `models-mcp` model or new data does not. In that case, remove `evals/cache/` first.
+A new `models-mcp` model or new data does not start new work. In that case, remove `evals/cache/` first.
 To try a different judge, set `JUDGE_MODEL`.
+The thinking and temperature settings of the evals apply only to Ollama models.
 
 ### Package structure
 
@@ -264,6 +266,7 @@ harness/
   __init__.py      entry point: Harness, Config, Answer
   harness.py       the Harness class: one Run from start to end
   config.py        the settings
+  structured.py    one LLM call outside a Run, with a JSON reply
   tracing.py       the export to Langfuse
   evidentrace.py   the export to Evidentrace
   comparators/     the figure checks

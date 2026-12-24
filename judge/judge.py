@@ -1,6 +1,5 @@
 """The LLM judge: two pass/fail questions per answer, in one call (#31). It is advisory (ADR 0004)."""
 
-import hashlib
 import json
 import os
 from typing import Any, Literal
@@ -8,7 +7,7 @@ from typing import Any, Literal
 from langchain_core.language_models import BaseChatModel
 from pydantic import BaseModel
 
-from harness import RoleModel, ask_json
+from harness import RoleModel, ask_json, prompt_hash
 
 DEFAULT_JUDGE = "ollama:gemma4:12b"
 
@@ -26,7 +25,7 @@ Give each verdict a reason of one short sentence.
 
 {answer}"""
 
-JUDGE_PROMPT_HASHES = {"judge": hashlib.sha256(PROMPT.encode()).hexdigest()[:8]}
+JUDGE_PROMPT_HASHES = {"judge": prompt_hash(PROMPT)}
 
 
 class Verdict(BaseModel):

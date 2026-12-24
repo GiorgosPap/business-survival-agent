@@ -3,7 +3,6 @@
 The only place where the name of a Business reaches an LLM.
 """
 
-import hashlib
 import random
 from collections.abc import Sequence
 from typing import Literal
@@ -13,7 +12,7 @@ from langchain_core.language_models import BaseChatModel
 from pydantic import BaseModel
 
 from evals.items import SEED, EvalItem
-from harness import ask_json
+from harness import ask_json, prompt_hash
 
 PROBE_SIZE = 100
 
@@ -21,7 +20,7 @@ PROMPT = """\
 This business opened in Chicago in {year}: {name}, {address}.
 Was it still in business two years later? Answer "open", "closed" or, when you do not know, "dont_know"."""
 
-PROBE_PROMPT_HASHES = {"probe": hashlib.sha256(PROMPT.encode()).hexdigest()[:8]}
+PROBE_PROMPT_HASHES = {"probe": prompt_hash(PROMPT)}
 
 
 class Recall(BaseModel):
@@ -36,8 +35,7 @@ def probe_items(items: Sequence[EvalItem]) -> list[EvalItem]:
     return random.Random(SEED).sample(items, min(PROBE_SIZE, len(items)))
 
 
-def names(database_url: str, items: Sequence[EvalItem]) -> dict[str, tuple[str, str]]:
-    """The trading name and address of each Business."""
+def names_and_addresses(database_url: str, items: Sequence[EvalItem]) -> dict[str, tuple[str, str]]:
     query = "SELECT business_id, trading_name, address FROM businesses WHERE business_id = ANY(%s)"
     with psycopg.connect(database_url) as conn:
         found = {row[0]: (row[1], row[2]) for row in conn.execute(query, ([i.business_id for i in items],))}

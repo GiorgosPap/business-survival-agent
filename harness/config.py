@@ -86,7 +86,7 @@ class Environment:
 
 ENVIRONMENTS: Mapping[str, Environment] = MappingProxyType(
     {
-        "local": Environment(prompt_versions={"gather_facts": 1, "write_answer": 1}),
+        "local": Environment(prompt_versions={"gather_facts": 2, "write_answer": 1}),
         "e2e": Environment(prompt_versions={"gather_facts": 1, "write_answer": 1}),
         "prod": Environment(prompt_versions={"gather_facts": 1, "write_answer": 1}),
     }

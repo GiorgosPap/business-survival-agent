@@ -14,7 +14,7 @@ VALUES = {**dict.fromkeys(FEATURES, 3), "past_survival_150": None, "busy_cta": 1
 
 
 async def test_the_forecast_is_the_probability_in_the_reply():
-    assert await forecast(ScriptedChatModel.of(reply('{"p": 0.37}')), ITEM, 0.58, VALUES) == 0.37
+    assert (await forecast(ScriptedChatModel.of(reply('{"p": 0.37}')), ITEM, 0.58, VALUES)).p == 0.37
 
 
 async def test_the_model_sees_the_features_but_neither_the_business_nor_its_place():

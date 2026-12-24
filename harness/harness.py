@@ -55,6 +55,14 @@ class Harness:
         self._tools = tuple(name for name in TOOLS if name in served)
         self._latest_data_date = await self._servers.latest_data_date(self._config.data_date_server)
 
+    async def call_tool(
+        self, tool: str, args: dict[str, Any], *, as_of: date, exclude_business_ids: Iterable[str] = ()
+    ) -> dict[str, Any] | None:
+        """One tool call outside a Run, bound like one. None when the tool gives an error."""
+        query = QueryContext(as_of=as_of, exclude_business_ids=list(exclude_business_ids), run_id=uuid.uuid4().hex)
+        ok, payload = await self._servers.call(self._routing[tool], tool, args, query)
+        return payload if ok else None
+
     async def run(
         self,
         question: str,

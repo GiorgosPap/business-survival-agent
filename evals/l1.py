@@ -1,6 +1,5 @@
 """The L1 ablation: can the agent's LLM forecast as well as B2+N from the same features, with no tools (#31)?"""
 
-import hashlib
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -10,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from contracts import NeighbourhoodFeatures
 from evals.items import EvalItem
-from harness import ask_json
+from harness import ask_json, prompt_hash
 
 FEATURES_FILE = Path("data/out/features.parquet")
 
@@ -34,7 +33,7 @@ metres to the nearest train station.
 
 Reply with the probability of survival, "p", from 0.0 to 1.0."""
 
-L1_PROMPT_HASHES = {"l1": hashlib.sha256(PROMPT.encode()).hexdigest()[:8]}
+L1_PROMPT_HASHES = {"l1": prompt_hash(PROMPT)}
 
 
 class Forecast(BaseModel):
@@ -47,7 +46,7 @@ def _blank(value: Any) -> bool:
 
 async def forecast(
     model: BaseChatModel, item: EvalItem, category_average: float, features: Mapping[str, Any]
-) -> float | None:
+) -> Forecast | None:
     """None when the reply is not a probability, which the report counts."""
     lines = (f"- {name}: {'unknown' if _blank(features[name]) else features[name]}" for name in FEATURES)
     prompt = PROMPT.format(
@@ -56,8 +55,7 @@ async def forecast(
         category_average=category_average,
         features="\n".join(lines),
     )
-    reply = await ask_json(model, Forecast, prompt)
-    return reply and reply.p
+    return await ask_json(model, Forecast, prompt)
 
 
 def load_features(path: Path = FEATURES_FILE) -> dict[str, dict[str, Any]]:

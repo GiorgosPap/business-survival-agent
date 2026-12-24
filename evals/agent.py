@@ -8,23 +8,17 @@ import argparse
 import asyncio
 from datetime import UTC, datetime
 
-from pydantic import BaseModel
-
 from chicago_data_mcp.config import Settings
 from evals import l1, probe
 from evals.agreement import agreement
 from evals.items import DATASETS_DIR, EvalItem, read_items
 from evals.report import judge_rows, l1_rows, probe_rows, run_rows, write_report
-from evals.runs import RunRecord, recording_harness, run_item, runs_to_label
-from evals.store import Store
+from evals.runs import RunRecord, looks_down, recording_harness, run_item, runs_to_label
+from evals.store import Store, Unavailable
 from harness import Config, Prompts, RoleModel, init_role_model
 from judge import JUDGE_PROMPT_HASHES, Judgement, judge_answer, judge_model, read_labels
 
 LABELLED_SET = "val-500"
-
-
-class L1Forecast(BaseModel):
-    p: float
 
 
 def _model_settings(model: RoleModel) -> dict:
@@ -38,7 +32,7 @@ def run_store(set_name: str, config: Config) -> Store[RunRecord]:
         "models": {role: _model_settings(model) for role, model in config.models.items()},
         "limits": [limits.tool_calls, limits.time_s, limits.tokens, limits.cost_usd],
     }
-    return Store(set_name, "runs", RunRecord, settings)
+    return Store(set_name, "runs", RunRecord, settings, looks_down)
 
 
 async def _agent_runs(set_name: str, items: list[EvalItem], config: Config) -> list[RunRecord]:
@@ -56,27 +50,27 @@ async def _judgements(set_name: str, records: list[RunRecord]) -> dict[str, Judg
     return await store.fill(answers, lambda run_id: judge_answer(model, answers[run_id]))
 
 
-async def _l1_forecasts(set_name: str, records: list[RunRecord], agent_model: RoleModel) -> dict[str, float | None]:
+async def _l1_forecasts(
+    set_name: str, records: list[RunRecord], agent_model: RoleModel, features: dict[str, dict]
+) -> dict[str, float | None]:
     settings = agent_model.with_ollama(reasoning=True, temperature=0)
     model = init_role_model(settings)
-    features = l1.load_features()
-    # One figure per category, the same in every Run, so an Opening whose own Run failed has one too.
     averages = {r.item.category: r.category_average for r in records if r.category_average is not None}
     items = {r.item.business_id: r.item for r in records if r.item.category in averages}
 
-    async def ask(key: str) -> L1Forecast | None:
-        p = await l1.forecast(model, items[key], averages[items[key].category], features[key])
-        return None if p is None else L1Forecast(p=p)
+    async def ask(key: str) -> l1.Forecast | None:
+        return await l1.forecast(model, items[key], averages[items[key].category], features[key])
 
-    store = Store(set_name, "l1", L1Forecast, [_model_settings(settings), l1.L1_PROMPT_HASHES])
+    store = Store(set_name, "l1", l1.Forecast, [_model_settings(settings), l1.L1_PROMPT_HASHES])
     return {key: found and found.p for key, found in (await store.fill(items, ask)).items()}
 
 
-async def _recalls(set_name: str, items: list[EvalItem], agent_model: RoleModel) -> dict[str, probe.Recall | None]:
+async def _recalls(
+    set_name: str, items: list[EvalItem], agent_model: RoleModel, named: dict[str, tuple[str, str]]
+) -> dict[str, probe.Recall | None]:
     settings = agent_model.with_ollama(reasoning=False, temperature=0)
     model = init_role_model(settings)
     by_id = {item.business_id: item for item in items}
-    named = probe.names(Settings().database_url, items)
     store = Store(set_name, "probe", probe.Recall, [_model_settings(settings), probe.PROBE_PROMPT_HASHES])
     return await store.fill(by_id, lambda key: probe.recall(model, by_id[key], *named[key]))
 
@@ -100,6 +94,11 @@ async def evaluate(set_name: str) -> None:
     items = read_items(DATASETS_DIR / f"{set_name}.csv")
     agent_model = config.models["write_answer"]
     probed = probe.probe_items(items)
+    # Read now, so that a missing row stops the eval here and not after a night of Runs.
+    named = probe.names_and_addresses(Settings().database_url, probed)
+    features = l1.load_features()
+    if without := [i.business_id for i in items if i.business_id not in features]:
+        raise SystemExit(f"{len(without)} Openings have no row in {l1.FEATURES_FILE}, such as {without[0]}")
 
     records = await _agent_runs(set_name, items, config)
     rows = run_rows(records, Prompts(config.prompt_versions).hashes)
@@ -111,8 +110,8 @@ async def evaluate(set_name: str) -> None:
     else:
         judgements = await _judgements(set_name, records)
         rows += judge_rows(judgements, agreement(labels, judgements), JUDGE_PROMPT_HASHES)
-    rows += l1_rows(records, await _l1_forecasts(set_name, records, agent_model), l1.L1_PROMPT_HASHES)
-    rows += probe_rows(probed, await _recalls(set_name, probed, agent_model), probe.PROBE_PROMPT_HASHES)
+    rows += l1_rows(records, await _l1_forecasts(set_name, records, agent_model, features), l1.L1_PROMPT_HASHES)
+    rows += probe_rows(probed, await _recalls(set_name, probed, agent_model, named), probe.PROBE_PROMPT_HASHES)
 
     summary = {
         "set": set_name,
@@ -131,4 +130,7 @@ async def evaluate(set_name: str) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--set", choices=["dev-50", LABELLED_SET], default=LABELLED_SET)
-    asyncio.run(evaluate(parser.parse_args().set))
+    try:
+        asyncio.run(evaluate(parser.parse_args().set))
+    except Unavailable as e:
+        raise SystemExit(f"Stopped: {e}\nCheck Ollama and the MCP servers, then run the same command again.") from e

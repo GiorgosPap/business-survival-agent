@@ -20,10 +20,10 @@ class RunRecord(BaseModel):
     item: EvalItem
     run_id: str
     # The answer kind, or the reason of a couldn't-finish.
-    result: str
+    ending: str
     answered: bool
     p: float | None = None
-    # B2+N's own figures for this Opening: they are there even when the Run did not finish.
+    # B2+N's own figures, whatever the agent did.
     model_p: float | None = None
     category_average: float | None = None
     judged: JudgedAnswer | None = None
@@ -52,16 +52,15 @@ def recording_harness(config: Config) -> tuple[Harness, TraceKeeper]:
     return Harness(replace(config, evidentrace=lambda: keeper)), keeper
 
 
-def _model_score(item: EvalItem, tool_calls: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """What `score_openings` last said about this Opening. A score for another site or category does not count."""
-    scores = [
-        opening
-        for call in tool_calls
-        if call["ok"] and call["tool"] == "score_openings"
-        for opening in call["result"]["openings"]
-        if (opening["location"], opening["category"]) == (item.h3_cell, item.category)
-    ]
-    return scores[-1] if scores else None
+async def _model_score(harness: Harness, item: EvalItem) -> dict[str, Any] | None:
+    """Asked directly, so that L1 and B2+N compare on every Opening, not only on those where the agent did well."""
+    result = await harness.call_tool(
+        "score_openings",
+        {"openings": [{"location": item.h3_cell, "category": item.category}]},
+        as_of=item.opening_date,
+        exclude_business_ids=[item.business_id],
+    )
+    return result and result["openings"][0]
 
 
 def _judged(trace: dict[str, Any], explanation: dict[str, Any]) -> JudgedAnswer:
@@ -81,13 +80,14 @@ def _judged(trace: dict[str, Any], explanation: dict[str, Any]) -> JudgedAnswer:
 async def run_item(harness: Harness, traces: TraceKeeper, item: EvalItem) -> RunRecord:
     """Asks about the Opening as of its own opening date, with the Business itself hidden."""
     result = await harness.run(item.question, as_of=item.opening_date, exclude_business_ids=[item.business_id])
+    # The harness ships the trace before `run` returns, and Runs go one at a time.
     trace = traces.last
     answer = result.answer
-    score = _model_score(item, trace["tool_calls"])
+    score = await _model_score(harness, item)
     record = RunRecord(
         item=item,
         run_id=result.run_id,
-        result=trace["outcome"],
+        ending=trace["outcome"],
         answered=answer is not None,
         model_p=score and score["p"],
         category_average=score and score["category_average"]["value"],
@@ -96,7 +96,8 @@ async def run_item(harness: Harness, traces: TraceKeeper, item: EvalItem) -> Run
         tokens=result.usage.tokens,
         wall_ms=result.usage.wall_ms,
     )
-    if answer is None:
+    # A refusal has no figures and no probability, so it would pass both checks for free.
+    if answer is None or answer.kind == "refusal":
         return record
     numbers_ok, numbers_detail = claim_figures.match(trace["claims"])
     card = answer.prediction
@@ -109,6 +110,11 @@ async def run_item(harness: Harness, traces: TraceKeeper, item: EvalItem) -> Run
             "numbers_detail": numbers_detail,
         }
     )
+
+
+def looks_down(record: RunRecord) -> bool:
+    """The model or a server could not be reached. Two failed tool calls mean the LLM itself ended the Run."""
+    return record.ending in {"model_error", "tool_unavailable", "harness_error"} and record.failed_tool_calls < 2
 
 
 def runs_to_label(records: Sequence[RunRecord]) -> list[RunRecord]:
