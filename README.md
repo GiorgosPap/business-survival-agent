@@ -36,6 +36,9 @@ The graph has no classifier, no planner and no other agents.
 caller (API or eval script)
    │ run(question, as_of, exclude_business_ids, thread_id)
    ▼
+Harness.run: makes the QueryContext, starts the graph
+   │
+   ▼
 bind_context ─► gather_facts ⇄ tools ─► write_answer ─► validate ─► assemble ─► END
                 (agent)        │        (agent)            │
                                │                           └─ invalid ─► couldn't-finish
@@ -46,17 +49,21 @@ bind_context ─► gather_facts ⇄ tools ─► write_answer ─► validate �
               ▼                ▼                ▼
       chicago-data-mcp     places-mcp       models-mcp
       licences,            Busyness         Survival Probability,
-      Neighbours,          (tools come      Lookalikes
-      address lookup       with #28)
+      street history,      (planned, #61)   Lookalikes
+      address lookup                        (planned, #60)
 ```
 
-1. `bind_context` starts the Run. It sets the As-of Date and the run ID.
+1. `bind_context` prepares the messages: the prompt, the earlier answers of the Conversation and the question. It removes the earlier tool results.
 2. `gather_facts` is the agent. It selects a tool or stops.
 3. `tools` is the harness. It sends each call to the correct server. It gives the result back to the agent.
 4. `gather_facts` and `tools` loop until the agent stops.
 5. `write_answer` is the agent. It writes the explanation: one headline, claims and follow-ups.
 6. `validate` checks the explanation. If the check fails, the Run stops with `invalid_answer`.
-7. `assemble` makes the card from the explanation and the tool results.
+7. `assemble` makes the card from the explanation and the tool results. If the card is not correct, the Run stops with `invalid_answer`.
+
+`gather_facts`, `tools` and `write_answer` can also stop the Run as a couldn't-finish.
+Examples: a budget limit, a model error, or an MCP server that does not answer.
+The diagram does not show these exits.
 
 ### Prompt versions
 
@@ -80,7 +87,7 @@ An unknown environment or version, a variable with an incorrect value, or a host
 
 ### Where the As-of Date is bound
 
-The harness binds the As-of Date one time, in `bind_context`.
+The harness binds the As-of Date one time, in `Harness.run`, before the graph starts.
 The As-of Date, the excluded business IDs and the run ID make the **QueryContext**.
 
 - The harness keeps the QueryContext in the LangGraph runtime context. It is not in the graph state.
@@ -140,7 +147,7 @@ The tests run it with a fake chat model and stub MCP servers.
 | Langfuse and Evidentrace traces. The `contract_version` check at start-up. | |
 | Models per role in config: Ollama, Anthropic or OpenAI | |
 | The Runs API (`api/`): `POST /runs`, the SSE event stream, and the events of each Run in memory | |
-| The Ask page in `ui/`: the question box, the step list and the prediction verdict ([#69](https://github.com/GiorgosPap/business-survival-agent/issues/69)) | The other parts of the UI ([#29](https://github.com/GiorgosPap/business-survival-agent/issues/29)) |
+| The UI (`ui/`): the question box, the step list, the map, the prediction and history cards, Conversations, the About page and the replay demo | The comparison and refusal cards ([#70](https://github.com/GiorgosPap/business-survival-agent/issues/70)), the area search map ([#71](https://github.com/GiorgosPap/business-survival-agent/issues/71)), the recorded demo Runs ([#72](https://github.com/GiorgosPap/business-survival-agent/issues/72)) and the Evals page ([#31](https://github.com/GiorgosPap/business-survival-agent/issues/31)) |
 
 | Built (chicago-data-mcp, [#28](https://github.com/GiorgosPap/business-survival-agent/issues/28)) | Planned |
 |---|---|
