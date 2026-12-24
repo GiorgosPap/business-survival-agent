@@ -254,7 +254,17 @@ They run on your computer, not in CI. You cannot run them yet: they need these p
 
 `evals/cache/` keeps the completed work. A different prompt, model or budget starts new work.
 A new `models-mcp` model or new data does not start new work. In that case, remove `evals/cache/` first.
-To try a different judge, set `JUDGE_MODEL`.
+To try a different judge, set `JUDGE_MODEL`. To try a different version of its prompt, set `JUDGE_PROMPT_VERSION`.
+Then do step 3 again. Only the judge runs again: the agent Runs and your labels stay.
+
+To change the judge prompt:
+
+1. Copy the file of the last version in `judge/prompts/`, for example `judge_v1.py` to `judge_v2.py`. Change the text in the copy.
+2. Add the version to `VERSIONS` in `judge/prompts/__init__.py`, and its hash to `tests/test_judge.py`.
+3. To make it the default, change `judge_prompt_version` in `judge/config.py`.
+
+Do not change the text of a version that is in use. A test fails if you do.
+
 The thinking and temperature settings of the evals apply only to Ollama models.
 
 ### Package structure

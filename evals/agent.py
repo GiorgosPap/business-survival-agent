@@ -16,7 +16,7 @@ from evals.report import judge_rows, l1_rows, probe_rows, run_rows, write_report
 from evals.runs import RunRecord, looks_down, recording_harness, run_item, runs_to_label
 from evals.store import Store, Unavailable
 from harness import Config, Prompts, RoleModel, init_role_model
-from judge import JUDGE_PROMPT_HASHES, Judgement, judge_answer, judge_model, read_labels
+from judge import JudgeConfig, Judgement, judge_answer, read_labels
 
 LABELLED_SET = "val-500"
 
@@ -42,12 +42,11 @@ async def _agent_runs(set_name: str, items: list[EvalItem], config: Config) -> l
     return list(done.values())
 
 
-async def _judgements(set_name: str, records: list[RunRecord]) -> dict[str, Judgement | None]:
-    settings = judge_model()
-    model = init_role_model(settings)
+async def _judgements(set_name: str, records: list[RunRecord], judge: JudgeConfig) -> dict[str, Judgement | None]:
+    model = init_role_model(judge.model)
     answers = {r.run_id: r.judged for r in records if r.judged}
-    store = Store(set_name, "judge", Judgement, [_model_settings(settings), JUDGE_PROMPT_HASHES])
-    return await store.fill(answers, lambda run_id: judge_answer(model, answers[run_id]))
+    store = Store(set_name, "judge", Judgement, [_model_settings(judge.model), judge.prompt_hashes])
+    return await store.fill(answers, lambda run_id: judge_answer(model, judge, answers[run_id]))
 
 
 async def _l1_forecasts(
@@ -89,6 +88,7 @@ def _missing_inputs(set_name: str, config: Config) -> list[str]:
 
 async def evaluate(set_name: str) -> None:
     config = Config()
+    judge = JudgeConfig()
     if missing := _missing_inputs(set_name, config):
         raise SystemExit("\n".join(["The eval cannot start. Missing:", *(f"- {m}" for m in missing)]))
     items = read_items(DATASETS_DIR / f"{set_name}.csv")
@@ -108,8 +108,8 @@ async def evaluate(set_name: str) -> None:
     if set_name == LABELLED_SET and unlabelled:
         pending.append(f"the judge: {len(unlabelled)} Runs need a blind label first (`python -m judge.label`)")
     else:
-        judgements = await _judgements(set_name, records)
-        rows += judge_rows(judgements, agreement(labels, judgements), JUDGE_PROMPT_HASHES)
+        judgements = await _judgements(set_name, records, judge)
+        rows += judge_rows(judgements, agreement(labels, judgements), judge.prompt_hashes)
     rows += l1_rows(records, await _l1_forecasts(set_name, records, agent_model, features), l1.L1_PROMPT_HASHES)
     rows += probe_rows(probed, await _recalls(set_name, probed, agent_model, named), probe.PROBE_PROMPT_HASHES)
 
@@ -117,7 +117,8 @@ async def evaluate(set_name: str) -> None:
         "set": set_name,
         "date": datetime.now(UTC).date().isoformat(),
         **{role: model.model for role, model in config.models.items()},
-        "judge": judge_model().model,
+        "judge": judge.model.model,
+        "judge_prompt_version": judge.prompt_version,
     }
     # A debugging report never replaces the real one.
     name = "agent" if set_name == LABELLED_SET else f"agent-{set_name}"

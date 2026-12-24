@@ -1,31 +1,13 @@
 """The LLM judge: two pass/fail questions per answer, in one call (#31). It is advisory (ADR 0004)."""
 
 import json
-import os
 from typing import Any, Literal
 
 from langchain_core.language_models import BaseChatModel
 from pydantic import BaseModel
 
-from harness import RoleModel, ask_json, prompt_hash
-
-DEFAULT_JUDGE = "ollama:gemma4:12b"
-
-PROMPT = """\
-You check an answer that an assistant wrote about a business opening in Chicago. You see the question, the answer \
-and the tool results the answer cites. Judge only the wording. Do not judge whether the prediction is right.
-
-grounded: "pass" when every sentence says what its cited tool result says. "fail" when any sentence says something \
-that its cited result does not say, or gives a cause that the result does not give.
-
-consistent: "pass" when the wording fits the probability "p" and its "interval". "fail" when it does not. \
-For example, "likely to survive" fails at p = 0.41, and "certain" fails when the interval is wide.
-
-Give each verdict a reason of one short sentence.
-
-{answer}"""
-
-JUDGE_PROMPT_HASHES = {"judge": prompt_hash(PROMPT)}
+from harness import ask_json
+from judge.config import JudgeConfig
 
 
 class Verdict(BaseModel):
@@ -56,13 +38,6 @@ class JudgedAnswer(BaseModel):
         return "\n".join(lines)
 
 
-def judge_model() -> RoleModel:
-    """`JUDGE_MODEL` tries another model. The default is of another family than the agent."""
-    return RoleModel(os.environ.get("JUDGE_MODEL") or DEFAULT_JUDGE).with_ollama(
-        reasoning=False, num_ctx=16384, temperature=0
-    )
-
-
-async def judge_answer(model: BaseChatModel, answer: JudgedAnswer) -> Judgement | None:
+async def judge_answer(model: BaseChatModel, judge: JudgeConfig, answer: JudgedAnswer) -> Judgement | None:
     """None when the reply is not the JSON asked for, which the report counts."""
-    return await ask_json(model, Judgement, PROMPT.format(answer=answer.as_text()))
+    return await ask_json(model, Judgement, judge.template.format(answer=answer.as_text()))
