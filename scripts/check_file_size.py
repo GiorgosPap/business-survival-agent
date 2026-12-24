@@ -19,6 +19,8 @@ EXEMPT = [
     "data/*.csv",
     "data/*.json",
     "tests/*/census_responses/*",
+    # Edited by hand, but kept whole on purpose.
+    "PLAN.md",
 ]
 
 GENERAL = """\

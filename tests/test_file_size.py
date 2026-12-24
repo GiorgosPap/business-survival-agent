@@ -40,7 +40,7 @@ def test_a_file_at_the_limit_passes(repo):
         ("tests/test_a.py", "conftest.py"),
         ("ui/src/A.tsx", "child component"),
         ("ui/src/A.test.tsx", "UI tests:"),
-        ("PLAN.md", "`docs/`"),
+        ("GLOSSARY.md", "`docs/`"),
     ],
 )
 def test_a_file_over_the_limit_fails_with_guidance_for_its_kind(repo, path, guidance):
@@ -54,9 +54,9 @@ def test_a_file_over_the_limit_fails_with_guidance_for_its_kind(repo, path, guid
 
 @pytest.mark.parametrize(
     ("path", "content"),
-    [("uv.lock", b"x"), ("ui/public/data/runs/a.json", b"x"), ("picture.gif", b"\0")],
+    [("uv.lock", b"x"), ("ui/public/data/runs/a.json", b"x"), ("picture.gif", b"\0"), ("PLAN.md", b"x")],
 )
-def test_generated_and_binary_files_are_exempt(repo, path, content):
+def test_exempt_and_binary_files_pass(repo, path, content):
     _stage(repo, path, content * (LIMIT_BYTES * 2))
     assert _check(repo).returncode == 0
 
