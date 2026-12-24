@@ -6,6 +6,8 @@
       "args": {
         "properties": {
           "address": {
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Address",
             "type": "string"
           }

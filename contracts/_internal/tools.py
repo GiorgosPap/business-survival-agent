@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 CONTRACT_VERSION = "1.2.0"
 
@@ -34,7 +34,8 @@ class UiPart(BaseModel):
 
 
 class ResolveLocationArgs(BaseModel):
-    address: str
+    # The Census Geocoder answers HTTP 400 for an empty address or one over 100 characters.
+    address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
 class CommunityArea(BaseModel):

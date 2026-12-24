@@ -1,0 +1,126 @@
+{
+  "result": {
+    "addressMatches": [
+      {
+        "matchedAddress": "2200 N MILWAUKEE AVE, CHICAGO, IL, 60647",
+        "coordinates": {
+          "x": -87.693981402688,
+          "y": 41.920765017166
+        },
+        "geographies": {
+          "Incorporated Places": [
+            {
+              "NECTAPCI": "N",
+              "POP100": 2695598,
+              "GEOID": "1714000",
+              "CENTLAT": "+41.8367801",
+              "AREAWATER": 17590399,
+              "STATE": "17",
+              "BASENAME": "Chicago",
+              "OID": 27840197911298,
+              "LSADC": "25",
+              "PLACE": "14000",
+              "FUNCSTAT": "A",
+              "INTPTLAT": "+41.8375511",
+              "NAME": "Chicago city",
+              "OBJECTID": 23699,
+              "PLACECC": "C5",
+              "CENTLON": "-087.6845674",
+              "CBSAPCI": "Y",
+              "AREALAND": 588812619,
+              "INTPTLON": "-087.6818441",
+              "HU100": 1194337,
+              "PLACENS": "00428803",
+              "MTFCC": "G4110",
+              "UR": "U"
+            }
+          ],
+          "Census Tracts": [
+            {
+              "POP100": 3020,
+              "GEOID": "17031221400",
+              "CENTLAT": "+41.9208013",
+              "AREAWATER": 0,
+              "STATE": "17",
+              "BASENAME": "2214",
+              "OID": 20740197960327,
+              "LSADC": "CT",
+              "FUNCSTAT": "S",
+              "INTPTLAT": "+41.9208013",
+              "NAME": "Census Tract 2214",
+              "OBJECTID": 52838,
+              "TRACT": "221400",
+              "CENTLON": "-087.6945320",
+              "AREALAND": 355032,
+              "INTPTLON": "-087.6945320",
+              "HU100": 1288,
+              "MTFCC": "G5020",
+              "UR": "U",
+              "COUNTY": "031"
+            }
+          ]
+        }
+      },
+      {
+        "matchedAddress": "2200 N MILWAUKEE AVE, CHICAGO, IL, 60647",
+        "coordinates": {
+          "x": -87.7,
+          "y": 41.93
+        },
+        "geographies": {
+          "Incorporated Places": [
+            {
+              "NECTAPCI": "N",
+              "POP100": 2695598,
+              "GEOID": "1714000",
+              "CENTLAT": "+41.8367801",
+              "AREAWATER": 17590399,
+              "STATE": "17",
+              "BASENAME": "Chicago",
+              "OID": 27840197911298,
+              "LSADC": "25",
+              "PLACE": "14000",
+              "FUNCSTAT": "A",
+              "INTPTLAT": "+41.8375511",
+              "NAME": "Chicago city",
+              "OBJECTID": 23699,
+              "PLACECC": "C5",
+              "CENTLON": "-087.6845674",
+              "CBSAPCI": "Y",
+              "AREALAND": 588812619,
+              "INTPTLON": "-087.6818441",
+              "HU100": 1194337,
+              "PLACENS": "00428803",
+              "MTFCC": "G4110",
+              "UR": "U"
+            }
+          ],
+          "Census Tracts": [
+            {
+              "POP100": 3020,
+              "GEOID": "17031221400",
+              "CENTLAT": "+41.9208013",
+              "AREAWATER": 0,
+              "STATE": "17",
+              "BASENAME": "2214",
+              "OID": 20740197960327,
+              "LSADC": "CT",
+              "FUNCSTAT": "S",
+              "INTPTLAT": "+41.9208013",
+              "NAME": "Census Tract 2214",
+              "OBJECTID": 52838,
+              "TRACT": "221400",
+              "CENTLON": "-087.6945320",
+              "AREALAND": 355032,
+              "INTPTLON": "-087.6945320",
+              "HU100": 1288,
+              "MTFCC": "G5020",
+              "UR": "U",
+              "COUNTY": "031"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

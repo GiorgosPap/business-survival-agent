@@ -1,4 +1,4 @@
-"""A local fake of the US Census Geocoder (#28 Testing Decisions): replays 6 real responses, recorded 2026-12-23."""
+"""A local fake of the US Census Geocoder (#28 Testing Decisions): replays real responses, recorded 2026-12-23."""
 
 import contextlib
 import threading
@@ -14,17 +14,18 @@ OUTSIDE_CHICAGO_ADDRESS = "123 Madison St, Oak Park, IL"
 # The real geocoder matches no address that lacks a city or a ZIP code.
 NO_CITY_ADDRESS = "2200 N Milwaukee Ave"
 NO_MATCH_ADDRESS = "nonsense address nowhere"
-EMPTY_ADDRESS = ""
 # Western Ave has a 1200 North and a 1200 South.
 AMBIGUOUS_ADDRESS = "1200 Western Ave, Chicago, IL"
+# Not a real response: the in-Chicago one, cut down, with its match repeated at other coordinates.
+SAME_ADDRESS_TWICE = "2200 Milwaukee Ave, Chicago, IL"
 
 _RECORDED = {
     IN_CHICAGO_ADDRESS: "in_chicago.json",
     OUTSIDE_CHICAGO_ADDRESS: "outside_chicago.json",
     NO_CITY_ADDRESS: "no_city.json",
     NO_MATCH_ADDRESS: "no_match.json",
-    EMPTY_ADDRESS: "bad_address.json",
     AMBIGUOUS_ADDRESS: "ambiguous.json",
+    SAME_ADDRESS_TWICE: "same_address_twice.json",
 }
 
 _EXPECTED_PATH = "/geographies/onelineaddress"
@@ -43,7 +44,7 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_error(404, "not the request these responses were recorded from")
             return
         body = (RESPONSES_DIR / _RECORDED[address]).read_bytes()
-        self.send_response(400 if address == EMPTY_ADDRESS else 200)
+        self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

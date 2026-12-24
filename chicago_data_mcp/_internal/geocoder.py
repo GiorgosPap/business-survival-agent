@@ -4,13 +4,11 @@ from dataclasses import dataclass
 
 import httpx
 
-from chicago_data_mcp.mcp_result import ToolFailure
+from chicago_data_mcp.mcp_result import MAX_CANDIDATES, ToolFailure
 from contracts import ToolError
 
 # The Census Bureau's ID for the City of Chicago. Its name in the response is "Chicago city", not "Chicago".
 CHICAGO_PLACE_GEOID = "1714000"
-
-MAX_CANDIDATES = 5
 
 
 @dataclass(frozen=True)
@@ -38,15 +36,6 @@ class CensusGeocoder:
                 "format": "json",
             },
         )
-        # The Census answers 400 for an empty address or one over 100 characters.
-        if response.status_code == httpx.codes.BAD_REQUEST:
-            raise ToolFailure(
-                ToolError(
-                    code="INVALID_ARGUMENT",
-                    message="the geocoder refused the address given",
-                    hint="Pass one street address of 1 to 100 characters.",
-                )
-            )
         response.raise_for_status()
         matches = response.json()["result"]["addressMatches"]
         if not matches:
@@ -57,7 +46,9 @@ class CensusGeocoder:
                     hint="Ask the user to rephrase the address, with its city or ZIP code.",
                 )
             )
-        in_chicago = {match["matchedAddress"]: match for match in matches if _is_in_chicago(match)}
+        in_chicago: dict[str, dict] = {}
+        for match in filter(_is_in_chicago, matches):
+            in_chicago.setdefault(match["matchedAddress"], match)
         if not in_chicago:
             raise ToolFailure(ToolError(code="OUTSIDE_CHICAGO", message="the address given is outside Chicago"))
         if len(in_chicago) > 1:

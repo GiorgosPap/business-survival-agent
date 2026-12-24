@@ -1,15 +1,17 @@
 from datetime import date
 
+import pytest
+
 from contracts import QueryContext
 
 from .conftest import LATEST_DATA_DATE, qc
 from .fake_geocoder import (
     AMBIGUOUS_ADDRESS,
-    EMPTY_ADDRESS,
     IN_CHICAGO_ADDRESS,
     NO_CITY_ADDRESS,
     NO_MATCH_ADDRESS,
     OUTSIDE_CHICAGO_ADDRESS,
+    SAME_ADDRESS_TWICE,
 )
 
 
@@ -65,12 +67,20 @@ async def test_an_address_with_several_matches_is_ambiguous_and_lists_them(chica
     ]
 
 
-async def test_an_address_the_geocoder_refuses_is_an_invalid_argument(chicago_data_mcp):
-    ok, payload = await chicago_data_mcp.call("resolve_location", {"address": EMPTY_ADDRESS}, qc())
+async def test_the_first_of_two_matches_with_the_same_address_wins(chicago_data_mcp):
+    ok, payload = await chicago_data_mcp.call("resolve_location", {"address": SAME_ADDRESS_TWICE}, qc())
+
+    assert ok
+    assert payload["location"] == "8f2664ca106ad82"
+
+
+@pytest.mark.parametrize("address", ["", "   ", "1" * 101])
+async def test_an_empty_or_over_long_address_is_an_invalid_argument(chicago_data_mcp, address):
+    ok, payload = await chicago_data_mcp.call("resolve_location", {"address": address}, qc())
 
     assert not ok
     assert payload["code"] == "INVALID_ARGUMENT"
-    assert payload["hint"]
+    assert [problem["field"] for problem in payload["fields"]] == ["address"]
 
 
 async def test_a_call_without_a_query_context_is_rejected(chicago_data_mcp):
