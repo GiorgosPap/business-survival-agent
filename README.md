@@ -272,7 +272,7 @@ The thinking and temperature settings of the evals apply only to Ollama models.
 
 `npm install` in `ui/` turns on the hook in `.githooks/`. To turn it on without that, use
 `git config core.hooksPath .githooks`. The hook must take less than 3 seconds, thus it runs all the checks
-at the same time. Tests run only in CI.
+at the same time. The hook does not run the tests. CI runs them.
 
 The hook examines the staged version of the files, not the version on the disk. It shows only the checks that fail.
 
@@ -282,7 +282,8 @@ The hook examines the staged version of the files, not the version on the disk. 
 | `ruff format --check`. To format a file, use `uv run ruff format <file>` | A Python file | The staged files |
 | `ruff check` and `lint-imports` | A Python file or `pyproject.toml` | All Python code |
 | Biome, only for the format. To format a file, use `npm run format -- <file>` in `ui/` | Code, CSS or JSON in `ui/` | The staged files |
-| Oxlint and the TypeScript type check | Code, CSS or JSON in `ui/`, or `contracts/ts/` | All of `ui/` |
+| Oxlint | Code, CSS or JSON in `ui/`, or `contracts/ts/` | All of `ui/` |
+| The TypeScript type check | Code, CSS or JSON in `ui/`, or `contracts/ts/` | The files that `ui/tsconfig.json` includes |
 
 In a merge, the files that come unchanged from the other branch do not start a check.
 
