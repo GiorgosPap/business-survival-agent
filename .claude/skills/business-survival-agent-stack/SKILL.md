@@ -38,7 +38,7 @@ Long-running processes go in `run_in_background` Bash calls, never foreground. S
 
 | Piece | Start | Up when |
 |---|---|---|
-| Postgres | `docker start bsa-poc-pg` if that container exists: it holds the real data. If not, `docker compose up -d postgres` | `docker exec <container> pg_isready -U postgres -d chicago` succeeds |
+| Postgres | `scripts/db.sh`: it starts `chicago-business-db` on port 5435 and loads the real data if it is empty | it prints `is ready`, with about 249,000 businesses |
 | `chicago-data-mcp` | `uv run python -m chicago_data_mcp.main` | `localhost:8001/mcp` answers any HTTP code |
 | Ollama | `ollama serve` if `curl -s localhost:11434/api/tags` fails | the role models (see Models) are in `ollama list` |
 | `places-mcp`, `models-mcp` | their own entry point, once the package exists | the server URL answers any HTTP code |
@@ -60,9 +60,9 @@ Gotchas:
 - **API port:** wait for the log line, not for an HTTP answer. If the port is taken, uvicorn exits while the other process answers. Use a free port and start the UI with `API_URL=http://localhost:<port>`.
 - **UI port:** if 5173 is taken, Vite moves to the next free port. Give the user the URL Vite prints, never an assumed 5173.
 - **One UI per checkout:** Vite refuses to start a second dev server for `ui/`. Reuse the one that runs. `ps eww -o command= -p <pid> | tr ' ' '\n' | grep '^API_URL='` shows which API it calls (none: port 8000); start the API on that port.
-- **Do not run a plain `docker compose up`** while `bsa-poc-pg` or a local `chicago-data-mcp` runs: ports 5432 and 8001 clash. Never remove `bsa-poc-pg`.
-- **`bsa-poc-pg` keeps its data under `/private/tmp`**, so a reboot or a temp clean-up can delete it. If it then does not start or is empty, use `docker compose up -d postgres` and `uv run python -m data.build`.
-- **Is there data?** `docker exec <container> psql -U postgres -d chicago -Atc 'select count(*) from businesses'`. About 249,000 is the real data. If it is 0, report "up and empty" and offer `uv run python -m data.build` (it loads the newest snapshot in `data/raw/`; it replaces every row). With no snapshot, `uv run python -m data.ingest` comes first.
+- **Only Postgres runs in Docker.** Never remove `chicago-business-db` or its volume `chicago-business-data` unless the user asks.
+- **`chicago-business-test-db` on port 5436 is the test database** (`docker-compose.test.yml`), with made-up businesses. Never use it for a Run, and never run the tests against port 5435: they delete all the data.
+- **Is there data?** `docker exec chicago-business-db psql -U postgres -d chicago -Atc 'select count(*) from businesses'`. About 249,000 is the real data. If it is 0, run `scripts/db.sh`.
 - **A Run needs only `chicago-data-mcp`.** The harness connects to the servers in `SERVER_URLS` plus those with a `<SERVER>_URL` variable, and offers the model only the tools they serve. Every connected server must be up and match `CONTRACT_VERSION`, or every Run fails.
 - **Without `models-mcp`** a street history question gets an answer, and "will it survive?" gets a refusal. That is expected.
 - **The UI needs Node 22.** The default `node` can be older, and Vite does not start on it. Prepend the `.nvmrc` version's `bin` from `~/.nvm/versions/node/` to `PATH` in the same Bash call. If that version is not installed, report **missing tool** with `! nvm install 22`.
@@ -77,4 +77,4 @@ One table, with one row per piece: state (and whether it was reused or started),
 
 ## Tear down
 
-Stop only what you started: the background `uvicorn`, `npm run dev`, MCP server and `ollama serve` processes, and `docker stop bsa-poc-pg` if you started it (`docker compose down` if you used compose; add `-v` only when the user asks to wipe the data). Report the pieces that were already up and ask before stopping them. Confirm that each port you used no longer answers.
+Stop only what you started: the background `uvicorn`, `npm run dev`, MCP server and `ollama serve` processes, and `docker compose stop` if you started Postgres (`docker compose down -v` only when the user asks to wipe the data). Report the pieces that were already up and ask before stopping them. Confirm that each port you used no longer answers.

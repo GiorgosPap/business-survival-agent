@@ -1,4 +1,4 @@
-"""Runs chicago-data-mcp over streamable HTTP, for `docker compose up` (#28)."""
+"""Runs chicago-data-mcp over streamable HTTP (#28)."""
 
 import uvicorn
 
