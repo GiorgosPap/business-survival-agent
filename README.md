@@ -225,12 +225,13 @@ uv run pytest
 ```
 
 The `chicago-data-mcp` tests are the exception: they need a real Postgres.
-Set `TEST_DATABASE_URL` to an admin connection; the tests reset its schema and load
-`chicago_data_mcp/sql/` fresh each run.
+Start the test database, on port 5436. The tests reset its schema and load
+`chicago_data_mcp/sql/` fresh each run. To use another database, set `TEST_DATABASE_URL`, but
+never to the real one on port 5435: the tests delete all its data.
 
 ```
-docker run -d -p 55432:5432 -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=chicago postgis/postgis:16-3.4
-TEST_DATABASE_URL=postgresql://postgres:devpass@127.0.0.1:55432/chicago uv run pytest tests/chicago_data_mcp_server
+docker compose -f docker-compose.test.yml up -d --wait
+uv run pytest tests/chicago_data_mcp_server
 ```
 
 ### Run the evals
@@ -313,25 +314,25 @@ The check does not find cycles between two packages, or `importlib.import_module
 ### Run chicago-data-mcp
 
 ```
-docker compose up
+scripts/db.sh
+uv run python -m chicago_data_mcp.main
 ```
 
-This starts Postgres with the real schema, and `chicago-data-mcp`
-on `:8001`. It starts with no Business data. To load the real business licences, get one snapshot
-and put it in Postgres:
+Only Postgres runs in Docker. `chicago-data-mcp` runs on the host, on port 8001.
+
+`scripts/db.sh` starts Postgres on port 5435. If the database is empty, it loads the real business licences.
+It downloads them first if `data/raw/` has no snapshot.
+
+To get newer data, download a new snapshot and replace all the rows in the tables:
 
 ```
 uv run python -m data.ingest
 uv run python -m data.build
 ```
 
-`data.ingest` writes to `data/raw/`, which git ignores. `data.build` replaces all the rows in the tables.
+`data.ingest` writes to `data/raw/`, which git ignores.
 Set `SOCRATA_APP_TOKEN` if the portal limits your requests.
 
-To start it with the synthetic fixture dataset that the tests use, add the fixtures override.
-Postgres loads seed files only into a new data volume, so remove the old volume first:
-
-```
-docker compose down -v
-docker compose -f docker-compose.yml -f docker-compose.fixtures.yml up
-```
+To delete the database and make it again, use `docker compose down -v`, then `scripts/db.sh`.
+Do this also when `chicago_data_mcp/sql/schema.sql` changes: Postgres runs it only on an empty database.
+This does not delete `data/raw/`.

@@ -34,14 +34,10 @@ LATE_RENEWAL_DAYS = 90
 @dataclass(frozen=True)
 class Settings:
     database_url: str = field(
-        default_factory=lambda: os.environ.get(
-            "DATABASE_URL", "postgresql://postgres:devpass@127.0.0.1:5432/chicago"
-        )
+        default_factory=lambda: os.environ.get("DATABASE_URL", "postgresql://postgres:devpass@127.0.0.1:5435/chicago")
     )
     geocoder_base_url: str = field(
-        default_factory=lambda: os.environ.get(
-            "GEOCODER_BASE_URL", "https://geocoding.geo.census.gov/geocoder"
-        )
+        default_factory=lambda: os.environ.get("GEOCODER_BASE_URL", "https://geocoding.geo.census.gov/geocoder")
     )
     host: str = field(default_factory=lambda: os.environ.get("HOST", "127.0.0.1"))
     port: int = field(default_factory=lambda: int(os.environ.get("PORT", "8001")))

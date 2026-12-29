@@ -1,33 +1,29 @@
+# The real database. `scripts/db.sh` starts it and loads the business licences.
+# The tests use docker-compose.test.yml, with made-up businesses.
+#
+# Only Postgres runs in Docker. Ollama stays on the host too: a container on a Mac cannot use the GPU.
+name: business-survival-platform
+
 services:
   postgres:
     image: postgis/postgis:16-3.4
+    container_name: chicago-business-db
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpass}
       POSTGRES_DB: chicago
     ports:
-      - "5432:5432"
+      - "5435:5432"
     volumes:
-      # `docker-entrypoint-initdb.d` runs files alphabetically, hence the numbered names. Real data
-      # ingest is blocked on the Data & labels pipeline (#17), so this stack starts with an empty,
-      # real schema. To seed the synthetic fixture dataset, add docker-compose.fixtures.yml.
+      - chicago-business-data:/var/lib/postgresql/data
+      # Runs only on an empty data volume.
       - ./chicago_data_mcp/sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d chicago"]
+      # Over TCP: the temporary server that runs the init files listens only on the socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d chicago"]
       interval: 2s
       timeout: 5s
       retries: 15
 
-  chicago-data-mcp:
-    build:
-      context: .
-      dockerfile: chicago_data_mcp/Dockerfile
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-devpass}@postgres:5432/chicago
-      GEOCODER_BASE_URL: https://geocoding.geo.census.gov/geocoder
-      HOST: 0.0.0.0
-      PORT: "8001"
-    ports:
-      - "8001:8001"
+volumes:
+  chicago-business-data:
+    name: chicago-business-data

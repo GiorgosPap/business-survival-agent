@@ -15,13 +15,12 @@ def _source_and_target(volume: str | dict) -> tuple[str, str]:
     return source, target
 
 
-def compose_init_sql_files(*compose_files: Path) -> list[Path]:
-    """In run order: the entrypoint sorts by name, and a later compose file overrides an earlier mount."""
+def compose_init_sql_files(compose_file: Path) -> list[Path]:
+    """In run order: the entrypoint sorts by name."""
     mounts = {}
-    for compose_file in compose_files:
-        service = yaml.safe_load(compose_file.read_text())["services"]["postgres"]
-        for volume in service.get("volumes", []):
-            source, target = _source_and_target(volume)
-            if target.startswith(INITDB_DIR):
-                mounts[target] = (compose_file.parent / source).resolve()
+    service = yaml.safe_load(compose_file.read_text())["services"]["postgres"]
+    for volume in service.get("volumes", []):
+        source, target = _source_and_target(volume)
+        if target.startswith(INITDB_DIR):
+            mounts[target] = (compose_file.parent / source).resolve()
     return [mounts[target] for target in sorted(mounts)]

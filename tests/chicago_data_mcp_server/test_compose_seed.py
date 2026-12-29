@@ -9,8 +9,8 @@ def test_the_base_stack_starts_with_an_empty_real_schema():
     assert [f.name for f in files] == ["schema.sql"]
 
 
-def test_the_fixtures_override_seeds_the_fixture_dataset():
-    files = compose_init_sql_files(REPO_ROOT / "docker-compose.yml", REPO_ROOT / "docker-compose.fixtures.yml")
+def test_the_test_stack_seeds_the_fixture_dataset():
+    files = compose_init_sql_files(REPO_ROOT / "docker-compose.test.yml")
 
     assert [f.name for f in files] == ["schema.sql", "stub_as_of.sql", "fixtures.sql"]
 

@@ -1,0 +1,27 @@
+# The test database, with the synthetic fixture dataset (#49), never real portal data:
+#
+#   docker compose -f docker-compose.test.yml up -d --wait
+#
+# Its own project name, so Compose never replaces the real database with this one.
+name: business-survival-platform-test
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: chicago-business-test-db
+    environment:
+      POSTGRES_PASSWORD: devpass
+      POSTGRES_DB: chicago
+    ports:
+      - "5436:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./chicago_data_mcp/sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./chicago_data_mcp/sql/stub_as_of.sql:/docker-entrypoint-initdb.d/02_stub_as_of.sql
+      - ./chicago_data_mcp/sql/fixtures.sql:/docker-entrypoint-initdb.d/03_fixtures.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d chicago"]
+      interval: 2s
+      timeout: 5s
+      retries: 15

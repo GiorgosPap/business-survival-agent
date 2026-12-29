@@ -236,7 +236,7 @@ Design rule: *Don't Make Me Think* (Krug): one obvious action, plain words, noth
 
 ## 10. Hosting and demo
 
-- **v1:** local only (`docker compose up`).
+- **v1:** local only. Postgres runs in Docker (`scripts/db.sh`); the other services run on the host.
 - **Public "▶ Live demo" link:** a GitHub Pages **replay demo**, with no backend, no LLM cost and no security exposure:
   - export 20–50 precomputed runs (traces, evidence, scores) and eval reports to `ui/public/data/` as JSON;
   - the UI replays a run as if it were live;
