@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "linter": { "enabled": false },
+  "assist": { "enabled": false },
+  "files": {
+    "includes": [
+      "**",
+      "!dist",
+      "!public",
+      "!src/contracts",
+      "!package-lock.json",
+      "!test-results",
+      "!playwright-report",
+      "!**/*.md"
+    ]
+  }
+}
