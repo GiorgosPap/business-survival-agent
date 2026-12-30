@@ -12,33 +12,57 @@ npm install -g agent-browser
 agent-browser install
 ```
 
-## Asking your own question
+## Start the app
 
-Start the app with `npm run dev` first. The examples below use
-`http://localhost:5173`, the dev server's default address — if `npm run dev`
-printed a different one, use that.
+Use the mock API, in one terminal. It gives every question the same made-up
+café answer in a few seconds, without Ollama, Docker or the MCP servers:
+
+```bash
+uv run python scripts/mock_api.py
+```
+
+Start the UI in a second terminal, with Node 22:
+
+```bash
+cd ui
+npm run dev
+```
+
+The examples below use `http://localhost:5173`. If another app has that port,
+Vite takes the next free one: use the address that it prints.
+
+## Asking your own question
 
 A screenshot is pixels. To verify a fix you need a yes or a no, so read the
 DOM:
 
 ```bash
-agent-browser open http://localhost:5173/courses
-agent-browser find placeholder "Search courses..." fill "typescript"
-agent-browser find role button click --name "Search"
+agent-browser open http://localhost:5173
+agent-browser find label "Your question" fill "Would a café survive at 1200 N Milwaukee Ave?"
+agent-browser find role button click --name Ask
 
-# Did the search reach the URL?
-agent-browser get url
+# Wait for the Run to end with an answer.
+agent-browser wait '[aria-label="Answer"]'
 
-# How many course cards came back?
-agent-browser get count 'a[href^="/courses/"]'
+# What does the answer card say? The mock answer is always 61%.
+agent-browser get text '[aria-label="Answer"]'
 
-# What does the empty state say, if there is one?
-agent-browser get text main
+# Which steps did the Run show, and did any fail?
+agent-browser get text '[aria-label="Steps"]'
+agent-browser get count '[aria-label="Steps"] [aria-label="failed"]'
 
 # Did anything break?
 agent-browser errors
 agent-browser console
+
+agent-browser close
 ```
+
+If the `wait` times out, read the page with `agent-browser get text main`. A
+Run that fails shows "No answer this time" and the reason, not an answer card.
+
+To see the raw events of each tool step, open `http://localhost:5173/?debug=1`.
+Quote the address in the shell.
 
 The commands worth knowing: `open`, `click`, `fill`,
 `find <role|text|label|placeholder> …`, `wait`, `get text|html|attr|count|url`,
@@ -54,12 +78,11 @@ the UI.
 
 ## Two things that will bite you
 
-**Hydration lags "networkidle".** The button is in the server HTML before
-React attaches its `onClick`, so the first click can be a silent no-op. Poll
-for the click's effect and click again, rather than waiting a fixed time.
+**The Ask button is off when the box is empty, and while a Run is going.**
+Fill the box first. For a second question, wait for the first answer. A second
+question adds a second answer card, so wait for the count to reach 2.
 
 **Vite re-optimizes on the first load.** On a fresh checkout, the first page
-load discovers dependencies Vite has not pre-bundled, and pushes a full-page
-reload a moment after the response has finished. Absorb it once against a
-throwaway load before the real loop; otherwise it lands mid-interaction and
-every click after it hits a page that is already navigating away.
+load can find dependencies that Vite has not pre-bundled, and then the page
+reloads in the middle of your commands. Open the page once and throw that load
+away before you start.
