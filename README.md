@@ -193,6 +193,7 @@ When the schema changes, write the types again with `npm run gen:types`.
 A test fails when the types and the schema are not the same.
 
 To run the UI tests, use `npm test`. To do a check of the types, use `npm run typecheck`.
+To do the type check, the lint and the tests together, use `npm run check`.
 
 The replay demo is the same UI. It does not use the API. It replays the Runs in `ui/public/data/runs/`.
 The `pages` workflow deploys it to GitHub Pages. Start it manually, after real Runs are recorded (#72).
@@ -233,6 +234,22 @@ never to the real one on port 5435: the tests delete all its data.
 docker compose -f docker-compose.test.yml up -d --wait
 uv run pytest tests/chicago_data_mcp_server
 ```
+
+### Check the tests with mutations
+
+Mutation testing makes small changes to the code and runs the tests on each one.
+A change that no test notices is a survivor: it shows a gap in the tests.
+Stryker does this for `ui/src/`, and mutmut for `harness/`. The other Python packages are not set up for it.
+
+| Command | Result |
+|---|---|
+| `npm run test:mutation` in `ui/` | Tests the lines that your branch changed. Writes the report to `ui/reports/mutation/` |
+| `npm run test:mutation -- src/run/geo.ts` in `ui/` | Tests all of a file or folder |
+| `uv run python scripts/mutate_diff.py` | Tests the functions that your branch changed, and shows each survivor |
+| `uv run python scripts/mutate_diff.py harness/_internal/guards.py` | Tests all the functions in a file |
+
+Do not run the two tools at the same time. They use most of the processor, thus tests can time out.
+These runs can take minutes, thus the pre-commit hook and CI do not do them.
 
 ### Run the evals
 
