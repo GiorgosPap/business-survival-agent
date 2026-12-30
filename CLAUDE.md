@@ -47,3 +47,12 @@ UI, from `ui/` with Node 22:
 Or run the first three UI checks with `npm run check`.
 
 Step 4 changes your code in small ways and runs the tests on each change. A survivor is a change that no test noticed. For each survivor on a line that you wrote, improve the test, or say in your report why you accept it.
+
+### About agent-browser
+
+agent-browser lets you drive a real browser through the app from the
+terminal: open a page, click, and read the DOM back. Use it to check a change
+that `typecheck` and `test` cannot see, and to answer a question about the
+page yourself rather than asking the person you are working for. See
+`docs/agents/agent-browser.md`.
+
