@@ -1,3 +1,4 @@
+import { API } from "../config";
 import type { RunEvent } from "../contracts/event";
 
 export interface RunHandlers {
@@ -13,7 +14,6 @@ export interface RunHandle {
 
 export type RunSource = (question: string, threadId: string | null, handlers: RunHandlers) => RunHandle;
 
-const API = import.meta.env.VITE_API_URL ?? "/api";
 // A Record, so a new event type in the contracts fails the typecheck until it gets a listener.
 const LISTENED: Record<RunEvent["type"], true> = {
   run_started: true,
@@ -63,7 +63,8 @@ export const liveRuns: RunSource = (question, threadId, { onEvent, onError }) =>
       };
     })
     .catch((error: unknown) => {
-      if (!stopped) onError(error instanceof StartRefused ? error.message : "Could not reach the agent. Try again in a moment.");
+      if (!stopped)
+        onError(error instanceof StartRefused ? error.message : "Could not reach the agent. Try again in a moment.");
     });
 
   return { stop };

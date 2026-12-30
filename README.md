@@ -170,6 +170,10 @@ Then use `uv run --env-file .env` as an alternative to `uv run`. The harness doe
 | `POST /runs` with `{question, thread_id?}` | `{run_id}`. Each Run with no `thread_id` starts a new Conversation. If the Conversation has a Run that is not complete, the result is 409. |
 | `GET /runs/{id}/events` | The events of the Run, in order, as server-sent events (SSE). The stream stops after `answer` or `run_failed`. With `Last-Event-ID`, the stream starts after that event. After the last event, the result is 204. |
 | `GET /runs/{id}` | The events of the Run until now, as a JSON list |
+| `POST /feedback` with `{title, description, page?}` | `{issueUrl}`: the new GitHub issue. An error gives `{error}`. |
+
+To send feedback from the UI, set `GITHUB_REPO` and `GITHUB_TOKEN` in `.env` (see `.env.example`), and start the API with `uv run --env-file .env`.
+The API has no sign-in. Thus all callers share one limit of 10 reports in 10 minutes. Do not make the API public with a token set.
 
 The API keeps the Runs and the Conversations in memory. The API does not delete them. A restart deletes them.
 To continue a Conversation, send the `thread_id` from `run_started` with the next question.

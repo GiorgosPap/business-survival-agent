@@ -5,6 +5,7 @@ test("a visitor picks a recorded question and sees the survival %", async ({ pag
   await expect(page.getByText("Demo: replays real recorded runs.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Run it locally" })).toBeVisible();
   await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send feedback" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Would a café survive at 1200 N Milwaukee Ave?" }).click();
 
