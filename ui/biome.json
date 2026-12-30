@@ -7,6 +7,7 @@
     "includes": [
       "**",
       "!dist",
+      "!reports",
       "!public",
       "!src/contracts",
       "!package-lock.json",

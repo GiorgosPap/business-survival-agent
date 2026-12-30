@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "_comment": "Tests read ../contracts, ../harness and ../PLAN.md, which are outside the sandbox, so buildCommand links them next to it.",
+  "testRunner": "vitest",
+  "buildCommand": "ln -sfn ../../contracts ../../harness ../../PLAN.md ..",
+  "reporters": ["clear-text", "progress", "json", "html"]
+}

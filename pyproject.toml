@@ -23,9 +23,11 @@ dependencies = [
 [dependency-groups]
 dev = [
     "import-linter>=2.18",
+    "mutmut>=3.10.0",
     "pyarrow>=27.0.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.8",
 ]
 
@@ -43,6 +45,24 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = [".", "tests"]
 filterwarnings = ["ignore::langchain_core._api.LangChainBetaWarning"]
+
+[tool.mutmut]
+source_paths = ["harness"]
+also_copy = ["api", "chicago_data_mcp", "contracts", "evals", "judge"]
+# Left out: tests that share one Postgres, that check the source text itself, or that never reach the harness.
+pytest_add_cli_args_test_selection = [
+    "tests",
+    "--ignore=tests/chicago_data_mcp_server",
+    "--ignore=tests/test_coding_standards.py",
+    "--ignore=tests/test_data_build.py",
+    "--ignore=tests/test_file_size.py",
+    "--ignore=tests/test_mcp_server_process.py",
+    "--ignore=tests/test_mutate_diff.py",
+]
+pytest_add_cli_args_clean_run = ["-n", "4"]
+pytest_add_cli_args_stats_run = ["-n", "4"]
+# Forked workers segfault on macOS: pytest-xdist imports setproctitle, which is not safe after a fork.
+process_isolation = "spawn"
 
 [tool.ruff]
 line-length = 120
