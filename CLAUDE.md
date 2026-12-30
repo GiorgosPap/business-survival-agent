@@ -12,6 +12,10 @@ The default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+### Agent workflows
+
+Labels on issues and pull requests start agents in GitHub Actions. Before you change a workflow or a prompt, see `docs/agents/agent-workflows.md`.
+
 ### Package structure
 
 Packages are deep modules: code in `_internal/` or another underscore folder is private to its package. See [README.md](README.md#package-structure) before adding or importing one.

@@ -1,0 +1,41 @@
+name: Set up the agent's machine
+description: Python, the UI, the test database, a browser and Claude Code. Fails when the pre-commit hook is not on.
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v10.4.2
+      with:
+        enable-cache: true
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: ui/.nvmrc
+        cache: npm
+        cache-dependency-path: ui/package-lock.json
+    - name: Install the Python packages
+      shell: bash
+      run: uv sync --locked
+    - name: Install the UI packages and the pre-commit hook
+      # The `prepare` script of ui/package.json turns the hook on.
+      shell: bash
+      working-directory: ui
+      run: npm ci
+    - name: Check that the pre-commit hook is on
+      shell: bash
+      run: |
+        hooks="$(git config core.hooksPath || true)"
+        if [ "$hooks" != ".githooks" ]; then
+          echo "::error::The pre-commit hook is not on (core.hooksPath is '$hooks')."
+          exit 1
+        fi
+    - name: Install a browser for the screenshots
+      shell: bash
+      working-directory: ui
+      run: npx playwright install --with-deps chromium
+    - name: Start the test database
+      # Port 5436, which the tests use by default.
+      shell: bash
+      run: docker compose -f docker-compose.test.yml up -d --wait
+    - name: Install Claude Code
+      shell: bash
+      run: npm install -g @anthropic-ai/claude-code

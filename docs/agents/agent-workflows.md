@@ -1,0 +1,30 @@
+# Agent workflows
+
+A label starts an agent in GitHub Actions. The agent is Claude Code. The runner is a new machine for each run, thus it is the sandbox.
+
+```
+label ─► workflow ─► agent-setup ─► scripts/run_agent.py ─► claude ─► comment, commits or pull request
+```
+
+| Label | On | Result |
+|---|---|---|
+| `agent:explore` | One or more issues | A comment with findings on each issue. Duplicates are closed. |
+| `agent:implement` | An issue | A draft pull request |
+| `agent:review` | A pull request | Fixes as commits, a verdict, and comments on lines. The pull request is then ready for a person. |
+| `agent:implement-spec` | A spec issue | A queue of tickets, then one draft pull request for each ticket |
+
+The workflows set `agent:in-progress`, `agent:queued` and `agent:blocked`. When a run fails, the issue or pull request gets `agent:blocked`. To try again, add the first label again.
+If `agent:implement-spec` cannot make the queue, the spec gets no label or comment: read the log in the Actions tab.
+
+| File | Job |
+|---|---|
+| `.github/workflows/agent-*.yml` | The labels, branches, comments and pull requests |
+| `.github/actions/agent-setup/action.yml` | Installs Python, the UI and Claude Code, and starts the test database |
+| `.github/agents/*.md` | The prompts |
+| `scripts/run_agent.py` | Starts Claude, and checks the JSON that it returns. It also sets the model. |
+
+The agents use the `pr` and `code-review` skills. Git ignores `.agents/` and `.claude/`, but these two skills are in git because the runner needs them. To add a different skill, use `git add -f`.
+
+The repository needs two secrets: `CLAUDE_CODE_OAUTH_TOKEN` and `FACTORY_PAT`. The comment at the top of each workflow gives their permissions.
+
+GitHub starts the issue workflows from `main` only. Thus a change to `agent-explore`, `agent-implement` or `agent-implement-spec` has an effect only after the merge. A change to `agent-review` has an effect on its own pull request.
