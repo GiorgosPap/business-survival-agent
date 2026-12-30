@@ -11,10 +11,12 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
+from api.feedback import feedback_router
 from contracts import AnswerEvent, Event, RunFailed, RunStarted
 from harness import Config, Harness
 
@@ -83,7 +85,7 @@ class _Run:
             self._append(RunFailed(t=self.events[-1].t, reason="harness_error", detail=detail))
 
 
-def create_app(harness: Harness) -> FastAPI:
+def create_app(harness: Harness, github: httpx.AsyncClient | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         # Fails the server's start, not the first Run, when a server is down or on another contract version.
@@ -91,6 +93,7 @@ def create_app(harness: Harness) -> FastAPI:
         yield
 
     app = FastAPI(title="Business Survival Agent", lifespan=lifespan)
+    app.include_router(feedback_router(github))
     runs: dict[str, _Run] = {}
     latest_on_thread: dict[str, _Run] = {}
 
