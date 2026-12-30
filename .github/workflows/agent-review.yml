@@ -1,69 +1,29 @@
 name: Agent — Review A Pull Request
 
-# The second workflow in the software factory. It reviews what the first one
-# built.
+# Add the `agent:review` label to a pull request. The agent fixes what it can, as commits on
+# the branch, and leaves the rest as comments on their lines. Then the workflow marks the
+# pull request ready, on a pass and on a fail: a person reads the verdict and merges.
 #
-# WHAT TRIGGERS IT
-#   Someone puts the `agent:review` label on a pull request.
+# The review shares nothing with the run that built the code. It reads the diff, the
+# standards, and the issue that the pull request closes. Do not give it more context: a
+# reviewer that saw the arguments of the implementer accepts the same shortcuts.
 #
-# THE POINT OF THIS FILE: IT IS MEMORY-LESS
-#   This workflow shares nothing with the implementer run. No session, no
-#   transcript, no scratch files, no "as we discussed". It starts from a cold
-#   checkout and three primary sources it fetches itself:
+# The push is never forced. If the branch moved during the run, the fixes go to
+# `<branch>-<run id>` as a draft pull request, and this one gets `agent:blocked`.
+# The prompt is .github/agents/review.md.
 #
-#     1. the diff              — what actually changed
-#     2. CODING_STANDARDS.md   — the rules, at the repo root
-#     3. the originating issue — what was asked for, read from the ticket the
-#                                PR closes, not from the PR description
+# TOKENS
+#   Only the steps that call GitHub get secrets.FACTORY_PAT, never the agent's step.
+#   This keeps the token out of the agent's way, but it is not a wall: they share a machine.
+#   The real defence is who can reach the agent. Only a collaborator can add a label,
+#   and only comments from people with write access go into the ticket.
+#   FACTORY_PAT is a fine-grained token on this repository with Contents, Issues,
+#   Pull requests, Workflows and Actions, all read and write.
+#   secrets.CLAUDE_CODE_OAUTH_TOKEN pays for the agent.
+#   The steps that hold a token switch git hooks off, so no code of the agent runs there.
 #
-#   That independence is the whole value. An implementer that has argued
-#   itself into a shortcut will argue a reviewer that shares its context into
-#   the same shortcut. A reviewer that has never seen the argument cannot be.
-#   If you find yourself wanting to pass context from the build run into this
-#   one — that is the instinct to resist.
-#
-#   The agent itself is a Sandcastle script:
-#   .sandcastle/agent-workflows/review/review.ts, with its prompt next to it
-#   in prompt.md. The prompt hands it the repo's own code-review skill.
-#
-# IT FIXES WHAT IT CAN
-#   A review that only lists findings hands the work to a human. This one
-#   fixes every finding it can, as commits on the PR's branch, and leaves the
-#   rest as inline comments on their file and line. The workflow pushes the
-#   commits, never forced. If someone pushed to the branch during the run,
-#   GitHub rejects the push, and the commits go to a new branch,
-#   `<pr branch>-<run id>`, opened as a draft PR against the same base. The
-#   original PR gets the `agent:blocked` label, because a person has to pick
-#   which to keep.
-#
-# HOW IT ENDS: THE PR GOES READY
-#   The implementer opens every PR as a draft, and the draft means "nobody
-#   has read this yet". Once the verdict is posted, somebody has. So the last
-#   step marks the PR ready for review — on a fail as well as a pass. Ready is
-#   not approved. A failing verdict is for a human to read, and the merge is
-#   still a human's.
-#
-# WHAT IT NEEDS
-#   secrets.CLAUDE_CODE_OAUTH_TOKEN — the agent's auth token.
-#   secrets.FACTORY_PAT — the factory's one token. Only the steps that call
-#     GitHub get it; the agent's step does not. It pushes the review's
-#     commits and posts its verdict and inline comments, so it needs
-#     Contents and Pull requests: write. Keeping it out of the agent's
-#     environment is tidiness, not a wall: the agent shares the machine with
-#     the steps that push and post. The real defence is who can reach the
-#     agent — same-repo PRs only, and a label only a collaborator can apply.
-#   secrets.GITHUB_TOKEN — supplied by Actions, used only for the checkout.
-#   The `agent:review` label. A fresh clone of this repository does not have
-#     it, and no workflow can create the label that starts it. Create it once:
-#       gh label create "agent:review" --color 5319E7 \
-#         --description "Ask the review workflow to read this pull request"
-#
-# A CAUTION THAT COMES WITH IT
-#   `pull_request` (not `pull_request_target`), so a PR from a fork runs with
-#   a read-only token and no secrets — no FACTORY_PAT either, so the run
-#   fails at its first `gh` call. That means this workflow will not review a
-#   fork PR. That is the correct trade: reviewing a stranger's code
-#   with a writable token is how a factory gets robbed.
+# A pull request from a fork gets no secrets, so its run fails at the first `gh` call.
+# That is correct: do not change the trigger to `pull_request_target`.
 
 on:
   pull_request:

@@ -1,71 +1,24 @@
 name: Agent — Explore The Tickets
 
-# The third workflow in the software factory, and the one that runs first.
+# Add the `agent:explore` label to issues. One run takes every open issue with that
+# label as one batch, so that it can find duplicates.
 #
-# WHAT TRIGGERS IT
-#   Someone puts the `agent:explore` label on an issue. The run then ignores
-#   which issue that was. It explores EVERY open issue labelled
-#   `agent:explore`, together, as one batch.
+#   explore   runs the agent, which has no GitHub token. It reads the issues and the code.
+#   apply     runs no agent. It checks the plan, posts the comments and closes the duplicates.
+#   finish    marks the issues `agent:blocked` when a job failed.
 #
-# WHY A BATCH
-#   Tickets arrive in clumps, and a clump has duplicates in it: the same bug
-#   reported twice, three symptoms of one root cause. One run per ticket reads
-#   the same code three times and never notices. One run over the batch reads
-#   every ticket first, groups the ones that look related, explores each group
-#   once with a subagent, and closes the duplicates onto the oldest ticket.
+# Read the comment on the issue. To build it, add `agent:implement`.
+# The prompt is .github/agents/explore.md. The shape of the plan is in scripts/run_agent.py.
 #
-# WHAT IT DOES — AND, MORE IMPORTANTLY, WHAT IT DOES NOT
-#   It reads. It reads the tickets and the code they would touch, and it hands
-#   back a plan: one entry per ticket, with the comment to post on it. It does
-#   not edit a file, open a branch or open a pull request.
-#
-#   It does not even post its own comments. There are two jobs:
-#
-#     explore   runs the agent. The agent holds no GitHub token at all.
-#     apply     runs no agent. It checks the plan, and only then writes.
-#
-#   Read where FACTORY_PAT goes before you read anything else. It is the
-#   enforcement, not the description. The prompt asks the agent to stay
-#   read-only. In the explore job the PAT goes to one step, the one that
-#   lists the batch, and that step runs before the agent exists and runs
-#   nothing but `gh` and `jq`. The job's own GITHUB_TOKEN can read the code
-#   and nothing else. So the agent has nothing to write with.
-#
-# WHY EXPLORE BEFORE YOU COMMIT
-#   A ticket that looks like twenty minutes and is actually a schema change
-#   costs the same to explore as one that really is twenty minutes. The cheap
-#   run in front tells you which one you have, and it tells you in prose a
-#   human can read in thirty seconds instead of a diff they have to review.
-#
-# AND THEN IT STOPS
-#   The findings go on the issue as a comment, and the run ends there. You
-#   read the comment and make the call: label `agent:implement` to build it,
-#   or leave it. A plan the workflow cannot use is refused whole: nothing is
-#   written, the run goes red, and every issue in the batch is marked
-#   `agent:blocked`.
-#
-# THE LABELS WHILE IT RUNS
-#   When the batch is listed, each issue swaps `agent:explore` for
-#   `agent:in-progress`. Apply takes `agent:in-progress` off once the issue
-#   has its comment. If the run fails, the `finish` job marks every issue
-#   still in progress `agent:blocked`; re-add `agent:explore` to retry.
-#
-# THE AGENT
-#   A Sandcastle script: .sandcastle/agent-workflows/explore/explore.ts, with
-#   its prompt next to it in prompt.md.
-#
-# WHAT IT NEEDS
-#   secrets.CLAUDE_CODE_OAUTH_TOKEN — the agent's auth token.
-#   secrets.FACTORY_PAT — a fine-grained personal access token on this
-#     repository. Every call this workflow makes to GitHub uses it: listing
-#     the batch, posting the findings, moving the labels, closing duplicates.
-#     The rest of the factory needs it anyway, so explore uses the same one.
-#   secrets.GITHUB_TOKEN — supplied by Actions, and used only to check the
-#     code out. Scoped per job below.
-#   The `agent:explore` label. A fresh clone of this repository does not have
-#     it, and no workflow can create the label that starts it. Create it once:
-#       gh label create "agent:explore" --color 5319E7 \
-#         --description "The factory explores this ticket"
+# TOKENS
+#   Only the steps that call GitHub get secrets.FACTORY_PAT, never the agent's step.
+#   This keeps the token out of the agent's way, but it is not a wall: they share a machine.
+#   The real defence is who can reach the agent. Only a collaborator can add a label,
+#   and only comments from people with write access go into the ticket.
+#   FACTORY_PAT is a fine-grained token on this repository with Contents, Issues,
+#   Pull requests, Workflows and Actions, all read and write.
+#   secrets.CLAUDE_CODE_OAUTH_TOKEN pays for the agent.
+#   The steps that hold a token switch git hooks off, so no code of the agent runs there.
 
 on:
   issues:
