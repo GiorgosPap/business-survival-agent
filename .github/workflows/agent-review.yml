@@ -87,7 +87,7 @@ jobs:
   review:
     if: github.event.label.name == 'agent:review'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     env:
       GH_REPO: ${{ github.repository }}
@@ -116,7 +116,7 @@ jobs:
           gh pr edit "$PR_NUMBER" --add-label "agent:in-progress"
 
       - name: Checkout the pull request
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # The PR's head, so the review's fixes are commits on top of it.
           # Full history: the review diffs it against the base.
@@ -151,24 +151,8 @@ jobs:
           fi
           cat /tmp/review-spec.md
 
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
-
-      - name: Migrate and seed the database
-        # The pre-commit hook runs on every commit the agent makes, and the
-        # repo's checks need a database.
-        run: |
-          npm run db:migrate
-          npm run db:seed
+      - name: Set up Python, the UI and Claude
+        uses: ./.github/actions/agent-setup
 
       - name: Open the branch
         run: |
@@ -176,18 +160,11 @@ jobs:
           git config user.name "agent-factory[bot]"
           git config user.email "agent-factory[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          # `npm ci` ran husky, which points git at .husky/_. If it did not,
-          # the agent's commits would skip the hook without anyone noticing.
-          if [ "$(git config core.hooksPath)" != ".husky/_" ]; then
-            echo "::error::The pre-commit hook is not installed (core.hooksPath is '$(git config core.hooksPath)')."
-            exit 1
-          fi
 
       - name: Review the pull request
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          OUTPUT_DIR: ${{ runner.temp }}
-        run: npx tsx .sandcastle/agent-workflows/review/review.ts
+        run: uv run python scripts/run_agent.py review --output "$RUNNER_TEMP/review-comments.json"
 
       - name: Push the review's fixes
         id: push
@@ -281,7 +258,7 @@ jobs:
       - name: Post the inline comments
         # One review, event COMMENT, with a comment on each line the agent
         # left a finding on. They go where the fixes went: the fallback PR if
-        # the push was rejected. review.ts already dropped every comment
+        # the push was rejected. run_agent.py already dropped every comment
         # outside the diff, because GitHub rejects the whole review for one.
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}

@@ -89,7 +89,7 @@ jobs:
     # Every other label on every other issue stops here, for free.
     if: github.event.label.name == 'agent:implement'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     env:
       GH_REPO: ${{ github.repository }}
@@ -115,30 +115,13 @@ jobs:
           gh issue edit "$ISSUE_NUMBER" --add-label "agent:in-progress"
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
-
-      - name: Migrate and seed the database
-        # The agent gets a real database, because half of this repo's checks
-        # need one. It is disposable: a fresh one, migrated and seeded, on
-        # every run.
-        run: |
-          npm run db:migrate
-          npm run db:seed
+      - name: Set up Python, the UI and Claude
+        uses: ./.github/actions/agent-setup
 
       - name: Open the branch
         id: branch
@@ -149,12 +132,6 @@ jobs:
           git checkout -b "$BRANCH"
           # Where the agent starts. Anything after this is a commit it made.
           echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          # `npm ci` ran husky, which points git at .husky/_. If it did not,
-          # the agent's commits would skip the hook without anyone noticing.
-          if [ "$(git config core.hooksPath)" != ".husky/_" ]; then
-            echo "::error::The pre-commit hook is not installed (core.hooksPath is '$(git config core.hooksPath)')."
-            exit 1
-          fi
 
       - name: Read the ticket
         env:
@@ -185,7 +162,7 @@ jobs:
       - name: Build the ticket
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: npx tsx .sandcastle/agent-workflows/implement/implement.ts
+        run: uv run python scripts/run_agent.py implement
 
       - name: Check the agent committed
         # The agent owns the commits now, so this step owns the question of

@@ -100,7 +100,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -147,29 +147,15 @@ jobs:
             gh issue edit "$n" --add-label "agent:in-progress"
           done
 
-      - name: Setup Node.js 22
+      - name: Set up Python, the UI and Claude
         if: steps.batch.outputs.numbers != '[]'
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-
-      - name: Install dependencies
-        if: steps.batch.outputs.numbers != '[]'
-        run: npm ci
-
-      - name: Install Claude Code
-        if: steps.batch.outputs.numbers != '[]'
-        run: npm install -g @anthropic-ai/claude-code
+        uses: ./.github/actions/agent-setup
 
       - name: Explore
         if: steps.batch.outputs.numbers != '[]'
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          OUTPUT_DIR: ${{ runner.temp }}
-        # The plan comes back as plan.json, shaped and validated by
-        # .sandcastle/agent-workflows/explore/plan-schema.ts.
-        run: npx tsx .sandcastle/agent-workflows/explore/explore.ts
+        run: uv run python scripts/run_agent.py explore --output "$RUNNER_TEMP/plan.json"
 
       - name: Hand the plan to the apply job
         id: plan
@@ -180,7 +166,7 @@ jobs:
 
       - name: Hand the screenshots to the apply job
         if: steps.batch.outputs.numbers != '[]'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: explore-evidence
           path: /tmp/evidence/*.png
@@ -207,7 +193,7 @@ jobs:
       - name: Take the screenshots from the explore job
         # A pattern, not a name, so a run with no screenshots finds nothing
         # and carries on.
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: explore-evidence
           path: /tmp/evidence
