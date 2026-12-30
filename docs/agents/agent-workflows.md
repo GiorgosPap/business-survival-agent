@@ -23,7 +23,7 @@ If `agent:implement-spec` cannot make the queue, the spec gets no label or comme
 | `.github/agents/*.md` | The prompts |
 | `scripts/run_agent.py` | Starts Claude, and checks the JSON that it returns. It also sets the model. |
 
-The agents use the `pr` and `code-review` skills. Git ignores `.agents/` and `.claude/`, but these two skills are in git because the runner needs them. To add a different skill, use `git add -f`.
+The agents use the `pr` and `code-review` skills. Git ignores `.agents/` and `.claude/`, but these two skills are in git because the runner needs them. To add a different skill, use `git add -f`. [Matt Pocock](https://github.com/mattpocock/skills) wrote both: see the `CREDITS.md` of each skill.
 
 The repository needs two secrets: `CLAUDE_CODE_OAUTH_TOKEN` and `FACTORY_PAT`. The comment at the top of each workflow gives their permissions.
 
