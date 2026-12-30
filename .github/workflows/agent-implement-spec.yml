@@ -1,0 +1,405 @@
+name: Agent — Implement A Spec
+
+# Add the `agent:implement-spec` label to a spec issue, or start this workflow by hand.
+#
+#   survey      reads the queue: the issues with the label `spec:<n>`. No agent.
+#   decompose   no queue yet: the agent cuts the spec into tickets, one issue each.
+#   implement   builds the first open ticket whose dependencies are closed, opens a draft
+#               pull request, asks for `agent:review`, and closes the ticket.
+#   chain       starts this workflow again, until the queue is empty.
+#
+# There is no timer. When you remove `agent:blocked` from a ticket, start the workflow by hand.
+#
+# A ticket closes when its pull request OPENS, not when it merges, and each branch starts
+# from the default branch. A ticket that needs code of an earlier one is thus put aside
+# with `agent:blocked` until you merge that pull request.
+#
+# The chain has no limit but an empty queue. It stops when decompose fails: without that,
+# each new run would find no queue and decompose the spec again.
+# The prompts are .github/agents/decompose.md and .github/agents/build.md.
+#
+# TOKENS
+#   Only the steps that call GitHub get secrets.FACTORY_PAT, never the agent's step.
+#   This keeps the token out of the agent's way, but it is not a wall: they share a machine.
+#   The real defence is who can reach the agent. Only a collaborator can add a label,
+#   and only comments from people with write access go into the ticket.
+#   FACTORY_PAT is a fine-grained token on this repository with Contents, Issues,
+#   Pull requests, Workflows and Actions, all read and write.
+#   secrets.CLAUDE_CODE_OAUTH_TOKEN pays for the agent.
+#   The steps that hold a token switch git hooks off, so no code of the agent runs there.
+
+on:
+  issues:
+    types: [labeled]
+
+  workflow_dispatch:
+    inputs:
+      spec_issue:
+        description: "The spec issue number to work. Leave blank to pick up whichever spec is labelled agent:implement-spec."
+        required: false
+        type: string
+
+permissions:
+  contents: read # the checkout
+
+concurrency:
+  group: ${{ (github.event_name != 'issues' || github.event.label.name == 'agent:implement-spec') && 'agent-implement-spec' || format('ignore-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  survey:
+    if: >-
+      github.event_name != 'issues' ||
+      github.event.label.name == 'agent:implement-spec'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    outputs:
+      mode: ${{ steps.survey.outputs.mode }}
+      spec: ${{ steps.survey.outputs.spec }}
+      ticket: ${{ steps.survey.outputs.ticket }}
+      remaining: ${{ steps.survey.outputs.remaining }}
+
+    env:
+      GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+      GH_REPO: ${{ github.repository }}
+      REQUESTED_SPEC: ${{ github.event.issue.number || inputs.spec_issue }}
+
+    steps:
+      - name: Find the spec and the frontier ticket
+        id: survey
+        run: |
+          set -euo pipefail
+
+          spec="${REQUESTED_SPEC:-}"
+          if [ -z "$spec" ]; then
+            spec=$(gh issue list --state open --label "agent:implement-spec" \
+              --limit 1 --json number --jq '.[0].number // empty')
+          fi
+          if [ -z "$spec" ]; then
+            echo "No spec is labelled agent:implement-spec. Nothing to do."
+            echo "mode=no-spec" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "spec=$spec" >> "$GITHUB_OUTPUT"
+          echo "Working spec #$spec"
+
+          gh issue list --state all --label "spec:${spec}" --limit 100 \
+            --json number,title,state,labels,body > /tmp/queue.json
+          total=$(jq 'length' /tmp/queue.json)
+          if [ "$total" -eq 0 ]; then
+            echo "No queue for spec #$spec yet. This run decomposes it."
+            echo "mode=decompose" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          jq -r '
+            [ .[]
+              | { number,
+                  state,
+                  labels: [ .labels[].name ],
+                  position: ((.body | capture("Position:\\s*(?<p>[0-9]+)").p // "999") | tonumber),
+                  depends: ((.body | capture("Depends on:\\s*(?<d>[0-9, ]*)").d // "")
+                             | split(",") | map(gsub("\\s";"")) | map(select(length>0) | tonumber)) }
+            ] | sort_by(.position)
+          ' /tmp/queue.json > /tmp/queue-sorted.json
+
+          closed_positions=$(jq -c '[ .[] | select(.state=="CLOSED") | .position ]' /tmp/queue-sorted.json)
+
+          ticket=$(jq -r --argjson closed "$closed_positions" '
+            [ .[]
+              | select(.state=="OPEN")
+              | select(.labels | index("agent:blocked") | not)
+              | select(all(.depends[]; . as $d | $closed | index($d) != null))
+            ] | .[0].number // empty
+          ' /tmp/queue-sorted.json)
+
+          parked_count=$(jq '[ .[] | select(.state=="OPEN") | select(.labels | index("agent:blocked")) ] | length' /tmp/queue-sorted.json)
+          open_count=$(jq '[ .[] | select(.state=="OPEN") | select(.labels | index("agent:blocked") | not) ] | length' /tmp/queue-sorted.json)
+          echo "remaining=$open_count" >> "$GITHUB_OUTPUT"
+          if [ "$parked_count" -gt 0 ]; then
+            echo "::notice::Spec #$spec has $parked_count ticket(s) parked for a person. Take \`agent:blocked\` off one to put it back in the queue."
+          fi
+
+          if [ -z "$ticket" ]; then
+            if [ "$open_count" -eq 0 ]; then
+              echo "Queue for spec #$spec is drained."
+              echo "mode=drained" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::Spec #$spec has $open_count open tickets and none are unblocked."
+              echo "mode=drained" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          echo "Frontier ticket: #$ticket ($open_count open)"
+          echo "ticket=$ticket" >> "$GITHUB_OUTPUT"
+          echo "mode=implement" >> "$GITHUB_OUTPUT"
+
+  decompose:
+    needs: survey
+    if: needs.survey.outputs.mode == 'decompose'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      GH_REPO: ${{ github.repository }}
+      SPEC: ${{ needs.survey.outputs.spec }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read the spec
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          gh issue view "$SPEC" --json number,title,body \
+            --jq '"# " + .title + "\n\n" + .body' > /tmp/spec.md
+          cat /tmp/spec.md
+
+      - name: Set up Python, the UI and Claude
+        uses: ./.github/actions/agent-setup
+
+      - name: Decompose the spec into a queue
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: uv run python scripts/run_agent.py decompose --output "$RUNNER_TEMP/queue.json"
+
+      - name: Write the queue as issues
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/queue.json" /tmp/queue.json
+          jq '.' /tmp/queue.json
+
+          gh label create "spec:${SPEC}" --color BFD4F2 \
+            --description "A ticket in the queue for spec #${SPEC}" || true
+          gh label create "agent:queued" --color FEF2C0 \
+            --description "Waiting for the implement-spec chain" || true
+
+          total=$(jq '.tickets | length' /tmp/queue.json)
+          echo "Writing $total tickets for spec #${SPEC}."
+
+          shopt -s nullglob
+
+          for i in $(seq 0 $((total - 1))); do
+            title=$(jq -r ".tickets[$i].title" /tmp/queue.json)
+            position=$(jq -r ".tickets[$i].position" /tmp/queue.json)
+            shape=$(jq -r ".tickets[$i].shape" /tmp/queue.json)
+            depends=$(jq -r ".tickets[$i].depends_on | join(\", \")" /tmp/queue.json)
+
+            {
+              echo "Part of #${SPEC}"
+              echo ""
+              echo "Position: ${position}"
+              echo "Depends on: ${depends}"
+              echo "Shape: ${shape}"
+              echo ""
+              echo "---"
+              echo ""
+              jq -r ".tickets[$i].body" /tmp/queue.json
+            } > /tmp/ticket-body.md
+
+            attach=()
+            for png in /tmp/evidence/"${position}"-*.png; do attach+=(--attach "$png"); done
+
+            gh issue create \
+              --title "$title" \
+              --body-file /tmp/ticket-body.md \
+              --label "spec:${SPEC}" \
+              --label "agent:queued" \
+              "${attach[@]}"
+          done
+
+          gh issue comment "$SPEC" --body \
+            "Decomposed into ${total} tickets, labelled \`spec:${SPEC}\`. The chain takes it from here. <!-- factory:status -->"
+
+  implement:
+    needs: survey
+    if: needs.survey.outputs.mode == 'implement'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    env:
+      GH_REPO: ${{ github.repository }}
+      SPEC: ${{ needs.survey.outputs.spec }}
+      TICKET: ${{ needs.survey.outputs.ticket }}
+      BRANCH: agent/spec-${{ needs.survey.outputs.spec }}-ticket-${{ needs.survey.outputs.ticket }}-${{ github.run_id }}
+      RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python, the UI and Claude
+        uses: ./.github/actions/agent-setup
+
+      - name: Claim the ticket
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          gh label create "agent:in-progress" --color FBCA04 \
+            --description "An agent is working on this right now" || true
+          gh issue edit "$TICKET" \
+            --remove-label "agent:queued" \
+            --add-label "agent:in-progress"
+          gh issue comment "$TICKET" --body "Building — [logs](${RUN_URL}). <!-- factory:status -->"
+
+      - name: Read the ticket and its spec
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          gh issue view "$TICKET" --json number,title,body,comments \
+            | jq '.comments |= map(select(
+                (.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR"))
+                and (.body | contains("<!-- factory:status -->") | not)))' \
+            > /tmp/ticket.json
+          jq -r '
+            "# " + .title + "\n\n" + .body
+            + (if (.comments | length) > 0
+               then "\n\n## Comments\n"
+                 + ([.comments[] | "\n### " + .author.login + " (" + .createdAt + ")\n\n" + .body + "\n"] | join(""))
+               else "" end)
+          ' /tmp/ticket.json > /tmp/ticket.md
+          gh issue view "$SPEC" --json number,title,body \
+            --jq '"# Spec: " + .title + "\n\n" + .body' > /tmp/spec.md
+          cat /tmp/ticket.md
+
+      - name: Open the branch
+        id: branch
+        run: |
+          set -euo pipefail
+          git config user.name "agent-factory[bot]"
+          git config user.email "agent-factory[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the ticket
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: uv run python scripts/run_agent.py build
+
+      - name: Check the agent committed
+        env:
+          BASE: ${{ steps.branch.outputs.base }}
+        run: |
+          set -euo pipefail
+          commits=$(git rev-list --count "$BASE..HEAD")
+          if [ "$commits" -eq 0 ]; then
+            echo "::error::The agent finished #${TICKET} without committing anything."
+            git status --short
+            exit 1
+          fi
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::The agent left uncommitted changes on #${TICKET}. The PR would not contain them."
+            git status --short
+            exit 1
+          fi
+          git log --oneline "$BASE..HEAD"
+
+      - name: Push
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c core.hooksPath=/dev/null \
+            -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push "https://github.com/${GH_REPO}.git" "HEAD:refs/heads/${BRANCH}"
+
+      - name: Open the draft PR
+        id: ship
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          title=$(gh issue view "$TICKET" --json title --jq .title)
+          [ -s /tmp/pr-body.md ] || echo "Built by the implement-spec chain." > /tmp/pr-body.md
+          {
+            echo ""
+            echo "---"
+            echo ""
+            echo "Closes #${TICKET}. Part of spec #${SPEC}."
+            echo "Built unattended by [this run](${RUN_URL}); nobody has read it yet."
+          } >> /tmp/pr-body.md
+
+          shopt -s nullglob
+          attach=()
+          for png in /tmp/evidence/*.png; do attach+=(--attach "$png"); done
+
+          url="$(gh pr create \
+            --draft \
+            --base "${{ github.event.repository.default_branch || 'main' }}" \
+            --head "$BRANCH" \
+            --title "$title" \
+            --body-file /tmp/pr-body.md \
+            "${attach[@]}")"
+
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "shipped=true" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the pull request to the reviewer
+        if: steps.ship.outputs.shipped == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh label create "agent:review" --color 5319E7 \
+            --description "Ask the review workflow to read this pull request" || true
+
+          gh pr edit "$BRANCH" --add-label "agent:review"
+
+      - name: Close the ticket and move the queue on
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          PR_URL: ${{ steps.ship.outputs.url }}
+        run: |
+          set -euo pipefail
+          gh issue edit "$TICKET" --remove-label "agent:in-progress" || true
+
+          if [ "${{ steps.ship.outputs.shipped }}" = "true" ]; then
+            gh issue close "$TICKET" \
+              --comment "Built and opened as a draft PR, ${PR_URL}, from \`${BRANCH}\` — [logs](${RUN_URL}). Closing so the queue moves on; the pull request is where the review happens. <!-- factory:status -->"
+          else
+            gh label create "agent:blocked" --color B60205 \
+              --description "An agent run failed here. Its comment says how to retry" || true
+            gh issue edit "$TICKET" --add-label "agent:blocked"
+            gh issue comment "$TICKET" \
+              --body "The chain could not finish this one (**${{ job.status }}**) — [logs](${RUN_URL}). Left open and labelled for a person. The queue will skip past it. To put it back in the queue, take \`agent:blocked\` off and start the workflow again. <!-- factory:status -->"
+          fi
+
+  chain:
+    needs: [survey, decompose, implement]
+    if: |
+      !cancelled() &&
+      needs.survey.result == 'success' &&
+      (needs.decompose.result == 'success' ||
+       (needs.survey.outputs.mode == 'implement' && needs.implement.result != 'cancelled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Start the next ticket
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          GH_REPO: ${{ github.repository }}
+          SPEC: ${{ needs.survey.outputs.spec }}
+          REF: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          echo "Spec #${SPEC}: asking for the next ticket on ${REF}."
+          gh workflow run agent-implement-spec.yml \
+            --ref "$REF" \
+            --field "spec_issue=${SPEC}"
