@@ -66,7 +66,10 @@ async def test_a_run_past_five_minutes_ends_as_time_with_no_answer(make_harness,
 
     assert result.answer is None
     assert result.failure.reason == "time"
+    # How often the harness reads the clock is not fixed, but every reading is a whole number of 60 s steps.
+    assert result.failure.detail in {f"used {s}, limit 300" for s in range(360, 901, 60)}
     assert result.usage.wall_ms > 300_000
+    assert result.usage.wall_ms % 60_000 == 0
     assert result.usage.tool_calls < 12
     assert (events[-1].type, events[-1].reason) == ("run_failed", "time")
 
@@ -78,6 +81,7 @@ async def test_a_run_past_100k_tokens_ends_as_tokens_with_no_answer(make_harness
 
     assert result.answer is None
     assert result.failure.reason == "tokens"
+    assert result.failure.detail == "used 120000, limit 100000"
     assert result.usage.tokens == 120_000
     assert len(result.tool_call_records) == 2
 
@@ -93,13 +97,13 @@ async def test_a_hosted_run_past_50_cents_ends_as_cost_with_no_answer(make_harne
     models_mcp.reply("score_openings", score_openings_result())
     priced = Limits(usd_per_mtok={HOSTED: 10.0})
 
-    result = await make_harness(
-        looping_model(tokens_per_call=20_000), limits=priced, models=every_role(HOSTED)
-    ).run(QUESTION, as_of=AS_OF)
+    result = await make_harness(looping_model(tokens_per_call=20_000), limits=priced, models=every_role(HOSTED)).run(
+        QUESTION, as_of=AS_OF
+    )
 
     assert result.answer is None
     assert result.failure.reason == "cost"
-    assert result.usage.cost_usd == pytest.approx(0.60)
+    assert result.usage.cost_usd == pytest.approx(0.60, rel=1e-9)
     assert len(result.tool_call_records) == 2
 
 
@@ -113,6 +117,18 @@ async def test_an_ollama_model_costs_nothing_even_when_a_price_is_listed(make_ha
 
     assert result.failure.reason == "tokens"
     assert result.usage.cost_usd == 0.0
+
+
+async def test_a_hosted_model_with_no_listed_price_costs_nothing(make_harness, models_mcp):
+    models_mcp.reply("score_openings", score_openings_result())
+
+    result = await make_harness(
+        looping_model(tokens_per_call=40_000), limits=Limits(usd_per_mtok={}), models=every_role(HOSTED)
+    ).run(QUESTION, as_of=AS_OF)
+
+    assert result.failure.reason == "tokens"
+    assert result.usage.cost_usd == 0.0
+    assert result.usage.tool_calls == 3
 
 
 async def test_a_finished_local_run_reports_its_usage_at_no_cost(make_harness, models_mcp):
