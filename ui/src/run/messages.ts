@@ -37,8 +37,9 @@ export const FAILURE_REASONS: Record<RunFailed["reason"], Failure> = {
 export const REFUSAL_MESSAGES: Record<Refusal["reason"], string> = {
   unsupported_category: "Only walk-in businesses are covered, such as cafés, restaurants and clothing shops.",
   outside_chicago: "That place is outside Chicago, and only Chicago is covered.",
+  // A Harness without models-mcp refuses predictions with this reason too, so it must not suggest one.
   out_of_scope:
-    "That question is not covered. Ask about opening a walk-in business in Chicago, or about what opened and closed on a street.",
+    "That question cannot be answered here. Try asking how many businesses opened and closed on a Chicago street.",
 };
 
 export const failureText = ({ why, hint }: Failure) => `${why} ${hint}`;
