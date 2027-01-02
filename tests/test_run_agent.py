@@ -47,6 +47,24 @@ def test_the_agent_gets_its_prompt_and_schema_and_its_answer_comes_back(fake_cla
     assert "Reading #12" in capsys.readouterr().out
 
 
+def test_the_log_shows_each_command_who_ran_it_and_the_cost(fake_claude, capsys):
+    def used(tool_input: dict, parent: str | None = None) -> dict:
+        block = {"type": "tool_use", "name": "Bash", "input": tool_input}
+        return {"type": "assistant", "parent_tool_use_id": parent, "message": {"content": [block]}}
+
+    fake_claude(
+        used({"command": "npm test\necho done"}),
+        used({"command": "git diff", "description": "Show the diff"}, parent="toolu_1"),
+        finished(num_turns=12, duration_ms=90_000, total_cost_usd=1.5),
+    )
+    run_agent.run("implement")
+    assert capsys.readouterr().out.splitlines() == [
+        "> Bash npm test",
+        "    > Bash Show the diff",
+        "= 12 turns, 1.5 min, $1.50",
+    ]
+
+
 def test_an_agent_with_no_answer_type_returns_nothing(fake_claude):
     call = fake_claude(finished())
     assert run_agent.run("implement") is None
@@ -105,11 +123,17 @@ def test_a_queue_that_can_never_finish_is_refused(tickets, problem):
 
 
 def test_the_review_prompt_gets_its_values_from_the_environment(monkeypatch):
-    for name, value in {"PR_NUMBER": "101", "BASE_REF": "main", "BRANCH": "feedback-modal"}.items():
+    for name, value in {
+        "PR_NUMBER": "101",
+        "BASE_REF": "main",
+        "BRANCH": "feedback-modal",
+        "HEAD_SHA": "abc1234",
+    }.items():
         monkeypatch.setenv(name, value)
     text = prompt("review")
     assert "pull request #101" in text
     assert "`origin/main`" in text
+    assert "--since abc1234" in text
     assert "{{" not in text
 
 
@@ -146,11 +170,18 @@ def test_only_the_new_side_of_each_hunk_takes_comments(diff):
     assert diff_lines(diff) == {"a.py": set(range(7, 14)), "new.py": {1, 2}}
 
 
-def test_a_comment_outside_the_diff_is_dropped_and_logged(diff, capsys):
+def test_a_finding_outside_the_diff_goes_in_the_body(diff):
     inside = {"path": "a.py", "line": 10, "body": "Wrong word."}
     outside = [{"path": "a.py", "line": 20, "body": "Too far."}, {"path": "b.py", "line": 1, "body": "No such file."}]
     payload = review_payload(Review.model_validate({"comments": [inside, *outside]}), diff, "abc")
 
     assert payload["comments"] == [inside | {"side": "RIGHT"}]
     assert (payload["commit_id"], payload["event"]) == ("abc", "COMMENT")
-    assert "a.py:20" in capsys.readouterr().out
+    assert "`a.py:20`** (not in the diff): Too far." in payload["body"]
+    assert "`b.py:1`** (not in the diff): No such file." in payload["body"]
+    assert "Wrong word." not in payload["body"]
+
+
+def test_a_review_with_no_finding_has_an_empty_body(diff):
+    payload = review_payload(Review(comments=[]), diff, "abc")
+    assert (payload["body"], payload["comments"]) == ("", [])

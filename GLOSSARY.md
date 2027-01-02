@@ -16,7 +16,7 @@ _Avoid_: Launch, start, new venue
 
 **Planned Opening**:
 A hypothetical **Opening** that a user asks about: a **Walk-in Category**, a location and an opening date.
-_Avoid_: Prospective Opening, reference point, query, candidate site
+_Avoid_: Prospective Opening, reference point, query, candidate site, site (a site is only the location: two **Planned Openings** can share one)
 
 **Survival**:
 The first licence term of an **Opening** was renewed into an unbroken next term. Lateness in paying the renewal does not matter; only the continuity of the term does.

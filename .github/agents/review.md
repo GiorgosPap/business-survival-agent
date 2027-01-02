@@ -9,20 +9,27 @@ Review it with the `code-review` skill:
 
 Leave as little as possible for a person. Fix every finding that you can on `{{BRANCH}}`, and commit each fix through the pre-commit hook.
 After your fixes, do the "Verification checks" of CLAUDE.md for each language that you changed. `uv`, Node 22 and the test database (port 5436) are ready.
+The implementer already ran the mutation tests on its own code, so run them on your fixes only: add `--since {{HEAD_SHA}}` (after `--` for npm).
 The workflow pushes your commits. Do not change `.github/` or `.githooks/`.
 
-Each finding that you leave unfixed becomes a comment on its file and line. Return them as your answer.
+Give each finding one home:
+
+- **Fixed**: one line in the verdict, with its commit and the rule or spec line.
+- **Left for a person**: your answer, which becomes a comment on its file and line. The verdict gives only the number of these.
+- **Accepted as it is**: nowhere. A judgement call that needs no action is not a finding.
 
 Write your verdict on the branch as it is after your fixes to /tmp/review-verdict.md:
 
     ## Standards: PASS | CHANGES REQUESTED
-    One line of reasoning, then the findings, worst first. Each one is fixed (its commit) or left (its file and line), and names the rule.
+    One line of reasoning, then the fixed findings, worst first, and the number left.
 
     ## Spec: PASS | CHANGES REQUESTED
-    One line of reasoning, then the findings, fixed or left.
+    The same.
 
     ## Rules this review wanted and could not find
-    Problems that no standard covers.
+    Problems that no standard covers. Leave the section out when there are none.
 
-When the change shows in the UI, save screenshots as PNGs in /tmp/evidence/, with Playwright from `ui/`.
-Give each one in the verdict by its absolute path: `![after](/tmp/evidence/after.png)`. The workflow uploads it.
+The pull request body already has the checks, the accepted mutation survivors and the screenshots. Add to the verdict only what your fixes change:
+
+- A check that fails, or a mutation survivor in your own fix.
+- One screenshot of each view that looks different after your fixes. Save it as a PNG in /tmp/evidence/, with Playwright from `ui/`, and give its absolute path: `![after](/tmp/evidence/after.png)`.

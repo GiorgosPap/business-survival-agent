@@ -34,6 +34,6 @@ A Pydantic `description=` becomes a comment in the generated TypeScript (`npm ru
 
 ## TypeScript: avoid `unknown`, use types
 
-Give a value a real type instead of `unknown`. For parsed JSON, use the `Json` type in `ui/src/run/answerView.ts`. When a generated contract type says `unknown`, cast it once where the data enters the UI, with a comment that says why the cast is safe.
+Give a value a real type instead of `unknown`. For parsed JSON, use the `Json` type in `ui/src/run/answerView.ts`. When a generated contract type says `unknown`, cast it once where the data enters the UI, with a comment that says why the cast is safe. Cast to the generated contract type, not to a handwritten shape: a handwritten copy stays the same when the contract changes.
 
-**Checked by:** `npm run lint` (`house/no-unknown`), except in generated `ui/src/contracts/` and on caught errors. The comment on a cast is left to review.
+**Checked by:** `npm run lint` (`house/no-unknown`), except in generated `ui/src/contracts/` and on caught errors. The comment on a cast, and the type it casts to, are left to review.

@@ -104,15 +104,21 @@ def prompt(name: str) -> str:
 
 
 def show(event: dict) -> None:
-    """Prints what the agent says and which tools it uses, so that the log of a long run is readable."""
+    """Prints what the agent says, which tools it uses and what the run cost, so that the log is readable."""
+    if event["type"] == "result":
+        minutes, cost = event.get("duration_ms", 0) / 60_000, event.get("total_cost_usd", 0)
+        print(f"= {event.get('num_turns', 0)} turns, {minutes:.1f} min, ${cost:.2f}", flush=True)
     if event["type"] != "assistant":
         return
+    indent = "    " if event.get("parent_tool_use_id") else ""  # the work of a subagent
     for block in event["message"]["content"]:
         if block["type"] == "text":
-            print(block["text"], flush=True)
+            print(indent + block["text"], flush=True)
         elif block["type"] == "tool_use":
-            detail = block["input"].get("description") or block["input"].get("file_path") or ""
-            print(f"> {block['name']} {detail}".rstrip(), flush=True)
+            given = block["input"]
+            detail = given.get("description") or given.get("file_path") or given.get("command") or ""
+            first_line = detail.strip().partition("\n")[0][:200]
+            print(f"{indent}> {block['name']} {first_line}".rstrip(), flush=True)
 
 
 def run(name: str) -> BaseModel | None:
@@ -161,18 +167,24 @@ def diff_lines(diff: str) -> dict[str, set[int]]:
 
 
 def review_payload(review: Review, diff: str, commit: str) -> dict:
-    """The review for GitHub's API. GitHub refuses all of it for one comment outside the diff, so those are dropped."""
+    """The review for GitHub's API. GitHub refuses all of it for one comment outside the diff, so those go in the body.
+
+    The body is empty when the review left no finding.
+    """
     allowed = diff_lines(diff)
-    comments = []
+    comments, outside = [], []
     for comment in review.comments:
         if comment.line in allowed.get(comment.path, ()):
             comments.append(comment.model_dump() | {"side": "RIGHT"})
         else:
-            print(f"Dropped the comment on {comment.path}:{comment.line}: not in the diff. {comment.body}")
+            outside.append(f"**`{comment.path}:{comment.line}`** (not in the diff): {comment.body}")
+    intro = (
+        ["The findings that this review left for you. The verdict is in its own comment."] if review.comments else []
+    )
     return {
         "commit_id": commit,
         "event": "COMMENT",
-        "body": "The findings that this review left for you, on their lines. The verdict is in its own comment.",
+        "body": "\n\n".join(intro + outside),
         "comments": comments,
     }
 

@@ -20,8 +20,8 @@ const TOOL_LABELS: Record<string, (args: Args) => string> = {
   get_neighbourhood: () => "Looking at nearby businesses and closures",
   get_busyness: () => "Checking how busy the street is",
   score_openings: (a) => {
-    const sites = Array.isArray(a.openings) ? a.openings.length : 1;
-    return sites > 1 ? `Scoring ${sites} sites with the model` : "Scoring the site with the model";
+    const count = Array.isArray(a.openings) ? a.openings.length : 1;
+    return count > 1 ? `Scoring ${count} openings with the model` : "Scoring the site with the model";
   },
   scan_area: () => "Scoring every spot in the area",
   street_history: withArg("street", (v) => `Reading the history of ${v}`, "Reading the street's history"),

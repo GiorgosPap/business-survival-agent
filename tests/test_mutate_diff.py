@@ -63,3 +63,14 @@ def test_without_a_main_branch_it_stops_instead_of_passing(repo):
     _git("branch", "-qD", "main")
     with pytest.raises(SystemExit, match="Found neither"):
         changed_lines()
+
+
+def test_since_leaves_out_the_earlier_commits_of_the_branch(repo):
+    guards = repo / "harness" / "guards.py"
+    guards.write_text(SOURCE.replace("return LIMIT", "return LIMIT + 1"))
+    _git("commit", "-qam", "the implementer")
+    _git("tag", "start")
+    guards.write_text(guards.read_text().replace("return 2", "return 3"))
+    _git("commit", "-qam", "the reviewer")
+
+    assert changed_lines("start") == {"harness/guards.py": {10}}
