@@ -138,7 +138,7 @@ The tests run it with a fake chat model and stub MCP servers.
 | Langfuse and Evidentrace traces. The `contract_version` check at start-up. | |
 | Models per role in config | |
 | The Runs API (`api/`): `POST /runs`, the SSE event stream, and the events of each Run in memory | |
-| The Ask page in `ui/`: the question box, the step list and the prediction verdict ([#69](https://github.com/GiorgosPap/business-survival-agent/issues/69)) | The other parts of the UI ([#29](https://github.com/GiorgosPap/business-survival-agent/issues/29)) |
+| The Ask page in `ui/`: the question box, the step list, the map and all cards but area search | The other parts of the UI ([#29](https://github.com/GiorgosPap/business-survival-agent/issues/29)) |
 
 | Built (chicago-data-mcp, [#28](https://github.com/GiorgosPap/business-survival-agent/issues/28)) | Planned |
 |---|---|

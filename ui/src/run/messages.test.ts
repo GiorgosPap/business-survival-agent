@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
-import { FAILURE_REASONS, failureText, TOOL_ERROR_REASONS } from "./messages";
+import { FAILURE_REASONS, failureText, REFUSAL_MESSAGES, TOOL_ERROR_REASONS } from "./messages";
 
 const schema = JSON.parse(
   await readFile(new URL("../../../contracts/schema/event.schema.json", import.meta.url), "utf8"),
@@ -19,6 +19,13 @@ it("has a plain sentence and a hint for every FailureReason in the contracts", (
     expect(failure?.hint, reason).toBeTruthy();
   }
   expect(Object.keys(FAILURE_REASONS).sort()).toEqual([...reasons].sort());
+});
+
+it("has a message for every refusal reason in the contracts", () => {
+  const refusals: string[] = schema.$defs.Refusal.properties.reason.enum;
+  for (const reason of refusals)
+    expect(REFUSAL_MESSAGES[reason as keyof typeof REFUSAL_MESSAGES], reason).toMatch(/^[A-Z].*\.$/);
+  expect(Object.keys(REFUSAL_MESSAGES).sort()).toEqual([...refusals].sort());
 });
 
 it("has a plain reason for every tool error code in the contracts", () => {

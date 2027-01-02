@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { RunEvent } from "../src/contracts/event";
-import { EVIDENCE_RUN, QUESTION } from "../src/run/fixtures";
+import { COMPARISON_RUN, EVIDENCE_RUN, QUESTION } from "../src/run/fixtures";
 
 // The recorded Runs carry no neighbourhood or busyness evidence yet, so this replays a fixture that does.
 const showEvidenceRun = async (page: Page, events: RunEvent[] = EVIDENCE_RUN) => {
@@ -53,7 +53,14 @@ test("the map stacks under the card at phone width", async ({ page }) => {
 
 test("the map widens to show every pin of a comparison", async ({ page }) => {
   const secondSite: RunEvent[] = [
-    { t: 3350, type: "tool_call", id: "tr_04", server: "chicago-data-mcp", tool: "resolve_location", args: { address: "x" } },
+    {
+      t: 3350,
+      type: "tool_call",
+      id: "tr_04",
+      server: "chicago-data-mcp",
+      tool: "resolve_location",
+      args: { address: "x" },
+    },
     { t: 3360, type: "tool_result", id: "tr_04", ms: 10, ok: { result: {}, ui: { lat: 41.95, lng: -87.75 } } },
   ];
   const { map } = await showEvidenceRun(page, [...EVIDENCE_RUN.slice(0, -2), ...secondSite, ...EVIDENCE_RUN.slice(-2)]);
@@ -69,4 +76,11 @@ test("the map widens to show every pin of a comparison", async ({ page }) => {
       expect(box.y + box.height).toBeLessThan(canvas.y + canvas.height);
     }
   }).toPass({ timeout: 5_000 });
+});
+
+test("a comparison's pins carry the numbers of its columns, on a map below the card", async ({ page }) => {
+  const { card, map, mapBox, problems } = await showEvidenceRun(page, COMPARISON_RUN);
+  await expect(map.locator(".maplibregl-marker")).toHaveText(["3", "1", "2"]);
+  expect(mapBox.y).toBeGreaterThanOrEqual(card.y + card.height);
+  expect(problems).toEqual([]);
 });

@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { RunEvent, RunFailed } from "../contracts/event";
 import { EVIDENCE_RUN, PREDICTION_RUN, QUESTION, RETRY_RUN } from "./fixtures";
-import { type ConversationView, conversationReducer, initialConversation, initialRun, runReducer, type RunView } from "./reducer";
+import {
+  type ConversationView,
+  conversationReducer,
+  initialConversation,
+  initialRun,
+  runReducer,
+  type RunView,
+} from "./reducer";
 
 const play = (events: RunEvent[], from: RunView = runReducer(initialRun, { type: "asked", question: QUESTION })) => {
   return events.reduce((view, event) => runReducer(view, { type: "event", event }), from);
@@ -277,7 +284,7 @@ describe("the card", () => {
     expect(play(PREDICTION_RUN).card?.traceUrl).toBe("http://localhost:3000/project/p1/traces/abc");
   });
 
-  it("names the kind for answers this page cannot draw yet", () => {
+  it("gives a refusal the UI's message for its reason, not the model's words", () => {
     const refusal: RunEvent = {
       t: 900,
       type: "answer",
@@ -292,9 +299,27 @@ describe("the card", () => {
     };
     expect(play([PREDICTION_RUN[0], refusal]).card).toMatchObject({
       kind: "refusal",
-      headline: "I only cover walk-in businesses.",
+      headline: "Only walk-in businesses are covered, such as cafés, restaurants and clothing shops.",
       prediction: null,
+      comparison: null,
+      followUps: [],
+      evidence: [],
     });
+  });
+});
+
+describe("the addresses", () => {
+  it.each([
+    ["a matched address", { location: "8f1", matched_address: "1 N STATE ST" }, { "8f1": "1 N STATE ST" }],
+    ["a Business's address", { location: "8f1", address: "1 N State St" }, { "8f1": "1 N State St" }],
+    ["a location without an address", { location: "8f1" }, {}],
+    ["an address without a location", { address: "1 N State St" }, {}],
+  ])("keeps %s only when the result names both", (_, result, addresses) => {
+    const view = play([
+      { t: 1, type: "tool_call", id: "tr_01", server: "chicago-data-mcp", tool: "resolve_location", args: {} },
+      { t: 2, type: "tool_result", id: "tr_01", ms: 1, ok: { result } },
+    ]);
+    expect(view.addresses).toStrictEqual(addresses);
   });
 });
 
@@ -313,7 +338,14 @@ describe("a Conversation", () => {
     const first = feed(ask(initialConversation, QUESTION), PREDICTION_RUN);
     const followUp = ask(first, "What about a bakery instead?");
     const second = feed(followUp, [
-      { t: 0, type: "run_started", run_id: "run_02", thread_id: "th_01", question: "What about a bakery instead?", as_of: "2026-10-31" },
+      {
+        t: 0,
+        type: "run_started",
+        run_id: "run_02",
+        thread_id: "th_01",
+        question: "What about a bakery instead?",
+        as_of: "2026-10-31",
+      },
       PREDICTION_RUN[1],
     ]);
 

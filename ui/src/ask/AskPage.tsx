@@ -8,21 +8,17 @@ import { failureText } from "../run/messages";
 import { conversationReducer, initialConversation, type RunView } from "../run/reducer";
 import { liveRuns, type RunHandle, type RunSource } from "../run/runSource";
 import { AnswerCard } from "./AnswerCard";
+import { Chips } from "./Chips";
 import { isDebug } from "./debug";
 import { StepList } from "./StepList";
 
 interface RunBlockProps {
   run: RunView;
+  examples: string[];
   onFollowUp: (question: string) => void;
   busy: boolean;
   debug: boolean;
   onSkip?: () => void;
-}
-
-interface ChipsProps {
-  examples: string[];
-  disabled: boolean;
-  onPick: (question: string) => void;
 }
 
 // MapLibre is most of the bundle, and a Run without a location never needs it.
@@ -122,6 +118,7 @@ export const AskPage = ({ runs = DEMO ? demoRuns : liveRuns }: { runs?: RunSourc
         <RunBlock
           key={i}
           run={run}
+          examples={examples}
           onFollowUp={ask}
           busy={running}
           debug={debug}
@@ -132,17 +129,28 @@ export const AskPage = ({ runs = DEMO ? demoRuns : liveRuns }: { runs?: RunSourc
   );
 };
 
-const RunBlock = ({ run, onFollowUp, busy, debug, onSkip }: RunBlockProps) => {
+const RunBlock = ({ run, examples, onFollowUp, busy, debug, onSkip }: RunBlockProps) => {
   const hasMap = run.map.pins.length > 0 || evidencePlaces(run.map).length > 0;
+  const compared = run.card?.comparison?.openings ?? [];
+  // The columns of a comparison need the full width, so its map goes below them.
+  const beside = hasMap && compared.length === 0;
   return (
     <>
       {run.question && (
-        <Paper bg="gray.1" px="md" py="xs" radius="lg" maw="80%" style={{ alignSelf: "flex-end" }} aria-label="You asked">
+        <Paper
+          bg="gray.1"
+          px="md"
+          py="xs"
+          radius="lg"
+          maw="80%"
+          style={{ alignSelf: "flex-end" }}
+          aria-label="You asked"
+        >
           <Text>{run.question}</Text>
         </Paper>
       )}
       <Grid gap="lg">
-        <Grid.Col span={hasMap ? { base: 12, sm: 7 } : 12}>
+        <Grid.Col span={beside ? { base: 12, sm: 7 } : 12}>
           <Stack gap="lg">
             <StepList steps={run.steps} debug={debug} />
             {onSkip && (
@@ -150,7 +158,15 @@ const RunBlock = ({ run, onFollowUp, busy, debug, onSkip }: RunBlockProps) => {
                 Skip to answer
               </Anchor>
             )}
-            {run.card && <AnswerCard card={run.card} onFollowUp={onFollowUp} busy={busy} />}
+            {run.card && (
+              <AnswerCard
+                card={run.card}
+                // The question it just refused is no example of one it can answer.
+                examples={examples.filter((example) => example !== run.question)}
+                onFollowUp={onFollowUp}
+                busy={busy}
+              />
+            )}
             {run.status === "failed" && (
               <Alert color="red" variant="light" title="No answer this time">
                 {run.connectionError ?? (run.failure && failureText(run.failure))}
@@ -159,25 +175,13 @@ const RunBlock = ({ run, onFollowUp, busy, debug, onSkip }: RunBlockProps) => {
           </Stack>
         </Grid.Col>
         {hasMap && (
-          <Grid.Col span={{ base: 12, sm: 5 }}>
+          <Grid.Col span={beside ? { base: 12, sm: 5 } : 12}>
             <Suspense fallback={<Skeleton h={300} />}>
-              <RunMap map={run.map} />
+              <RunMap map={run.map} compared={compared} />
             </Suspense>
           </Grid.Col>
         )}
       </Grid>
     </>
-  );
-};
-
-const Chips = ({ examples, disabled, onPick }: ChipsProps) => {
-  return (
-    <Group gap="xs">
-      {examples.map((example) => (
-        <Button key={example} variant="light" size="compact-sm" radius="xl" disabled={disabled} onClick={() => onPick(example)}>
-          {example}
-        </Button>
-      ))}
-    </Group>
   );
 };

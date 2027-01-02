@@ -1,3 +1,4 @@
+import type { Refusal } from "../contracts/answer";
 import type { RunFailed, ToolError } from "../contracts/event";
 
 export interface Failure {
@@ -31,6 +32,14 @@ export const FAILURE_REASONS: Record<RunFailed["reason"], Failure> = {
   model_error: { why: "The model stopped responding.", hint: RETRY },
   tool_unavailable: { why: "A data source stopped responding.", hint: RETRY },
   harness_error: { why: "Something went wrong inside the agent.", hint: RETRY },
+};
+
+export const REFUSAL_MESSAGES: Record<Refusal["reason"], string> = {
+  unsupported_category: "Only walk-in businesses are covered, such as cafés, restaurants and clothing shops.",
+  outside_chicago: "That place is outside Chicago, and only Chicago is covered.",
+  // A Harness without models-mcp refuses predictions with this reason too, so it must not suggest one.
+  out_of_scope:
+    "That question cannot be answered here. Try asking how many businesses opened and closed on a Chicago street.",
 };
 
 export const failureText = ({ why, hint }: Failure) => `${why} ${hint}`;
