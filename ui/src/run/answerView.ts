@@ -10,6 +10,9 @@ export interface JsonObject {
 
 export type ToolCallRecords = Record<string, { tool: string; result?: JsonObject }>;
 
+/** The address of each H3 location that a tool has named. */
+export type Addresses = Record<string, string>;
+
 export interface PredictionView {
   survivalPercent: number;
   interval: [number, number];
@@ -139,13 +142,13 @@ const toPredictionView = (scored: ScoredPlannedOpening): PredictionView => {
 };
 
 // `resolve_location` names the address it matched; `find_business` gives the address of the Business it found.
-const addressOf = (location: string, tools: ToolCallRecords): string | null => {
-  const found = Object.values(tools).find(({ result }) => result?.location === location)?.result;
-  const address = found?.matched_address ?? found?.address;
-  return typeof address === "string" ? address : null;
+export const addressesIn = (result: JsonObject | undefined): Addresses => {
+  const location = result?.location;
+  const address = result?.matched_address ?? result?.address;
+  return typeof location === "string" && typeof address === "string" ? { [location]: address } : {};
 };
 
-const toComparisonView = (comparison: Comparison, tools: ToolCallRecords): ComparisonView => {
+const toComparisonView = (comparison: Comparison, addresses: Addresses): ComparisonView => {
   const ranked = comparison.openings
     .map((opening, index) => ({ opening, index }))
     .sort((a, b) => b.opening.p - a.opening.p);
@@ -154,7 +157,7 @@ const toComparisonView = (comparison: Comparison, tools: ToolCallRecords): Compa
     openings: ranked.map(({ opening }, i) => ({
       rank: i + 1,
       location: opening.location,
-      address: addressOf(opening.location, tools),
+      address: addresses[opening.location] ?? null,
       category: opening.category.replaceAll("_", " "),
       prediction: toPredictionView(opening),
     })),
@@ -170,14 +173,19 @@ const toHistoryView = (history: History, asOf: string): HistoryView => ({
   years: history.by_year.map((y) => ({ year: y.year, openings: y.openings, exits: y.exits, lapses: y.lapses })),
 });
 
-export const toAnswerView = (answer: Answer, tools: ToolCallRecords, traceUrl: string | null): AnswerView => {
+export const toAnswerView = (
+  answer: Answer,
+  tools: ToolCallRecords,
+  addresses: Addresses,
+  traceUrl: string | null,
+): AnswerView => {
   const { headline, claims = [], follow_ups = [] } = answer.explanation;
   const view: AnswerView = {
     kind: answer.kind,
     headline: answer.kind === "history" ? null : headline.text,
     // The Harness's validate never lets an answer through without the part its kind names.
     prediction: answer.kind === "prediction" ? toPredictionView(answer.prediction!) : null,
-    comparison: answer.kind === "comparison" ? toComparisonView(answer.comparison!, tools) : null,
+    comparison: answer.kind === "comparison" ? toComparisonView(answer.comparison!, addresses) : null,
     history: answer.kind === "history" ? toHistoryView(answer.history!, answer.as_of) : null,
     caveats: (answer.caveats ?? []).map((code) => CAVEATS[code]),
     followUps: follow_ups,

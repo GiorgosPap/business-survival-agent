@@ -1,5 +1,12 @@
 import type { RunEvent, ToolError } from "../contracts/event";
-import { type AnswerView, type JsonObject, type ToolCallRecords, toAnswerView } from "./answerView";
+import {
+  type Addresses,
+  addressesIn,
+  type AnswerView,
+  type JsonObject,
+  type ToolCallRecords,
+  toAnswerView,
+} from "./answerView";
 import { addToMap, emptyMap, type MapView } from "./mapView";
 import { FAILURE_REASONS, type Failure, toolErrorWhy } from "./messages";
 import { PHASE_LABELS, toolLabel } from "./stepLabels";
@@ -20,6 +27,8 @@ export interface RunView {
   question: string | null;
   steps: Step[];
   tools: ToolCallRecords;
+  /** Kept for the whole Conversation: a follow-up can score an earlier location without looking it up again. */
+  addresses: Addresses;
   map: MapView;
   /** Appears whole on the answer: the answer is never streamed. */
   card: AnswerView | null;
@@ -41,6 +50,7 @@ export const initialRun: RunView = {
   question: null,
   steps: [],
   tools: {},
+  addresses: {},
   map: emptyMap,
   card: null,
   connectionError: null,
@@ -80,14 +90,16 @@ export const runReducer = (view: RunView, action: RunAction): RunView => {
         tools: { ...view.tools, [event.id]: { tool: event.tool } },
         steps: startLine(view.steps, event, { kind: "tool", key: event.id, label: toolLabel(event.tool, event.args) }),
       };
-    case "tool_result":
+    case "tool_result": {
+      // Tool results reach the UI as parsed JSON, so they fit the Json type.
+      const result = event.ok?.result as JsonObject | undefined;
       return {
         ...view,
-        // Tool results reach the UI as parsed JSON, so they fit the Json type.
         tools: {
           ...view.tools,
-          [event.id]: { ...view.tools[event.id], result: event.ok?.result as JsonObject | undefined },
+          [event.id]: { ...view.tools[event.id], result },
         },
+        addresses: { ...view.addresses, ...addressesIn(result) },
         map: addToMap(view.map, view.tools[event.id]?.tool, event.ok),
         steps: view.steps.map((s) => {
           if (s.kind !== "tool" || s.key !== event.id) return s;
@@ -96,12 +108,13 @@ export const runReducer = (view: RunView, action: RunAction): RunView => {
           return { ...line, status: "error", error: event.error.code, why: toolErrorWhy(event.error.code, false) };
         }),
       };
+    }
     case "answer":
       return {
         ...view,
         status: "answered",
         steps: endLines(view.steps, "done"),
-        card: toAnswerView(event.answer, view.tools, event.trace_url ?? null),
+        card: toAnswerView(event.answer, view.tools, view.addresses, event.trace_url ?? null),
       };
     case "run_failed":
       return {
@@ -117,8 +130,11 @@ export const runReducer = (view: RunView, action: RunAction): RunView => {
 export const initialConversation: ConversationView = { threadId: null, runs: [] };
 
 export const conversationReducer = (view: ConversationView, action: RunAction): ConversationView => {
-  if (action.type === "asked") return { ...view, runs: [...view.runs, runReducer(initialRun, action)] };
   const last = view.runs.at(-1);
+  if (action.type === "asked") {
+    const asked = { ...runReducer(initialRun, action), addresses: last?.addresses ?? {} };
+    return { ...view, runs: [...view.runs, asked] };
+  }
   if (!last) return view;
   const threadId =
     action.type === "event" && action.event.type === "run_started" ? action.event.thread_id : view.threadId;

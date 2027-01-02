@@ -240,6 +240,15 @@ describe("the comparison card", () => {
     expect(within(columns()[0]).queryByText("1200 N MILWAUKEE AVE")).toBeNull();
   });
 
+  it("names the addresses in a follow-up that were looked up earlier in the Conversation", async () => {
+    const runs = await askAndAnswer("/", COMPARISON_RUN);
+    await userEvent.type(screen.getByRole("textbox", { name: "Your question" }), "And for bakeries?{Enter}");
+    runs.play([COMPARISON_RUN[0], ...COMPARISON_RUN.slice(-3)]);
+    const followUp = within(screen.getAllByRole("article", { name: "Answer" })[1]).getAllByRole("region");
+    const addresses = ["1200 N MILWAUKEE AVE", "2000 W DIVISION ST", "1601 N MILWAUKEE AVE"];
+    for (const [i, address] of addresses.entries()) expect(within(followUp[i]).getByText(address)).toBeTruthy();
+  });
+
   it("leaves a pin plain when its site was looked up but not compared", async () => {
     await askAndAnswer(
       "/",
