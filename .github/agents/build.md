@@ -19,4 +19,4 @@ You run unattended in GitHub Actions. Nobody can answer a question or say "go", 
 - When the change shows in the UI, save a before and an after screenshot as PNGs in /tmp/evidence/. Use Playwright from `ui/`: `agent-browser` is not installed.
 
 Write the pull request body to /tmp/pr-body.md with the `pr` skill. Also say what you left out on purpose, and each mutation survivor that you accept.
-In its Evidence section, give each screenshot by its absolute path: `![after](/tmp/evidence/after.png)`. The workflow uploads it.
+In its Evidence section, give each screenshot by its absolute path: `![after](/tmp/evidence/after.png)`. The workflow uploads only the images that the body names.

@@ -2,11 +2,13 @@
  * Runs Stryker on the lines of `src/` that your branch changed, committed or not. A full run takes too long for each change.
  *
  *     npm run test:mutation
+ *     npm run test:mutation -- --since abc1234           # only what changed after this commit
  *     npm run test:mutation -- src/run/geo.ts src/ask    # every line of these files and folders
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { parseArgs } from "node:util";
 
 /** `lines` holds ranges such as "70-73". Null means every line. */
 interface Target {
@@ -43,8 +45,14 @@ const diffBase = () => {
   throw new Error("Found neither origin/main nor main to compare with. Fetch main, or name the files to mutate.");
 };
 
+const { values: options, positionals: named } = parseArgs({
+  options: { since: { type: "string" } },
+  allowPositionals: true,
+});
+if (options.since && named.length > 0) throw new Error("Give files or --since, not both.");
+
 const changedTargets = (): Target[] => {
-  const base = diffBase();
+  const base = options.since ?? diffBase();
   console.log(`Changes since ${base.slice(0, 7)}:`);
   const ranges = new Map<string, string[]>();
   let file = "";
@@ -69,7 +77,6 @@ const filesIn = (path: string): string[] =>
     ? readdirSync(resolve(UI, path)).flatMap((name) => filesIn(join(path, name)))
     : [relative(UI, resolve(UI, path))];
 
-const named = process.argv.slice(2);
 const candidates = named.length > 0 ? named.flatMap(filesIn).map((file) => ({ file, lines: null })) : changedTargets();
 const targets = candidates.filter(({ file }) => isMutated(file));
 

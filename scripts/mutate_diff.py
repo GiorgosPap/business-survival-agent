@@ -1,11 +1,13 @@
 """Runs mutmut on the `harness/` functions that your branch changed, committed or not, and lists the survivors.
 
     uv run python scripts/mutate_diff.py
+    uv run python scripts/mutate_diff.py --since abc1234                # only what changed after this commit
     uv run python scripts/mutate_diff.py harness/_internal/guards.py    # every function in these files
 
 mutmut names mutants by function, so a change to one line selects its whole function.
 """
 
+import argparse
 import ast
 import re
 import subprocess
@@ -35,9 +37,9 @@ def diff_base() -> str:
     sys.exit("Found neither origin/main nor main to compare with. Fetch main, or name the files to mutate.")
 
 
-def changed_lines() -> dict[str, set[int]]:
-    """Each changed Python file in the package -> its added or changed lines."""
-    base = diff_base()
+def changed_lines(since: str | None = None) -> dict[str, set[int]]:
+    """Each Python file in the package that changed since the commit, or on the branch -> its added or changed lines."""
+    base = since or diff_base()
     print(f"Changes since {base[:7]}:")
     lines: dict[str, set[int]] = {}
     file = ""
@@ -74,8 +76,8 @@ def mutants(patterns: list[str]) -> dict[str, str]:
     return {name: status for name, status in rows if any(fnmatch(name, pattern) for pattern in patterns)}
 
 
-def main(paths: list[str]) -> int:
-    lines = {path: all_lines(path) for path in paths} if paths else changed_lines()
+def main(paths: list[str], since: str | None) -> int:
+    lines = {path: all_lines(path) for path in paths} if paths else changed_lines(since)
     patterns = [f"{name}*" for path in lines for name, span in functions(path) if lines[path].intersection(span)]
     if not patterns:
         print(f"Nothing to mutate: no changed or named function in {PACKAGE}/.")
@@ -98,4 +100,10 @@ def main(paths: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("paths", nargs="*")
+    parser.add_argument("--since", metavar="COMMIT")
+    args = parser.parse_args()
+    if args.paths and args.since:
+        parser.error("give files or --since, not both")
+    sys.exit(main(args.paths, args.since))

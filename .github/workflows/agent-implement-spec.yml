@@ -335,7 +335,10 @@ jobs:
 
           shopt -s nullglob
           attach=()
-          for png in /tmp/evidence/*.png; do attach+=(--attach "$png"); done
+          for png in /tmp/evidence/*.png; do
+            # `gh` puts an image that the body does not name at the end of it.
+            if grep -qF -- "$png" /tmp/pr-body.md; then attach+=(--attach "$png"); fi
+          done
 
           url="$(gh pr create \
             --draft \

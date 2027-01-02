@@ -102,8 +102,20 @@ jobs:
           issue=$(grep -oiE '(closes|fixes|resolves) #[0-9]+' /tmp/pr-body.md \
             | head -n1 | grep -oE '[0-9]+' || true)
           if [ -n "$issue" ]; then
-            gh issue view "$issue" --json number,title,body \
-              --jq '"# Ticket #" + (.number|tostring) + ": " + .title + "\n\n" + .body' \
+            # With the comments of people with write access, because a person
+            # settles the questions of a ticket there. agent-implement.yml
+            # uses the same filter.
+            gh issue view "$issue" --json number,title,body,comments \
+              | jq -r '
+                  [ .comments[]
+                    | select(.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR"))
+                    | select(.body | contains("<!-- factory:status -->") | not)
+                  ] as $comments
+                  | "# Ticket #" + (.number|tostring) + ": " + .title + "\n\n" + .body
+                  + (if ($comments | length) > 0
+                     then "\n\n## Comments\n"
+                       + ([$comments[] | "\n### " + .author.login + " (" + .createdAt + ")\n\n" + .body + "\n"] | join(""))
+                     else "" end)' \
               > /tmp/review-spec.md
           else
             echo "No spec available: this PR does not say which ticket it closes." \
@@ -212,22 +224,25 @@ jobs:
           # in the body for its URL. nullglob: none means no --attach.
           shopt -s nullglob
           attach=()
-          for png in /tmp/evidence/*.png; do attach+=(--attach "$png"); done
+          for png in /tmp/evidence/*.png; do
+            # `gh` puts an image that the body does not name at the end of it.
+            if grep -qF -- "$png" /tmp/review-verdict.md; then attach+=(--attach "$png"); fi
+          done
           gh pr comment "$PR_NUMBER" --body-file /tmp/review-verdict.md "${attach[@]}"
 
       - name: Post the inline comments
         # One review, event COMMENT, with a comment on each line the agent
         # left a finding on. They go where the fixes went: the fallback PR if
-        # the push was rejected. run_agent.py already dropped every comment
-        # outside the diff, because GitHub rejects the whole review for one.
+        # the push was rejected. run_agent.py moved every finding outside the
+        # diff to the body, because GitHub rejects the whole review for one.
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
           TARGET: ${{ steps.fallback.outputs.number || github.event.pull_request.number }}
         run: |
           set -euo pipefail
           review="$RUNNER_TEMP/review-comments.json"
-          if [ "$(jq '.comments | length' "$review")" -eq 0 ]; then
-            echo "No inline comments: the review fixed or passed everything."
+          if [ -z "$(jq -r .body "$review")" ]; then
+            echo "No comments: the review left no finding."
             exit 0
           fi
           gh api --method POST "repos/$GH_REPO/pulls/$TARGET/reviews" \

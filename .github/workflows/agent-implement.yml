@@ -113,6 +113,13 @@ jobs:
           ' /tmp/ticket.json > /tmp/ticket.md
           cat /tmp/ticket.md
 
+          # The agent has no token, so it cannot open the spec itself.
+          # A ticket with no parent gives a 404, and then there is no spec file.
+          if parent="$(gh api "repos/$GH_REPO/issues/$ISSUE_NUMBER/parent")"; then
+            jq -r '"# Spec #" + (.number|tostring) + ": " + .title + "\n\n" + (.body // "")' \
+              <<< "$parent" > /tmp/spec.md
+          fi
+
       - name: Build the ticket
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -178,7 +185,10 @@ jobs:
           # nullglob: no screenshots means no --attach, and the PR still opens.
           shopt -s nullglob
           attach=()
-          for png in /tmp/evidence/*.png; do attach+=(--attach "$png"); done
+          for png in /tmp/evidence/*.png; do
+            # `gh` puts an image that the body does not name at the end of it.
+            if grep -qF -- "$png" "$body_file"; then attach+=(--attach "$png"); fi
+          done
 
           url="$(gh pr create \
             --draft \
