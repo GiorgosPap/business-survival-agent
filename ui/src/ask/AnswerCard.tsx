@@ -147,14 +147,14 @@ const Comparison = ({ comparison }: { comparison: ComparisonView }) => {
         <Alert color="yellow" variant="light" title="Too close to call">
           {comparison.tooClose.map(([a, b]) => (
             <Text key={`${a},${b}`} size="sm">
-              The model cannot separate sites {a} and {b}.
+              The model cannot separate openings {a} and {b}.
             </Text>
           ))}
         </Alert>
       )}
-      <SimpleGrid cols={{ base: 1, sm: comparison.sites.length }}>
-        {comparison.sites.map(({ rank, address, category, prediction }) => (
-          <Stack key={rank} component="section" gap="xs" aria-label={`Site ${rank}`}>
+      <SimpleGrid cols={{ base: 1, sm: comparison.openings.length }}>
+        {comparison.openings.map(({ rank, address, category, prediction }) => (
+          <Stack key={rank} component="section" gap="xs" aria-label={`Opening ${rank}`}>
             <Group gap="xs" wrap="nowrap">
               <Badge color="dark" size="lg" flex="none">
                 {rank}

@@ -4,16 +4,18 @@ import type {
   NamedPin,
   NeighbourhoodUi,
   NeighbourPin,
+  ResolveLocationResult,
+  ScoreOpeningsResult,
   ScoreOpeningsUi,
 } from "../../../contracts/ts/tools";
 import type { ToolOk } from "../contracts/event";
-import type { ComparedSite } from "./answerView";
+import type { ComparedOpening } from "./answerView";
 import { isSameSite } from "./geo";
 
 /** What a Run's map shows: only what its own tool results carried, so it matches the Run's As-of Date. */
 export interface MapView {
   pins: LocationUi[];
-  /** Where each H3 location is, so the sites of a comparison find their pins. */
+  /** Where each H3 location is, so the openings of a comparison find their pins. */
   located: Record<string, LocationUi>;
   sameCategory: NeighbourPin[];
   recentExits: NamedPin[];
@@ -25,9 +27,11 @@ export interface MapView {
 type MapUi = Partial<LocationUi & ScoreOpeningsUi & NeighbourhoodUi & BusynessUi>;
 
 /** The fields that name a location, in the results of `resolve_location` and `score_openings`. */
-interface LocatedResult {
+type LocatedResult = Partial<Pick<ResolveLocationResult, "location"> & Pick<ScoreOpeningsResult, "openings">>;
+
+interface LocatedPin {
+  pin: LocationUi;
   location?: string;
-  openings?: { location: string }[];
 }
 
 export const emptyMap: MapView = {
@@ -46,19 +50,22 @@ const merge = <T extends LocationUi>(shown: T[], added: T[]): T[] => {
 };
 
 // A site can be looked up twice, or looked up and then scored.
-const addPins = (map: MapView, sites: LocationUi[], locations: (string | undefined)[]): MapView => ({
+const addPins = (map: MapView, added: LocatedPin[]): MapView => ({
   ...map,
   located: {
     ...map.located,
-    ...Object.fromEntries(sites.flatMap((site, i) => (locations[i] ? [[locations[i], site]] : []))),
+    ...Object.fromEntries(added.flatMap(({ pin, location }) => (location ? [[location, pin]] : []))),
   },
-  pins: sites.reduce((pins, site) => (pins.some((pin) => isSameSite(pin, site)) ? pins : [...pins, site]), map.pins),
+  pins: added.reduce(
+    (pins, { pin }) => (pins.some((shown) => isSameSite(shown, pin)) ? pins : [...pins, pin]),
+    map.pins,
+  ),
 });
 
 /** The ranks each pin stands for. Two categories compared at one site share its pin. */
-export const pinRanks = (map: MapView, sites: ComparedSite[]): number[][] =>
+export const pinRanks = (map: MapView, openings: ComparedOpening[]): number[][] =>
   map.pins.map((pin) =>
-    sites
+    openings
       .filter(({ location }) => map.located[location] && isSameSite(pin, map.located[location]))
       .map(({ rank }) => rank),
   );
@@ -80,10 +87,13 @@ export const addToMap = (map: MapView, tool: string | undefined, ok: ToolOk | nu
     case "resolve_location":
       return ui.lat === undefined || ui.lng === undefined
         ? map
-        : addPins(map, [{ lat: ui.lat, lng: ui.lng }], [result.location]);
+        : addPins(map, [{ pin: { lat: ui.lat, lng: ui.lng }, location: result.location }]);
     // A follow-up can score the earlier site without resolving its address again.
     case "score_openings":
-      return addPins(map, ui.sites ?? [], result.openings?.map((opening) => opening.location) ?? []);
+      return addPins(
+        map,
+        (ui.sites ?? []).map((pin, i) => ({ pin, location: result.openings?.[i]?.location })),
+      );
     case "get_neighbourhood":
       return {
         ...map,

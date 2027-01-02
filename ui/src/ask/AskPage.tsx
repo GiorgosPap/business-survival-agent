@@ -131,7 +131,7 @@ export const AskPage = ({ runs = DEMO ? demoRuns : liveRuns }: { runs?: RunSourc
 
 const RunBlock = ({ run, examples, onFollowUp, busy, debug, onSkip }: RunBlockProps) => {
   const hasMap = run.map.pins.length > 0 || evidencePlaces(run.map).length > 0;
-  const compared = run.card?.comparison?.sites ?? [];
+  const compared = run.card?.comparison?.openings ?? [];
   // The columns of a comparison need the full width, so its map goes below them.
   const beside = hasMap && compared.length === 0;
   return (

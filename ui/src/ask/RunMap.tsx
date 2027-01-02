@@ -7,8 +7,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import MapGL, { Layer, type MapLayerMouseEvent, type MapRef, Marker, Popup, Source } from "react-map-gl/maplibre";
 import type { NamedPin } from "../../../contracts/ts/tools";
 import { MAP_STYLE_URL } from "../config";
+import type { ComparedOpening } from "../run/answerView";
 import { boundsAround, RING_RADII_M, ringsAround } from "../run/geo";
-import type { ComparedSite } from "../run/answerView";
 import { evidencePlaces, type MapView, pinRanks } from "../run/mapView";
 
 interface PlaceLayer {
@@ -55,7 +55,7 @@ const toGeoJson = (places: NamedPin[]): FeatureCollection => ({
   })),
 });
 
-const RunMap = ({ map, compared }: { map: MapView; compared: ComparedSite[] }) => {
+const RunMap = ({ map, compared }: { map: MapView; compared: ComparedOpening[] }) => {
   const mapRef = useRef<MapRef>(null);
   const [selected, setSelected] = useState<NamedPin | null>(null);
   const layers = useMemo(() => placeLayers(map), [map]);

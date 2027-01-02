@@ -23,7 +23,7 @@ export interface PredictionView {
   };
 }
 
-export interface ComparedSite {
+export interface ComparedOpening {
   /** 1 is the highest Survival Probability; the map's pins carry the same number. */
   rank: number;
   location: string;
@@ -33,7 +33,7 @@ export interface ComparedSite {
 }
 
 export interface ComparisonView {
-  sites: ComparedSite[];
+  openings: ComparedOpening[];
   /** Pairs of ranks, lowest first. */
   tooClose: [number, number][];
 }
@@ -151,7 +151,7 @@ const toComparisonView = (comparison: Comparison, tools: ToolCallRecords): Compa
     .sort((a, b) => b.opening.p - a.opening.p);
   const rankOf = (index: number) => ranked.findIndex((r) => r.index === index) + 1;
   return {
-    sites: ranked.map(({ opening }, i) => ({
+    openings: ranked.map(({ opening }, i) => ({
       rank: i + 1,
       location: opening.location,
       address: addressOf(opening.location, tools),
@@ -175,7 +175,7 @@ export const toAnswerView = (answer: Answer, tools: ToolCallRecords, traceUrl: s
   const view: AnswerView = {
     kind: answer.kind,
     headline: answer.kind === "history" ? null : headline.text,
-    // The Harness's validate never lets a prediction answer through without its prediction.
+    // The Harness's validate never lets an answer through without the part its kind names.
     prediction: answer.kind === "prediction" ? toPredictionView(answer.prediction!) : null,
     comparison: answer.kind === "comparison" ? toComparisonView(answer.comparison!, tools) : null,
     history: answer.kind === "history" ? toHistoryView(answer.history!, answer.as_of) : null,

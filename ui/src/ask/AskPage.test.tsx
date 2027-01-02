@@ -138,15 +138,15 @@ describe("the comparison card", () => {
   const columns = () => within(screen.getByRole("article", { name: "Answer" })).getAllByRole("region");
   const pins = async () => (await screen.findAllByTestId("pin")).map((pin) => [pin.dataset.lat, pin.textContent]);
 
-  it("ranks the sites by Survival Probability, each with its address and its own figures", async () => {
+  it("ranks the openings by Survival Probability, each with its address and its own figures", async () => {
     await askAndAnswer("/", COMPARISON_RUN);
     expect(screen.getByText("1200 N Milwaukee Ave comes out ahead.")).toBeTruthy();
     expect(
       columns().map((column) => [column.getAttribute("aria-label"), within(column).getByRole("heading").textContent]),
     ).toEqual([
-      ["Site 1", "66%"],
-      ["Site 2", "63%"],
-      ["Site 3", "48%"],
+      ["Opening 1", "66%"],
+      ["Opening 2", "63%"],
+      ["Opening 3", "48%"],
     ]);
     const addresses = ["1200 N MILWAUKEE AVE", "2000 W DIVISION ST", "1601 N MILWAUKEE AVE"];
     for (const [i, address] of addresses.entries()) expect(within(columns()[i]).getByText(address)).toBeTruthy();
@@ -182,7 +182,7 @@ describe("the comparison card", () => {
     ]);
   });
 
-  it("warns which ranked sites are too close to call", async () => {
+  it("warns which ranked openings are too close to call", async () => {
     await askAndAnswer(
       "/",
       withComparison((c) => ({
@@ -200,13 +200,13 @@ describe("the comparison card", () => {
         .getAllByText(/cannot separate/)
         .map((line) => line.textContent),
     ).toEqual([
-      "The model cannot separate sites 1 and 2.",
-      "The model cannot separate sites 1 and 3.",
-      "The model cannot separate sites 2 and 3.",
+      "The model cannot separate openings 1 and 2.",
+      "The model cannot separate openings 1 and 3.",
+      "The model cannot separate openings 2 and 3.",
     ]);
   });
 
-  it("has no warning when the answer separates the sites", async () => {
+  it("has no warning when the answer separates the openings", async () => {
     await askAndAnswer(
       "/",
       withComparison((c) => ({ ...c, too_close_to_call: [] })),
