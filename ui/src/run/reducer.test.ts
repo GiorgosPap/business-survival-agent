@@ -308,6 +308,21 @@ describe("the card", () => {
   });
 });
 
+describe("the addresses", () => {
+  it.each([
+    ["a matched address", { location: "8f1", matched_address: "1 N STATE ST" }, { "8f1": "1 N STATE ST" }],
+    ["a Business's address", { location: "8f1", address: "1 N State St" }, { "8f1": "1 N State St" }],
+    ["a location without an address", { location: "8f1" }, {}],
+    ["an address without a location", { address: "1 N State St" }, {}],
+  ])("keeps %s only when the result names both", (_, result, addresses) => {
+    const view = play([
+      { t: 1, type: "tool_call", id: "tr_01", server: "chicago-data-mcp", tool: "resolve_location", args: {} },
+      { t: 2, type: "tool_result", id: "tr_01", ms: 1, ok: { result } },
+    ]);
+    expect(view.addresses).toStrictEqual(addresses);
+  });
+});
+
 describe("a Conversation", () => {
   const ask = (view: ConversationView, question: string) => conversationReducer(view, { type: "asked", question });
   const feed = (view: ConversationView, events: RunEvent[]) =>

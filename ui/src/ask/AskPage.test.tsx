@@ -15,7 +15,9 @@ import {
   REFUSAL_RUN,
   RETRY_RUN,
 } from "../run/fixtures";
+import { initialRun, runReducer } from "../run/reducer";
 import type { RunHandlers, RunSource } from "../run/runSource";
+import { AnswerCard } from "./AnswerCard";
 import { AskPage } from "./AskPage";
 
 // jsdom has no WebGL. e2e/map.spec.ts draws the real map.
@@ -314,6 +316,16 @@ describe("the refusal card", () => {
     runs.play([{ ...REFUSAL_RUN[0], question: refused } as RunEvent]);
     expect(examples().map((chip) => chip.textContent)).not.toContain(refused);
     expect(examples()).toHaveLength(2);
+  });
+
+  it("has no example group when there is no example to offer", () => {
+    const card = REFUSAL_RUN.reduce((view, event) => runReducer(view, { type: "event", event }), initialRun).card!;
+    render(
+      <MantineProvider>
+        <AnswerCard card={card} examples={[]} onFollowUp={vi.fn()} />
+      </MantineProvider>,
+    );
+    expect(screen.queryByRole("group", { name: "Example questions" })).toBeNull();
   });
 
   it("offers examples only on a refusal", async () => {
