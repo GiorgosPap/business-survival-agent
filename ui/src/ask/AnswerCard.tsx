@@ -105,26 +105,18 @@ const Prediction = ({ prediction }: { prediction: PredictionView }) => {
           {prediction.survivalPercent}%
         </Title>
         <Text c="dimmed">
-          chance of lasting its first licence term · openings like this one: {prediction.interval[0]}–
-          {prediction.interval[1]}%
+          <ChanceMeaning interval={prediction.interval} />
         </Text>
       </Group>
       <NumberLine prediction={prediction} />
-      {prediction.confidenceNotes.map((note) => (
-        <Text key={note} size="sm">
-          {note}
-        </Text>
-      ))}
+      <ConfidenceNotes notes={prediction.confidenceNotes} size="sm" />
       <SimpleGrid cols={{ base: 1, xs: 2 }}>
         <Drivers title="Helps" items={prediction.helps} />
         <Drivers title="Hurts" items={prediction.hurts} />
       </SimpleGrid>
       {vote && (
         <Text size="sm">
-          Similar past openings:{" "}
-          <b>
-            {vote.survived} of {vote.of} lasted
-          </b>
+          <VoteCount vote={vote} />
           {rows.length > 0 && (
             <>
               {" "}
@@ -174,28 +166,47 @@ const Comparison = ({ comparison }: { comparison: ComparisonView }) => {
               {prediction.survivalPercent}%
             </Title>
             <Text size="xs" c="dimmed">
-              chance of lasting its first licence term · openings like this one: {prediction.interval[0]}–
-              {prediction.interval[1]}%
+              <ChanceMeaning interval={prediction.interval} />
             </Text>
             <NumberLine prediction={prediction} />
-            {prediction.confidenceNotes.map((note) => (
-              <Text key={note} size="xs">
-                {note}
-              </Text>
-            ))}
+            <ConfidenceNotes notes={prediction.confidenceNotes} size="xs" />
             <Drivers title="Helps" items={prediction.helps} />
             <Drivers title="Hurts" items={prediction.hurts} />
             {prediction.lookalikes.vote && (
               <Text size="sm">
-                Similar past openings:{" "}
-                <b>
-                  {prediction.lookalikes.vote.survived} of {prediction.lookalikes.vote.of} lasted
-                </b>
+                <VoteCount vote={prediction.lookalikes.vote} />
               </Text>
             )}
           </Stack>
         ))}
       </SimpleGrid>
+    </>
+  );
+};
+
+const ChanceMeaning = ({ interval: [lo, hi] }: { interval: PredictionView["interval"] }) => {
+  return (
+    <>
+      chance of lasting its first licence term · openings like this one: {lo}–{hi}%
+    </>
+  );
+};
+
+const ConfidenceNotes = ({ notes, size }: { notes: string[]; size: "xs" | "sm" }) => {
+  return notes.map((note) => (
+    <Text key={note} size={size}>
+      {note}
+    </Text>
+  ));
+};
+
+const VoteCount = ({ vote }: { vote: NonNullable<PredictionView["lookalikes"]["vote"]> }) => {
+  return (
+    <>
+      Similar past openings:{" "}
+      <b>
+        {vote.survived} of {vote.of} lasted
+      </b>
     </>
   );
 };
