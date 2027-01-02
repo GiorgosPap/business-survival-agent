@@ -3,9 +3,10 @@ import subprocess
 import sys
 
 import pytest
+from pydantic import ValidationError
 
 from scripts import run_agent
-from scripts.run_agent import ANSWERS, Plan, Review, diff_lines, prompt, review_payload
+from scripts.run_agent import ANSWERS, Plan, Queue, Review, diff_lines, prompt, review_payload
 
 PLAN = {"issues": [{"number": 12, "comment": "Confirmed."}]}
 
@@ -67,6 +68,35 @@ def test_a_missing_answer_stops_the_step(fake_claude):
     fake_claude(finished())
     with pytest.raises(SystemExit, match="returned no answer"):
         run_agent.run("explore")
+
+
+def queue(*tickets: tuple[int, list[int]]) -> dict:
+    return {
+        "tickets": [
+            {"position": position, "title": "T", "body": "B", "shape": "ui-only", "depends_on": depends_on}
+            for position, depends_on in tickets
+        ]
+    }
+
+
+def test_a_queue_can_depend_on_earlier_tickets():
+    assert len(Queue.model_validate(queue((1, []), (2, [1]), (3, [1, 2]))).tickets) == 3
+
+
+@pytest.mark.parametrize(
+    ("tickets", "problem"),
+    [
+        ([(1, []), (1, [])], "positions must be 1 to 2"),
+        ([(1, []), (3, [])], "positions must be 1 to 2"),
+        ([(1, [1])], "Ticket 1 depends on"),
+        ([(1, [2]), (2, [])], "Ticket 1 depends on"),
+        ([(1, []), (2, [1, 9])], "Ticket 2 depends on"),
+    ],
+    ids=["repeat", "gap", "itself", "later ticket", "no such ticket"],
+)
+def test_a_queue_that_can_never_finish_is_refused(tickets, problem):
+    with pytest.raises(ValidationError, match=problem):
+        Queue.model_validate(queue(*tickets))
 
 
 def test_the_review_prompt_gets_its_values_from_the_environment(monkeypatch):

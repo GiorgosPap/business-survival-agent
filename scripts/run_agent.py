@@ -13,9 +13,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ROOT = Path(__file__).resolve().parents[1]
 PROMPTS = ROOT / ".github" / "agents"
@@ -51,7 +51,7 @@ class Review(_Strict):
 
 
 class Ticket(_Strict):
-    position: int = Field(ge=1, description="Build order, from 1.")
+    position: int = Field(ge=1, description="Build order: 1, 2, 3 and so on, with no gap and no repeat.")
     title: str = Field(max_length=100, description="What the ticket delivers, not which layer it edits.")
     body: str = Field(
         description="Markdown, with a `## What` and a `## Done when`. The review checks the pull request against "
@@ -61,7 +61,7 @@ class Ticket(_Strict):
         description="Where most of the change is. `cross-cutting` is usually a ticket to split."
     )
     depends_on: list[Annotated[int, Field(ge=1)]] = Field(
-        description="Positions to finish first. Empty when the ticket can be built immediately."
+        description="Earlier positions to finish first. Empty when the ticket can be built immediately."
     )
 
 
@@ -69,6 +69,19 @@ class Queue(_Strict):
     tickets: list[Ticket] = Field(
         min_length=1, max_length=12, description="In build order. More than about 8 means the spec is really two specs."
     )
+
+    @model_validator(mode="after")
+    def every_ticket_can_be_built(self) -> Self:
+        # The chain never builds a ticket with a dependency that cannot close, and reports the queue as drained.
+        positions = [ticket.position for ticket in self.tickets]
+        if positions != list(range(1, len(positions) + 1)):
+            raise ValueError(f"The positions must be 1 to {len(positions)}, in order. They are {positions}.")
+        for ticket in self.tickets:
+            if any(needed >= ticket.position for needed in ticket.depends_on):
+                raise ValueError(
+                    f"Ticket {ticket.position} depends on {ticket.depends_on}: use earlier positions only."
+                )
+        return self
 
 
 ANSWERS: dict[str, type[BaseModel] | None] = {
