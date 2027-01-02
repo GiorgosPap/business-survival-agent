@@ -32,6 +32,10 @@ class ExploredIssue(_Strict):
         None, description="Only on a duplicate: the oldest issue in the batch that it duplicates. That issue survives."
     )
     comment: str = Field(min_length=1, description="The Markdown comment to post on the issue, as it is.")
+    tag: Literal["easy-call", "needs-a-human"] = Field(
+        description="`easy-call` starts the build immediately, with no person in between. When in doubt, `needs-a-human`. "
+        "Ignored on a duplicate."
+    )
 
 
 class Plan(_Strict):

@@ -1,7 +1,8 @@
 name: Agent — Implement A Ticket
 
 # Add the `agent:implement` label to an issue. The agent builds it, and the workflow opens
-# a DRAFT pull request. To retry, add the label again.
+# a DRAFT pull request. Then it adds `agent:review`, which starts the reviewer.
+# To retry, add the label again. The explore workflow adds the label itself on an easy call.
 #
 # Each run has its own branch, `agent/issue-<n>-<run id>`, so no run can overwrite another.
 # The agent commits through the pre-commit hook of the repository.
@@ -64,6 +65,7 @@ jobs:
             --description "An agent run failed here. Its comment says how to retry" || true
           gh issue edit "$ISSUE_NUMBER" --remove-label "agent:implement" || true
           gh issue edit "$ISSUE_NUMBER" --remove-label "agent:blocked" || true
+          gh issue edit "$ISSUE_NUMBER" --remove-label "needs-a-human" || true
           gh issue edit "$ISSUE_NUMBER" --add-label "agent:in-progress"
 
       - name: Checkout
@@ -170,7 +172,7 @@ jobs:
             echo "---"
             echo ""
             echo "Closes #${ISSUE_NUMBER}. Built unattended by [this run](${RUN_URL})."
-            echo "Nobody has read this yet. That is what the draft state is for."
+            echo "It stays a draft until the reviewer posts its verdict."
           } >> "$body_file"
 
           # nullglob: no screenshots means no --attach, and the PR still opens.
@@ -186,6 +188,17 @@ jobs:
             --body-file "$body_file" \
             "${attach[@]}")"
           echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the pull request to the reviewer
+        env:
+          # The PAT: a label that GITHUB_TOKEN adds starts no workflow.
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+        run: |
+          set -euo pipefail
+          gh label create "agent:review" --color 0052CC \
+            --description "Ask the review workflow to read this pull request" || true
+          gh pr edit "$PR_URL" --add-label "agent:review"
 
       - name: Mark blocked on failure
         if: failure()
@@ -203,7 +216,10 @@ jobs:
           where=""
           [ -n "$PR_URL" ] && where=" Pull request: ${PR_URL}, from \`${BRANCH}\`."
           retry=""
-          [ "$JOB_STATUS" = "failure" ] && retry=" Re-add \`agent:implement\` to retry."
+          if [ "$JOB_STATUS" = "failure" ]; then
+            retry=" Re-add \`agent:implement\` to retry."
+            [ -n "$PR_URL" ] && retry=" The reviewer did not get the pull request: add \`agent:review\` to it."
+          fi
           # Tagged, so the next run on this ticket leaves it out of the ticket.
           gh issue comment "$ISSUE_NUMBER" --body \
             "Implementer run **${JOB_STATUS}** — [logs](${RUN_URL}).${where}${retry} <!-- factory:status -->"
