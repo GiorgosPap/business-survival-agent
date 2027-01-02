@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from scripts import run_agent
 from scripts.run_agent import ANSWERS, Plan, Queue, Review, diff_lines, prompt, review_payload
 
-PLAN = {"issues": [{"number": 12, "comment": "Confirmed."}]}
+PLAN = {"issues": [{"number": 12, "comment": "Confirmed.", "tag": "easy-call"}]}
 
 
 @pytest.fixture
@@ -68,6 +68,11 @@ def test_a_missing_answer_stops_the_step(fake_claude):
     fake_claude(finished())
     with pytest.raises(SystemExit, match="returned no answer"):
         run_agent.run("explore")
+
+
+def test_a_tag_that_the_workflow_does_not_know_is_refused():
+    with pytest.raises(ValidationError, match="tag"):
+        Plan.model_validate({"issues": [PLAN["issues"][0] | {"tag": "probably-easy"}]})
 
 
 def queue(*tickets: tuple[int, list[int]]) -> dict:
