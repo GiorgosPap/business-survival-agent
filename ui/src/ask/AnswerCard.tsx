@@ -1,30 +1,69 @@
-import { Anchor, Badge, Box, Button, Card, Group, List, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
+import {
+  Alert,
+  Anchor,
+  Badge,
+  Box,
+  Button,
+  Card,
+  Group,
+  List,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  Title,
+} from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import type { ReactNode } from "react";
-import type { AnswerView, EvidenceClaim, HistoryView, LookalikeRow, PredictionView } from "../run/answerView";
+import type {
+  AnswerView,
+  ComparisonView,
+  EvidenceClaim,
+  HistoryView,
+  LookalikeRow,
+  PredictionView,
+} from "../run/answerView";
 import type { FeatureReading } from "../run/features";
+import { Chips } from "./Chips";
 
 /** Layout A from #11: the verdict first, the detail below. */
 export const AnswerCard = ({
   card,
+  examples,
   onFollowUp,
   busy = false,
 }: {
   card: AnswerView;
+  examples: string[];
   onFollowUp: (question: string) => void;
   busy?: boolean;
 }) => {
   return (
     <Card component="article" withBorder padding="lg" radius="md" aria-label="Answer">
       <Stack gap="md">
-        <Text fw={500}>{card.headline}</Text>
+        {card.headline && <Text fw={500}>{card.headline}</Text>}
         {card.prediction && <Prediction prediction={card.prediction} />}
+        {card.comparison && <Comparison comparison={card.comparison} />}
         {card.history && <History history={card.history} />}
-        <Evidence claims={card.evidence} />
+        {card.kind === "refusal" && examples.length > 0 && (
+          <Stack gap="xs" role="group" aria-label="Example questions">
+            <Text size="sm" c="dimmed">
+              Try one of these:
+            </Text>
+            <Chips examples={examples} disabled={busy} onPick={onFollowUp} />
+          </Stack>
+        )}
+        {card.evidence.length > 0 && <Evidence claims={card.evidence} />}
         {card.followUps.length > 0 && (
           <Group gap="xs">
             {card.followUps.map((question) => (
-              <Button key={question} variant="default" size="compact-sm" disabled={busy} onClick={() => onFollowUp(question)}>
+              <Button
+                key={question}
+                variant="default"
+                size="compact-sm"
+                disabled={busy}
+                onClick={() => onFollowUp(question)}
+              >
                 {question}
               </Button>
             ))}
@@ -40,7 +79,14 @@ export const AnswerCard = ({
           </Stack>
         )}
         {import.meta.env.VITE_DEMO !== "1" && card.traceUrl && (
-          <Anchor href={card.traceUrl} target="_blank" rel="noreferrer" size="xs" c="dimmed" style={{ alignSelf: "flex-end" }}>
+          <Anchor
+            href={card.traceUrl}
+            target="_blank"
+            rel="noreferrer"
+            size="xs"
+            c="dimmed"
+            style={{ alignSelf: "flex-end" }}
+          >
             trace
           </Anchor>
         )}
@@ -59,7 +105,8 @@ const Prediction = ({ prediction }: { prediction: PredictionView }) => {
           {prediction.survivalPercent}%
         </Title>
         <Text c="dimmed">
-          chance of lasting its first licence term · openings like this one: {prediction.interval[0]}–{prediction.interval[1]}%
+          chance of lasting its first licence term · openings like this one: {prediction.interval[0]}–
+          {prediction.interval[1]}%
         </Text>
       </Group>
       <NumberLine prediction={prediction} />
@@ -74,7 +121,10 @@ const Prediction = ({ prediction }: { prediction: PredictionView }) => {
       </SimpleGrid>
       {vote && (
         <Text size="sm">
-          Similar past openings: <b>{vote.survived} of {vote.of} lasted</b>
+          Similar past openings:{" "}
+          <b>
+            {vote.survived} of {vote.of} lasted
+          </b>
           {rows.length > 0 && (
             <>
               {" "}
@@ -86,6 +136,66 @@ const Prediction = ({ prediction }: { prediction: PredictionView }) => {
         </Text>
       )}
       {showLookalikes && <LookalikeTable rows={rows} />}
+    </>
+  );
+};
+
+const Comparison = ({ comparison }: { comparison: ComparisonView }) => {
+  return (
+    <>
+      {comparison.tooClose.length > 0 && (
+        <Alert color="yellow" variant="light" title="Too close to call">
+          {comparison.tooClose.map(([a, b]) => (
+            <Text key={`${a},${b}`} size="sm">
+              The model cannot separate sites {a} and {b}.
+            </Text>
+          ))}
+        </Alert>
+      )}
+      <SimpleGrid cols={{ base: 1, sm: comparison.sites.length }}>
+        {comparison.sites.map(({ rank, address, category, prediction }) => (
+          <Stack key={rank} component="section" gap="xs" aria-label={`Site ${rank}`}>
+            <Group gap="xs" wrap="nowrap">
+              <Badge color="dark" size="lg" flex="none">
+                {rank}
+              </Badge>
+              <Box>
+                {address && (
+                  <Text size="sm" fw={600}>
+                    {address}
+                  </Text>
+                )}
+                <Text size="xs" c="dimmed" tt="capitalize">
+                  {category}
+                </Text>
+              </Box>
+            </Group>
+            <Title order={2} fz={32} lh={1}>
+              {prediction.survivalPercent}%
+            </Title>
+            <Text size="xs" c="dimmed">
+              chance of lasting its first licence term · openings like this one: {prediction.interval[0]}–
+              {prediction.interval[1]}%
+            </Text>
+            <NumberLine prediction={prediction} />
+            {prediction.confidenceNotes.map((note) => (
+              <Text key={note} size="xs">
+                {note}
+              </Text>
+            ))}
+            <Drivers title="Helps" items={prediction.helps} />
+            <Drivers title="Hurts" items={prediction.hurts} />
+            {prediction.lookalikes.vote && (
+              <Text size="sm">
+                Similar past openings:{" "}
+                <b>
+                  {prediction.lookalikes.vote.survived} of {prediction.lookalikes.vote.of} lasted
+                </b>
+              </Text>
+            )}
+          </Stack>
+        ))}
+      </SimpleGrid>
     </>
   );
 };
@@ -137,7 +247,15 @@ const NumberLine = ({ prediction }: { prediction: PredictionView }) => {
         aria-label={`${prediction.survivalPercent}%; openings like this one: ${lo}–${hi}%; category average ${avgLo}–${avgHi}%`}
       >
         <Box pos="absolute" top={0} bottom={0} left={`${avgLo}%`} w={`${avgHi - avgLo}%`} bg="gray.4" />
-        <Box pos="absolute" top={6} h={8} left={`${lo}%`} w={`${Math.max(hi - lo, 1)}%`} bg="dark.3" style={{ borderRadius: 2 }} />
+        <Box
+          pos="absolute"
+          top={6}
+          h={8}
+          left={`${lo}%`}
+          w={`${Math.max(hi - lo, 1)}%`}
+          bg="dark.3"
+          style={{ borderRadius: 2 }}
+        />
         <Box
           data-mark="point"
           pos="absolute"
@@ -244,7 +362,15 @@ const Evidence = ({ claims }: { claims: EvidenceClaim[] }) => {
   );
 };
 
-const DisclosureToggle = ({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) => {
+const DisclosureToggle = ({
+  open,
+  onToggle,
+  children,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) => {
   return (
     <Anchor component="button" type="button" size="sm" onClick={onToggle} aria-expanded={open}>
       {children}

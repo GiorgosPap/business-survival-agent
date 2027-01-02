@@ -34,9 +34,7 @@ export interface ConversationView {
 }
 
 export type RunAction =
-  | { type: "asked"; question: string }
-  | { type: "event"; event: RunEvent }
-  | { type: "unreachable"; message: string };
+  { type: "asked"; question: string } | { type: "event"; event: RunEvent } | { type: "unreachable"; message: string };
 
 export const initialRun: RunView = {
   status: "idle",
@@ -86,8 +84,11 @@ export const runReducer = (view: RunView, action: RunAction): RunView => {
       return {
         ...view,
         // Tool results reach the UI as parsed JSON, so they fit the Json type.
-        tools: { ...view.tools, [event.id]: { ...view.tools[event.id], result: event.ok?.result as JsonObject | undefined } },
-        map: addToMap(view.map, view.tools[event.id]?.tool, event.ok?.ui),
+        tools: {
+          ...view.tools,
+          [event.id]: { ...view.tools[event.id], result: event.ok?.result as JsonObject | undefined },
+        },
+        map: addToMap(view.map, view.tools[event.id]?.tool, event.ok),
         steps: view.steps.map((s) => {
           if (s.kind !== "tool" || s.key !== event.id) return s;
           const line: Step = { ...s, status: "done", raw: [...s.raw, event] };
@@ -119,6 +120,7 @@ export const conversationReducer = (view: ConversationView, action: RunAction): 
   if (action.type === "asked") return { ...view, runs: [...view.runs, runReducer(initialRun, action)] };
   const last = view.runs.at(-1);
   if (!last) return view;
-  const threadId = action.type === "event" && action.event.type === "run_started" ? action.event.thread_id : view.threadId;
+  const threadId =
+    action.type === "event" && action.event.type === "run_started" ? action.event.thread_id : view.threadId;
   return { threadId, runs: [...view.runs.slice(0, -1), runReducer(last, action)] };
 };

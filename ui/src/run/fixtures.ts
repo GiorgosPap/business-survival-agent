@@ -116,7 +116,14 @@ export const EVIDENCE_RUN: RunEvent[] = [
       },
     },
   },
-  { t: 3000, type: "tool_call", id: "tr_03", server: "places-mcp", tool: "get_busyness", args: { location: CAFE_SITE } },
+  {
+    t: 3000,
+    type: "tool_call",
+    id: "tr_03",
+    server: "places-mcp",
+    tool: "get_busyness",
+    args: { location: CAFE_SITE },
+  },
   {
     t: 3300,
     type: "tool_result",
@@ -183,6 +190,109 @@ export const HISTORY_RUN: RunEvent[] = [
         ],
         active_on_as_of: 17,
       },
+    },
+  },
+];
+
+/** Scored in the order asked, which is not the order of their Survival Probabilities. */
+const COMPARED = [
+  {
+    location: "8f2664c1a4d1a1b",
+    address: "1601 N MILWAUKEE AVE",
+    lat: 41.9107,
+    lng: -87.6776,
+    p: 0.48,
+    interval: [0.42, 0.54],
+  },
+  { location: CAFE_SITE, address: "1200 N MILWAUKEE AVE", lat: 41.9036, lng: -87.6672, p: 0.66, interval: [0.6, 0.72] },
+  {
+    location: "8f2664c1a4d1a1c",
+    address: "2000 W DIVISION ST",
+    lat: 41.9032,
+    lng: -87.6771,
+    p: 0.63,
+    interval: [0.57, 0.69],
+  },
+] satisfies { location: string; address: string; lat: number; lng: number; p: number; interval: [number, number] }[];
+
+const COMPARISON = {
+  openings: COMPARED.map(({ location, p, interval }) => ({ ...PREDICTION.prediction!, location, p, interval })),
+  too_close_to_call: [[2, 1]] as [number, number][],
+};
+
+export const COMPARISON_RUN: RunEvent[] = [
+  PREDICTION_RUN[0],
+  PREDICTION_RUN[1],
+  ...COMPARED.flatMap(({ location, address, lat, lng }, i): RunEvent[] => [
+    {
+      t: 1000 + i,
+      type: "tool_call",
+      id: `tr_0${i + 1}`,
+      server: "chicago-data-mcp",
+      tool: "resolve_location",
+      args: { address },
+    },
+    {
+      t: 1100 + i,
+      type: "tool_result",
+      id: `tr_0${i + 1}`,
+      ms: 100,
+      ok: { result: { location, matched_address: address }, ui: { lat, lng } },
+    },
+  ]),
+  {
+    t: 2000,
+    type: "tool_call",
+    id: "tr_04",
+    server: "models-mcp",
+    tool: "score_openings",
+    args: { openings: COMPARED },
+  },
+  {
+    t: 2500,
+    type: "tool_result",
+    id: "tr_04",
+    ms: 500,
+    ok: { result: COMPARISON, ui: { sites: COMPARED.map(({ lat, lng }) => ({ lat, lng })) } },
+  },
+  {
+    t: 3000,
+    type: "answer",
+    answer: {
+      kind: "comparison",
+      run_id: "run_01",
+      question: QUESTION,
+      as_of: "2026-10-31",
+      explanation: {
+        kind: "comparison",
+        headline: {
+          text: "1200 N Milwaukee Ave comes out ahead.",
+          refs: [{ tool_result: "tr_04", path: "/openings/1/p" }],
+        },
+      },
+      caveats: ["that_not_why"],
+      comparison: COMPARISON,
+    },
+  },
+];
+
+export const REFUSAL_RUN: RunEvent[] = [
+  PREDICTION_RUN[0],
+  PREDICTION_RUN[1],
+  {
+    t: 900,
+    type: "answer",
+    answer: {
+      kind: "refusal",
+      run_id: "run_01",
+      question: QUESTION,
+      as_of: "2026-10-31",
+      explanation: {
+        kind: "refusal",
+        headline: { text: "The model's own words." },
+        follow_ups: ["The model's own follow-up?"],
+      },
+      refusal: { reason: "outside_chicago" },
     },
   },
 ];

@@ -1,5 +1,5 @@
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Box, Group, Stack, Text } from "@mantine/core";
+import { Badge, Box, Group, Stack, Text } from "@mantine/core";
 import type { FeatureCollection } from "geojson";
 import { setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -8,7 +8,8 @@ import MapGL, { Layer, type MapLayerMouseEvent, type MapRef, Marker, Popup, Sour
 import type { NamedPin } from "../../../contracts/ts/tools";
 import { MAP_STYLE_URL } from "../config";
 import { boundsAround, RING_RADII_M, ringsAround } from "../run/geo";
-import { evidencePlaces, type MapView } from "../run/mapView";
+import type { ComparedSite } from "../run/answerView";
+import { evidencePlaces, type MapView, pinRanks } from "../run/mapView";
 
 interface PlaceLayer {
   id: string;
@@ -54,10 +55,11 @@ const toGeoJson = (places: NamedPin[]): FeatureCollection => ({
   })),
 });
 
-const RunMap = ({ map }: { map: MapView }) => {
+const RunMap = ({ map, compared }: { map: MapView; compared: ComparedSite[] }) => {
   const mapRef = useRef<MapRef>(null);
   const [selected, setSelected] = useState<NamedPin | null>(null);
   const layers = useMemo(() => placeLayers(map), [map]);
+  const ranks = pinRanks(map, compared);
   const rings = useMemo(() => ringsAround(map.pins), [map.pins]);
   const [west, south, east, north] = boundsAround(map.pins.length > 0 ? map.pins : evidencePlaces(map));
 
@@ -88,7 +90,11 @@ const RunMap = ({ map }: { map: MapView }) => {
           cooperativeGestures
         >
           <Source id="rings" type="geojson" data={rings}>
-            <Layer id="rings" type="line" paint={{ "line-color": RING_COLOR, "line-width": 1.5, "line-dasharray": [3, 2] }} />
+            <Layer
+              id="rings"
+              type="line"
+              paint={{ "line-color": RING_COLOR, "line-width": 1.5, "line-dasharray": [3, 2] }}
+            />
           </Source>
           {layers.map(({ id, color, hollow, places }) => (
             <Source key={id} id={id} type="geojson" data={toGeoJson(places)}>
@@ -104,9 +110,18 @@ const RunMap = ({ map }: { map: MapView }) => {
               />
             </Source>
           ))}
-          {map.pins.map(({ lat, lng }) => (
-            <Marker key={`${lat},${lng}`} latitude={lat} longitude={lng} anchor="bottom" />
-          ))}
+          {map.pins.map(({ lat, lng }, i) =>
+            ranks[i].length > 0 ? (
+              // Its own key: a marker that mounted without children never shows them later.
+              <Marker key={`${lat},${lng},ranked`} latitude={lat} longitude={lng}>
+                <Badge color="dark" size="lg">
+                  {ranks[i].join(", ")}
+                </Badge>
+              </Marker>
+            ) : (
+              <Marker key={`${lat},${lng}`} latitude={lat} longitude={lng} anchor="bottom" />
+            ),
+          )}
           {selected && (
             <Popup
               key={`${selected.lat},${selected.lng}`}

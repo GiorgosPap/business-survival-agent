@@ -1,3 +1,4 @@
+import type { Refusal } from "../contracts/answer";
 import type { RunFailed, ToolError } from "../contracts/event";
 
 export interface Failure {
@@ -31,6 +32,13 @@ export const FAILURE_REASONS: Record<RunFailed["reason"], Failure> = {
   model_error: { why: "The model stopped responding.", hint: RETRY },
   tool_unavailable: { why: "A data source stopped responding.", hint: RETRY },
   harness_error: { why: "Something went wrong inside the agent.", hint: RETRY },
+};
+
+export const REFUSAL_MESSAGES: Record<Refusal["reason"], string> = {
+  unsupported_category: "Only walk-in businesses are covered, such as cafés, restaurants and clothing shops.",
+  outside_chicago: "That place is outside Chicago, and only Chicago is covered.",
+  out_of_scope:
+    "That question is not covered. Ask about opening a walk-in business in Chicago, or about what opened and closed on a street.",
 };
 
 export const failureText = ({ why, hint }: Failure) => `${why} ${hint}`;

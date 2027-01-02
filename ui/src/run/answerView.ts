@@ -1,6 +1,7 @@
-import type { Answer, Claim, History, Lookalike, ScoredPlannedOpening } from "../contracts/answer";
+import type { Answer, Claim, Comparison, History, Lookalike, ScoredPlannedOpening } from "../contracts/answer";
 import { CAVEATS, LOW_CONFIDENCE } from "./caveats";
 import { describeFeature, type FeatureReading, type FeatureValue, formatFeatureValue } from "./features";
+import { REFUSAL_MESSAGES } from "./messages";
 
 export type Json = string | number | boolean | null | Json[] | JsonObject;
 export interface JsonObject {
@@ -20,6 +21,21 @@ export interface PredictionView {
     vote: { survived: number; of: number } | null;
     rows: LookalikeRow[];
   };
+}
+
+export interface ComparedSite {
+  /** 1 is the highest Survival Probability; the map's pins carry the same number. */
+  rank: number;
+  location: string;
+  address: string | null;
+  category: string;
+  prediction: PredictionView;
+}
+
+export interface ComparisonView {
+  sites: ComparedSite[];
+  /** Pairs of ranks, lowest first. */
+  tooClose: [number, number][];
 }
 
 export interface LookalikeRow {
@@ -43,9 +59,11 @@ export interface HistoryView {
 
 export interface AnswerView {
   kind: Answer["kind"];
-  headline: string;
-  /** Only on a prediction; comparison, area search and refusal cards come with #70 and #71. */
+  /** The LLM's words, except on a refusal, which has a fixed message. Null on a history, which shows only counts. */
+  headline: string | null;
+  /** Only on a prediction; the area search card comes with #71. */
   prediction: PredictionView | null;
+  comparison: ComparisonView | null;
   history: HistoryView | null;
   caveats: string[];
   followUps: string[];
@@ -90,7 +108,11 @@ const toEvidence = (claim: Claim, tools: ToolCallRecords): EvidenceClaim => ({
   text: claim.text,
   chips: (claim.refs ?? []).map((ref) => {
     const source = tools[ref.tool_result];
-    return { tool: source?.tool ?? ref.tool_result, value: chipValue(atPointer(source?.result, ref.path)), path: ref.path };
+    return {
+      tool: source?.tool ?? ref.tool_result,
+      value: chipValue(atPointer(source?.result, ref.path)),
+      path: ref.path,
+    };
   }),
 });
 
@@ -100,14 +122,45 @@ const toPredictionView = (scored: ScoredPlannedOpening): PredictionView => {
   return {
     survivalPercent: toPercent(scored.p),
     interval: toRange(scored.interval),
-    categoryAverage: { percent: toPercent(scored.category_average.value), range: toRange(scored.category_average.range) },
+    categoryAverage: {
+      percent: toPercent(scored.category_average.value),
+      range: toRange(scored.category_average.range),
+    },
     confidenceNotes: scored.low_confidence.map((code) => LOW_CONFIDENCE[code]),
     helps: drivers("up"),
     hurts: drivers("down"),
     lookalikes: {
-      vote: scored.lookalikes.vote ? { survived: scored.lookalikes.vote.survived, of: scored.lookalikes.vote.of } : null,
+      vote: scored.lookalikes.vote
+        ? { survived: scored.lookalikes.vote.survived, of: scored.lookalikes.vote.of }
+        : null,
       rows: (scored.lookalikes.results ?? []).map(toLookalikeRow),
     },
+  };
+};
+
+// `resolve_location` names the address it matched; `find_business` gives the address of the Business it found.
+const addressOf = (location: string, tools: ToolCallRecords): string | null => {
+  const found = Object.values(tools).find(({ result }) => result?.location === location)?.result;
+  const address = found?.matched_address ?? found?.address;
+  return typeof address === "string" ? address : null;
+};
+
+const toComparisonView = (comparison: Comparison, tools: ToolCallRecords): ComparisonView => {
+  const ranked = comparison.openings
+    .map((opening, index) => ({ opening, index }))
+    .sort((a, b) => b.opening.p - a.opening.p);
+  const rankOf = (index: number) => ranked.findIndex((r) => r.index === index) + 1;
+  return {
+    sites: ranked.map(({ opening }, i) => ({
+      rank: i + 1,
+      location: opening.location,
+      address: addressOf(opening.location, tools),
+      category: opening.category.replaceAll("_", " "),
+      prediction: toPredictionView(opening),
+    })),
+    tooClose: comparison.too_close_to_call
+      .map(([a, b]): [number, number] => [Math.min(rankOf(a), rankOf(b)), Math.max(rankOf(a), rankOf(b))])
+      .sort(([a, b], [c, d]) => a - c || b - d),
   };
 };
 
@@ -119,15 +172,20 @@ const toHistoryView = (history: History, asOf: string): HistoryView => ({
 
 export const toAnswerView = (answer: Answer, tools: ToolCallRecords, traceUrl: string | null): AnswerView => {
   const { headline, claims = [], follow_ups = [] } = answer.explanation;
-  return {
+  const view: AnswerView = {
     kind: answer.kind,
-    headline: headline.text,
+    headline: answer.kind === "history" ? null : headline.text,
     // The Harness's validate never lets a prediction answer through without its prediction.
     prediction: answer.kind === "prediction" ? toPredictionView(answer.prediction!) : null,
+    comparison: answer.kind === "comparison" ? toComparisonView(answer.comparison!, tools) : null,
     history: answer.kind === "history" ? toHistoryView(answer.history!, answer.as_of) : null,
     caveats: (answer.caveats ?? []).map((code) => CAVEATS[code]),
     followUps: follow_ups,
     evidence: [headline, ...claims].map((claim) => toEvidence(claim, tools)),
     traceUrl,
   };
+  // A refusal cites nothing, and the UI owns all its words.
+  if (answer.kind === "refusal")
+    return { ...view, headline: REFUSAL_MESSAGES[answer.refusal!.reason], followUps: [], evidence: [] };
+  return view;
 };
