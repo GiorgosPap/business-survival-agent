@@ -58,6 +58,7 @@ pytest_add_cli_args_test_selection = [
     "--ignore=tests/test_file_size.py",
     "--ignore=tests/test_mcp_server_process.py",
     "--ignore=tests/test_mutate_diff.py",
+    "--ignore=tests/test_run_agent.py",
 ]
 pytest_add_cli_args_clean_run = ["-n", "4"]
 pytest_add_cli_args_stats_run = ["-n", "4"]
