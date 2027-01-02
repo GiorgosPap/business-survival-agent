@@ -14,6 +14,7 @@ label ─► workflow ─► agent-setup ─► scripts/run_agent.py ─► clau
 | `agent:implement-spec` | A spec issue | A queue of tickets, then one draft pull request for each ticket |
 
 The workflows set `agent:in-progress`, `agent:queued` and `agent:blocked`. When a run fails, the issue or pull request gets `agent:blocked`. To try again, add the first label again.
+A blocked ticket of `agent:implement-spec` is different: remove `agent:blocked` from the ticket, then start the workflow by hand with the number of the spec.
 If `agent:implement-spec` cannot make the queue, the spec gets no label or comment: read the log in the Actions tab.
 
 | File | Job |
